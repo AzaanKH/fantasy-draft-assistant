@@ -249,15 +249,14 @@ export type TierStatus =
   /** Every player left in the tier is more likely gone than not by the manager's pick. */
   | { readonly kind: 'empties'; readonly tier: number }
   /** At least one player in the tier is likely still there. */
-  | { readonly kind: 'lasts'; readonly tier: number; readonly likely: number }
+  | { readonly kind: 'lasts'; readonly tier: number }
   /** No survival estimate (final pick): just the count. */
   | { readonly kind: 'count'; readonly tier: number; readonly left: number };
 
 export function getTierStatus(activeTier: number | null, remaining: readonly Pick<TierPlayer, 'id'>[], survival: SurvivalLookup): TierStatus | null {
   if (activeTier === null || remaining.length === 0) return null;
   if (!remaining.some((player) => survival(player.id) !== undefined)) return { kind: 'count', tier: activeTier, left: remaining.length };
-  const likely = countLikelyAvailable(remaining, survival);
-  return likely === 0 ? { kind: 'empties', tier: activeTier } : { kind: 'lasts', tier: activeTier, likely };
+  return countLikelyAvailable(remaining, survival) === 0 ? { kind: 'empties', tier: activeTier } : { kind: 'lasts', tier: activeTier };
 }
 
 export function formatTierStatus(status: TierStatus, nextPickLabel: string | null): string {

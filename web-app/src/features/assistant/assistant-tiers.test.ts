@@ -147,7 +147,7 @@ describe('getTierStatus', () => {
     expect(empties).toEqual({ kind: 'empties', tier: 2 });
     expect(empties && formatTierStatus(empties, '6.06')).toBe('No Tier 2 player likely at 6.06');
     const lasts = getTierStatus(2, remaining, survivalFrom({ a: 0.2, b: 0.7 }));
-    expect(lasts).toEqual({ kind: 'lasts', tier: 2, likely: 1 });
+    expect(lasts).toEqual({ kind: 'lasts', tier: 2 });
     expect(lasts && formatTierStatus(lasts, '6.06')).toBe('Tier 2 should last to 6.06');
   });
 

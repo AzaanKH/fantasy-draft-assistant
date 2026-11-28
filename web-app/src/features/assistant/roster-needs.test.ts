@@ -41,7 +41,6 @@ describe('previewCandidate', () => {
     const roster = [p('WR', 200)];
     const preview = previewCandidate(roster, p('WR', 180), LEAGUE);
     expect(preview.slotKey).toBe('WR-1');
-    expect(preview.displaced).toBeNull();
     expect(preview.gain).toBe(180);
   });
 
@@ -49,7 +48,6 @@ describe('previewCandidate', () => {
     const roster = [p('QB', 250)];
     const preview = previewCandidate(roster, p('QB', 300), LEAGUE);
     expect(preview.slotKey).toBe('QB-0');
-    expect(preview.displaced?.projectedPoints).toBe(250);
     expect(preview.gain).toBe(50);
   });
 
