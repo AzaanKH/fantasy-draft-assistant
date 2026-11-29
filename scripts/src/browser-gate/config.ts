@@ -67,6 +67,8 @@ export const CARD_CHIP_SELECTOR = '.status-chip, [data-slot="badge"], .position-
  */
 export const LEAD_CARD_HEIGHT = 104;
 export const CARD_HEIGHT = 66;
+/** A suggestion card's name keeps at least this width (or its whole text) at any width, so it never shrinks to initials. */
+export const MIN_CARD_NAME_WIDTH = 96;
 /** Tab answer visible before scrolling at laptop sizes, for the slot-12 leader (item A9). */
 export const MIN_ANSWER_HEIGHT = 220;
 /** Whole tier columns visible beside the open analysis at 1280-1440 (item A10). */

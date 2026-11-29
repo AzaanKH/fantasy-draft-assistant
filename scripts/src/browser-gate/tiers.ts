@@ -96,6 +96,9 @@ export async function checkSparseTierSearch(page: Page, label: string): Promise<
   assert(!sparse.fits || (sparse.overflow <= 1 && !sparse.cue), `${label}: ${String(sparse.columns)} fitting columns still overflow by ${String(sparse.overflow)}px${sparse.cue ? ' with "More columns" enabled' : ''}`);
   console.log(`  ${label}: ${DEEP_PLAYER} search, ${String(sparse.columns)} columns and tracks, ${String(sparse.overflow)}px overflow`);
   await search.fill('');
+  // The cleared search re-renders asynchronously: wait for all five columns, or the next theme measures the sparse sheet.
+  await page.waitForFunction(() => document.querySelectorAll('.rec-tier-columns > .rec-tier-column').length === 5, null, { timeout: 5_000 })
+    .catch(() => { throw new GateFailure(`${label}: clearing the ${DEEP_PLAYER} search does not bring back all five tier columns`); });
 }
 
 /** Assistant cheat sheet: five columns on one row and readable names, before and after opening the analysis. */

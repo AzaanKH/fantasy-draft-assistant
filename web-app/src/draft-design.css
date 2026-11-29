@@ -220,57 +220,6 @@ button,input,select {
 
 /* Comparable values stay aligned; the preferred column carries the decision. */
 .comparison-change-player { margin-left: auto; flex-shrink: 0; }
-.positional-depth { min-width: 0; margin-top: 24px; padding: 20px; border: 1px solid var(--color-border); border-radius: 8px; }
-.depth-heading { display: flex; align-items: start; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
-.depth-heading h3 { font-size: var(--text-base); font-weight: 600; }
-.positional-depth .depth-heading p { margin-top: 5px; font-size: var(--text-xs); color: var(--color-muted-foreground); }
-.depth-heading > button { flex-shrink: 0; font-size: var(--text-xs); }
-.depth-matrix-scroll, .depth-player-scroll { overflow-x: auto; }
-.depth-matrix { width: 100%; border-collapse: collapse; font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
-.depth-matrix th, .depth-matrix td { padding: 6px; border-bottom: 1px solid var(--color-border); text-align: center; }
-.depth-matrix thead th { padding-block: 8px; font-size: var(--text-xs); font-weight: 400; color: var(--color-muted-foreground); }
-.depth-matrix thead th span { display: block; font-size: var(--text-2xs); }
-.depth-matrix th:first-child { text-align: left; }
-.depth-matrix th:nth-child(2) { width: 100px; }
-.depth-matrix tr[data-selected='true'] > th { color: var(--color-primary); }
-.depth-position-button { display: flex; align-items: center; gap: 6px; min-height: 44px; font-weight: 600; cursor: pointer; }
-.depth-count-button { display: block; min-width: 44px; width: 100%; height: 44px; padding: 6px 12px; border-radius: 6px; cursor: pointer; font-size: var(--text-base); font-weight: 500; transition: background-color var(--motion-duration-feedback) ease; }
-@media (hover: hover) and (pointer: fine) { .depth-count-button:hover { background: var(--color-muted); } }
-.depth-count-button[data-selected='true'] { color: var(--color-primary); background: color-mix(in srgb, var(--color-primary) 12%, transparent); }
-.depth-position-button:focus-visible, .depth-count-button:focus-visible, .depth-secondary-toggle:focus-visible { border-radius: 4px; }
-.depth-open-slots { color: var(--color-muted-foreground); }
-.depth-secondary-toggle { display: flex; align-items: center; gap: 6px; min-height: 44px; font-size: var(--text-xs); color: var(--color-muted-foreground); cursor: pointer; }
-.positional-depth .depth-flex-note { margin-top: 12px; font-size: var(--text-xs); line-height: 1.6; color: var(--color-muted-foreground); }
-.depth-flex-note strong { color: var(--color-foreground); font-weight: 500; }
-.depth-player-detail { margin-top: 18px; border-top: 1px solid var(--color-border); padding-top: 16px; animation: depth-detail-enter var(--motion-duration-feedback) var(--motion-ease-out); }
-@keyframes depth-detail-enter { from { opacity: 0; } to { opacity: 1; } }
-.depth-detail-heading { display: flex; align-items: start; justify-content: space-between; gap: 12px; }
-.depth-detail-heading h3 { font-size: var(--text-sm); font-weight: 600; }
-.positional-depth .depth-detail-heading p, .positional-depth .depth-tier-drop { margin-top: 5px; font-size: var(--text-xs); line-height: 1.6; color: var(--color-muted-foreground); }
-.positional-depth .depth-tier-drop { max-width: 70ch; margin-block: 12px; }
-.depth-player-table { width: 100%; margin-top: 12px; border-collapse: collapse; font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
-.depth-player-table th, .depth-player-table td { padding: 9px 6px; border-bottom: 1px solid var(--color-border); text-align: right; }
-.depth-player-table th:first-child { text-align: left; }
-.depth-player-table thead th { color: var(--color-muted-foreground); font-size: var(--text-2xs); font-weight: 400; }
-.depth-player-table th:last-child, .depth-player-table td:last-child { width: 54px; text-align: center; }
-.depth-player-name { display: block; font-weight: 500; }
-.depth-player-meta { display: block; margin-top: 3px; font-size: var(--text-2xs); font-weight: 400; color: var(--color-muted-foreground); }
-.positional-depth .depth-footnote { margin-top: 16px; font-size: var(--text-2xs); line-height: 1.6; color: var(--color-muted-foreground); }
-.positional-depth .depth-empty { padding-block: 20px; font-size: var(--text-sm); color: var(--color-muted-foreground); }
-.depth-show-more { margin-top: 10px; }
-@media (max-width: 639px) {
-  .positional-depth { padding: 12px; }
-  .depth-heading { flex-wrap: wrap; gap: 6px; }
-  .depth-heading > button { padding-inline: 0; }
-  .depth-matrix th, .depth-matrix td { padding-inline: 2px; }
-  .depth-matrix thead th { font-size: var(--text-2xs); }
-  .depth-matrix th:nth-child(2) { width: 60px; }
-  .depth-position-button { gap: 2px; font-size: var(--text-xs); }
-  .depth-count-button { padding-inline: 6px; }
-  .depth-player-table th, .depth-player-table td { padding-inline: 3px; }
-  .depth-player-table { font-size: var(--text-xs); }
-  .depth-player-table .metric-help-trigger { font-size: var(--text-2xs); }
-}
 
 @media (max-width: 900px) {
   .comparison-change-player { margin-left: 72px; }
@@ -669,6 +618,21 @@ button.suggestion-shortcut-hint:focus-visible { outline: 2px solid var(--color-r
 .suggestion-row > .suggestion-actions > button:first-child:not([aria-pressed]) { min-width: 80px; flex: none; }
 .suggestion-row[data-lead] > .suggestion-actions > button:first-child { height: 40px; min-width: 96px; font-size: var(--text-base); font-weight: 700; }
 .suggestion-row > .suggestion-error { grid-area: error; margin-top: 6px; }
+/* Phones: one row cannot hold the name, the figure and the actions, so the figure and actions drop below the name and
+   the chips wrap. The list's one column never grows past it, so a card can only grow taller, never wider. */
+.suggestion-list { grid-template-columns: minmax(0, 1fr); }
+@container suggestion-list (max-width: 599px) {
+  .suggestion-row, .suggestion-row[data-lead] { grid-template-columns: 40px minmax(0, 1fr) auto; grid-template-areas: "head identity identity" "confidence confidence actions" "error error error"; gap: 8px 12px; }
+  .suggestion-row[data-lead] { grid-template-columns: 48px minmax(0, 1fr) auto; }
+  .suggestion-row[data-lead] > .suggestion-headshot { width: 48px; height: 48px; }
+  /* The name never shrinks or ellipsizes (a very long one wraps); the meta moves to its own line and cuts there. */
+  .suggestion-title { flex-wrap: wrap; }
+  .suggestion-row .suggestion-name { flex: none; max-width: 100%; overflow: visible; white-space: normal; }
+  .suggestion-select { overflow: visible; white-space: normal; }
+  .suggestion-row .suggestion-signals { flex-wrap: wrap; height: auto; row-gap: 4px; }
+  .suggestion-row .suggestion-signals > .suggestion-reason { flex: 1 1 10rem; }
+  .suggestion-row > .suggestion-confidence { flex-flow: row wrap; align-items: baseline; justify-self: start; column-gap: 6px; text-align: left; }
+}
 
 /* Laptop heights (1280px+ wide, under 1000px tall): tighter chrome around the board and player pool so the
    default layout shows two full board rounds and at least six pool rows at 1366x768. */

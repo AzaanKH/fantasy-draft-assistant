@@ -149,7 +149,6 @@ export function AssistantPage({
     playerById,
     draftedPlayerIds,
     alertsById,
-    rosteredPlayers,
     queuedSet,
     availabilityById,
     finalPick,

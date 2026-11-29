@@ -72,8 +72,6 @@ export interface CandidatePreview<P extends RosterPlayer = RosterPlayer> {
   readonly after: Lineup<P>;
   /** The slot the candidate takes, or null when he lands on the bench. */
   readonly slotKey: string | null;
-  /** The starter he moves out of that slot, if any (he may slide to FLEX or the bench). */
-  readonly displaced: P | null;
   /** Projected starter points added (never negative: the optimizer only seats him when he helps). */
   readonly gain: number;
 }
@@ -82,8 +80,7 @@ export function previewCandidate<P extends RosterPlayer>(roster: readonly P[], c
   const before = buildLineup(roster, requirements);
   const after = buildLineup([...roster, candidate], requirements);
   const slot = after.slots.find((item) => item.player?.id === candidate.id) ?? null;
-  const displaced = slot ? before.slots.find((item) => item.key === slot.key)?.player ?? null : null;
-  return { before, after, slotKey: slot?.key ?? null, displaced, gain: after.points - before.points };
+  return { before, after, slotKey: slot?.key ?? null, gain: after.points - before.points };
 }
 
 export interface PositionLadder {
@@ -211,15 +208,15 @@ export function previewByeStrip<P extends RosterPlayer>(preview: CandidatePrevie
 }
 
 /**
- * "Kyren Williams" -> "K. Williams" for tight lineup slots. A first name that is already initials ("A.J. Brown"),
- * a single-word name and a team defense keep their full form.
+ * "Kyren Williams" -> "K. Williams" for tight lineup slots. A first name that is already initials ("A.J. Brown",
+ * "DJ Moore", so he never reads like David Moore), a single-word name and a team defense keep their full form.
  */
 export function shortName(name: string, position?: Position): string {
   const trimmed = name.trim();
   const space = trimmed.indexOf(' ');
   if (position === 'DEF' || space <= 0) return trimmed;
   const first = trimmed.slice(0, space);
-  if (first.includes('.')) return trimmed;
+  if (first.includes('.') || /^[A-Z]{2,3}$/.test(first)) return trimmed;
   return `${first.charAt(0)}. ${trimmed.slice(space + 1).trim()}`;
 }
 

@@ -3,6 +3,7 @@
  */
 import { type Browser } from 'playwright';
 import { ASSISTANT_STATES, DESKTOP, NARROW_WIDTHS, ORIGIN, PHONE } from './config.js';
+import { assertSuggestionCardsFit } from './assistant.js';
 import { assert, assertNoPageOverflow, assertReadableChecklist, gatePage, watchErrors } from './harness.js';
 
 export interface VisualCheck {
@@ -38,6 +39,7 @@ export async function checkVisualRoute(browser: Browser, check: VisualCheck, wid
     assert(errors().length === 0, `${label}: ${errors().join('; ')}`);
     await assertNoPageOverflow(page, label);
     if (check.url.includes('state=blocked') && width < DESKTOP) await assertReadableChecklist(page, label);
+    if (check.url.includes('/assistant?')) await assertSuggestionCardsFit(page, label, { wholeNames: width < DESKTOP });
   } finally {
     await page.close();
   }

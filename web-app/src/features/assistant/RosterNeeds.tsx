@@ -172,8 +172,8 @@ function ByeStripView({ preview, candidate, range }: {
             title={out.length > 0 ? out.map((player) => player.name).join(', ') : undefined}
           >
             <span className="roster-bye-week">W{String(week)}</span>
-            <span>{out.length > 0 ? String(out.length) : '·'}</span>
-            <span className="sr-only">{` starter${out.length === 1 ? '' : 's'} out`}</span>
+            <span aria-hidden={out.length === 0 || undefined}>{out.length > 0 ? String(out.length) : '·'}</span>
+            <span className="sr-only">{out.length === 0 ? ' no starters out' : ` starter${out.length === 1 ? '' : 's'} out`}</span>
           </li>
         ))}
       </ol>

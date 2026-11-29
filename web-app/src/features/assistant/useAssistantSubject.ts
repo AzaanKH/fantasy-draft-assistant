@@ -36,7 +36,6 @@ export interface AnalysisSubject {
   readonly isTopPick: boolean;
   readonly alerts: readonly string[];
   readonly divergence: LensDivergence | null;
-  readonly sameByeName: string | null;
   /** The survival model's figure for a subject without analysis; the analysis's own figure otherwise. */
   readonly availability: NextPickAvailability;
   readonly isQueued: boolean;
@@ -82,7 +81,6 @@ export function useAssistantSubject({
   playerById,
   draftedPlayerIds,
   alertsById,
-  rosteredPlayers,
   queuedSet,
   availabilityById,
   finalPick,
@@ -96,7 +94,6 @@ export function useAssistantSubject({
   readonly playerById: ReadonlyMap<string, Player>;
   readonly draftedPlayerIds: ReadonlySet<string>;
   readonly alertsById: ReadonlyMap<string, readonly string[]>;
-  readonly rosteredPlayers: readonly Player[];
   readonly queuedSet: ReadonlySet<string>;
   readonly availabilityById: ReadonlyMap<string, NextPickAvailability>;
   readonly finalPick: boolean;
@@ -175,9 +172,6 @@ export function useAssistantSubject({
         reason: explainsPair ? output.decisionDivergenceExplanation : null,
       }
     : null;
-  const sameByeName = recommendation && player
-    ? rosteredPlayers.find((rostered) => rostered.id !== player.id && rostered.position === player.position && rostered.byeWeek === player.byeWeek)?.name ?? null
-    : null;
   const subject: AnalysisSubject = {
     viewed,
     missingSelection: isMissingSelection({ selectedPlayerId, recommendationById, playerById }),
@@ -188,7 +182,6 @@ export function useAssistantSubject({
     isTopPick: recommendation !== undefined && recommendation.playerId === output.bestPick?.playerId,
     alerts: viewedPlayerId ? alertsById.get(viewedPlayerId) ?? [] : [],
     divergence,
-    sameByeName,
     availability: finalPick ? NO_NEXT_PICK : viewedPlayerId ? availabilityById.get(viewedPlayerId) ?? UNESTIMATED : UNESTIMATED,
     isQueued: viewedPlayerId !== undefined && queuedSet.has(viewedPlayerId),
     expandReasoning: expandRequest.playerId !== null && expandRequest.playerId === viewedPlayerId ? expandRequest.count : 0,

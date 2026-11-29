@@ -41,7 +41,6 @@ describe('previewCandidate', () => {
     const roster = [p('WR', 200)];
     const preview = previewCandidate(roster, p('WR', 180), LEAGUE);
     expect(preview.slotKey).toBe('WR-1');
-    expect(preview.displaced).toBeNull();
     expect(preview.gain).toBe(180);
   });
 
@@ -49,7 +48,6 @@ describe('previewCandidate', () => {
     const roster = [p('QB', 250)];
     const preview = previewCandidate(roster, p('QB', 300), LEAGUE);
     expect(preview.slotKey).toBe('QB-0');
-    expect(preview.displaced?.projectedPoints).toBe(250);
     expect(preview.gain).toBe(50);
   });
 
@@ -174,6 +172,8 @@ it('abbreviates first names for tight slots, keeping initials, single names and 
   expect(shortName('Amon-Ra St. Brown')).toBe('A. St. Brown');
   expect(shortName('Marvin Harrison Jr.')).toBe('M. Harrison Jr.');
   expect(shortName('A.J. Brown')).toBe('A.J. Brown');
+  expect(shortName('DJ Moore')).toBe('DJ Moore');
+  expect(shortName('David Moore')).toBe('D. Moore');
   expect(shortName('Kyren')).toBe('Kyren');
   expect(shortName('Houston Texans', 'DEF')).toBe('Houston Texans');
 });
