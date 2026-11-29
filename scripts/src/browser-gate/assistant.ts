@@ -588,13 +588,18 @@ async function suggestionCardProblems(page: Page, { wholeNames = false }: { read
       if (Object.values(groups).flat().some((box) => box.left < frame.left - 0.5 || box.right > frame.right + 0.5)) found.push(`${title}: content leaves the card`);
       if (name && nameBox && nameBox.width < Math.min(minName, name.scrollWidth) - 0.5) found.push(`${title}: name squeezed to ${nameBox.width.toFixed(0)}px`);
       if (whole && name && nameBox) {
-        // Every rendered line of the name sits inside the name's box and the card. Fractional precision matters: an
-        // ellipsis appears with a fraction of a pixel missing (182.77px of text in a 182.64px box), which scrollWidth
-        // rounds away. A name that wraps onto two whole lines passes.
+        // Every rendered line of the name sits inside the name's box and the card. Sideways, fractional precision
+        // matters: an ellipsis appears with a fraction of a pixel missing (182.77px of text in a 182.64px box), which
+        // scrollWidth rounds away. Vertically a line's rect is the font's content area, which can poke a pixel past a
+        // tight line height, so a line only needs its middle inside (a line clipped away below still fails). A name
+        // that wraps onto two whole lines passes.
         const range = document.createRange();
         range.selectNodeContents(name);
         const lines = [...range.getClientRects()].filter((line) => line.width > 0);
-        const inside = (line: DOMRect, box: DOMRect): boolean => line.left >= box.left - 0.01 && line.right <= box.right + 0.01 && line.top >= box.top - 0.01 && line.bottom <= box.bottom + 0.01;
+        const inside = (line: DOMRect, box: DOMRect): boolean => {
+          const middle = line.top + line.height / 2;
+          return line.left >= box.left - 0.01 && line.right <= box.right + 0.01 && middle >= box.top && middle <= box.bottom;
+        };
         const cut = lines.filter((line) => !inside(line, nameBox) || !inside(line, frame));
         if (lines.length === 0 || cut.length > 0) {
           const text = cut.map((line) => `${line.width.toFixed(2)}x${line.height.toFixed(2)} at ${line.left.toFixed(2)},${line.top.toFixed(2)}`).join(', ');
