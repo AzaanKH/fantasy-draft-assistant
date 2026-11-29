@@ -560,7 +560,8 @@ async function suggestionCardProblems(page: Page, { wholeNames = false }: { read
     if (cards.length === 0) return ['no loaded suggestion cards'];
     return cards.flatMap((card, index) => {
       const name = card.querySelector('.suggestion-select');
-      const title = name?.textContent?.trim() || `card ${String(index + 1)}`;
+      const nameText = name?.textContent?.trim() ?? '';
+      const title = nameText || `card ${String(index + 1)}`;
       const boxes = (selector: string): DOMRect[] => [...card.querySelectorAll(selector)].map((element) => element.getBoundingClientRect()).filter((box) => box.width > 0 && box.height > 0);
       const groups = {
         identity: boxes('.suggestion-title > *, .suggestion-signals > :not(.suggestion-reason), .suggestion-reason > *'),
@@ -570,7 +571,7 @@ async function suggestionCardProblems(page: Page, { wholeNames = false }: { read
       // Each part must be there, or the geometry below would pass on an empty group.
       const nameBox = name?.getBoundingClientRect();
       const missing = [
-        ...(!name || !nameBox || nameBox.width === 0 || nameBox.height === 0 || !title ? ['name'] : []),
+        ...(!name || !nameBox || nameBox.width === 0 || nameBox.height === 0 || !nameText ? ['name'] : []),
         ...(groups.availability.length === 0 ? ['availability figure'] : []),
         ...(groups.actions.length === 0 ? ['actions'] : []),
       ];
