@@ -39,7 +39,7 @@ export async function checkVisualRoute(browser: Browser, check: VisualCheck, wid
     assert(errors().length === 0, `${label}: ${errors().join('; ')}`);
     await assertNoPageOverflow(page, label);
     if (check.url.includes('state=blocked') && width < DESKTOP) await assertReadableChecklist(page, label);
-    if (check.url.includes('/assistant?')) await assertSuggestionCardsFit(page, label);
+    if (check.url.includes('/assistant?')) await assertSuggestionCardsFit(page, label, { wholeNames: width < DESKTOP });
   } finally {
     await page.close();
   }

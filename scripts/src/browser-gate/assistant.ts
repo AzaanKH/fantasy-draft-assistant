@@ -546,44 +546,64 @@ async function assistantOverflow(page: Page, width: number, label: string): Prom
 }
 
 /**
- * Every suggestion card keeps its parts apart and its name readable: the identity, the availability figure and the
- * actions never overlap, nothing leaves the card, and each name shows at least MIN_CARD_NAME_WIDTH (or all of it).
+ * Every loaded suggestion card has a visible name, an availability figure and its actions, and keeps them apart: the
+ * identity, the figure and the actions never overlap, nothing leaves the card, and each name shows at least
+ * MIN_CARD_NAME_WIDTH (or all of it). With `wholeNames` (phones), no name may be cut at all.
  */
-export async function assertSuggestionCardsFit(page: Page, label: string): Promise<void> {
-  const problems = await suggestionCardProblems(page);
+export async function assertSuggestionCardsFit(page: Page, label: string, options: { readonly wholeNames?: boolean } = {}): Promise<void> {
+  const problems = await suggestionCardProblems(page, options);
   assert(problems.length === 0, `${label}: ${problems.slice(0, 4).join('; ')}`);
 }
 
-async function suggestionCardProblems(page: Page): Promise<readonly string[]> {
-  return page.locator('.suggestion-row').evaluateAll((cards, minName) => cards.flatMap((card) => {
-    const name = card.querySelector('.suggestion-select');
-    const title = name?.textContent?.trim() ?? '?';
-    const boxes = (selector: string): DOMRect[] => [...card.querySelectorAll(selector)].map((element) => element.getBoundingClientRect()).filter((box) => box.width > 0 && box.height > 0);
-    const groups = {
-      identity: boxes('.suggestion-title > *, .suggestion-signals > :not(.suggestion-reason), .suggestion-reason > *'),
-      availability: boxes('.suggestion-confidence > *'),
-      actions: boxes('.suggestion-actions > *'),
-    };
-    const meet = (a: DOMRect, b: DOMRect): boolean => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5;
-    const found: string[] = [];
-    const entries = Object.entries(groups);
-    for (const [index, [aName, a]] of entries.entries()) {
-      for (const [bName, b] of entries.slice(index + 1)) {
-        if (a.some((boxA) => b.some((boxB) => meet(boxA, boxB)))) found.push(`${title}: ${aName} overlaps ${bName}`);
+async function suggestionCardProblems(page: Page, { wholeNames = false }: { readonly wholeNames?: boolean } = {}): Promise<readonly string[]> {
+  return page.locator('.suggestion-row[data-suggestion-card]').evaluateAll((cards, { minName, whole }) => {
+    if (cards.length === 0) return ['no loaded suggestion cards'];
+    return cards.flatMap((card, index) => {
+      const name = card.querySelector('.suggestion-select');
+      const title = name?.textContent?.trim() || `card ${String(index + 1)}`;
+      const boxes = (selector: string): DOMRect[] => [...card.querySelectorAll(selector)].map((element) => element.getBoundingClientRect()).filter((box) => box.width > 0 && box.height > 0);
+      const groups = {
+        identity: boxes('.suggestion-title > *, .suggestion-signals > :not(.suggestion-reason), .suggestion-reason > *'),
+        availability: boxes('.suggestion-confidence > *'),
+        actions: boxes('.suggestion-actions > *'),
+      };
+      // Each part must be there, or the geometry below would pass on an empty group.
+      const nameBox = name?.getBoundingClientRect();
+      const missing = [
+        ...(!name || !nameBox || nameBox.width === 0 || nameBox.height === 0 || !title ? ['name'] : []),
+        ...(groups.availability.length === 0 ? ['availability figure'] : []),
+        ...(groups.actions.length === 0 ? ['actions'] : []),
+      ];
+      if (missing.length > 0) return [`${title}: no visible ${missing.join(', ')}`];
+      const meet = (a: DOMRect, b: DOMRect): boolean => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5;
+      const found: string[] = [];
+      const entries = Object.entries(groups);
+      for (const [at, [aName, a]] of entries.entries()) {
+        for (const [bName, b] of entries.slice(at + 1)) {
+          if (a.some((boxA) => b.some((boxB) => meet(boxA, boxB)))) found.push(`${title}: ${aName} overlaps ${bName}`);
+        }
       }
-    }
-    const frame = card.getBoundingClientRect();
-    if (Object.values(groups).flat().some((box) => box.left < frame.left - 0.5 || box.right > frame.right + 0.5)) found.push(`${title}: content leaves the card`);
-    const shown = name?.getBoundingClientRect().width ?? 0;
-    if (name && shown < Math.min(minName, name.scrollWidth) - 0.5) found.push(`${title}: name squeezed to ${shown.toFixed(0)}px`);
-    return found;
-  }), MIN_CARD_NAME_WIDTH);
+      const frame = card.getBoundingClientRect();
+      if (Object.values(groups).flat().some((box) => box.left < frame.left - 0.5 || box.right > frame.right + 0.5)) found.push(`${title}: content leaves the card`);
+      if (name && nameBox && nameBox.width < Math.min(minName, name.scrollWidth) - 0.5) found.push(`${title}: name squeezed to ${nameBox.width.toFixed(0)}px`);
+      if (whole && name instanceof HTMLElement && nameBox) {
+        // scrollWidth rounds, but an ellipsis appears with a fraction of a pixel missing: compare with max-content.
+        const saved = name.style.cssText;
+        name.style.width = 'max-content';
+        name.style.maxWidth = 'none';
+        const full = name.getBoundingClientRect().width;
+        name.style.cssText = saved;
+        if (full - nameBox.width > 0.01) found.push(`${title}: name cut off (${nameBox.width.toFixed(2)}px of ${full.toFixed(2)}px)`);
+      }
+      return found;
+    });
+  }, { minName: MIN_CARD_NAME_WIDTH, whole: wholeNames });
 }
 
 /**
  * At phone width the Assistant fits the screen on the clock in a real mock: after a first-round pick, at the user's
  * second pick (the widest card actions: Draft, Queue and the key hint), Suggestions, Roster needs and Position tiers
- * never pan sideways, and the suggestion cards keep their parts apart.
+ * never pan sideways, and the suggestion cards keep their parts apart with every name whole.
  */
 export async function checkPhoneAssistant(browser: Browser, width: number): Promise<void> {
   const label = `Assistant on the clock @ ${String(width)}px`;
@@ -601,7 +621,9 @@ export async function checkPhoneAssistant(browser: Browser, width: number): Prom
     await page.locator('.rec-workspace:not([aria-busy])').waitFor({ timeout: 20_000 });
     await page.locator('.suggestion-list .suggestion-row').nth(SUGGESTION_CARDS - 1).waitFor({ timeout: 20_000 });
     // Every view is checked before failing, so one report names each view that pans.
-    const problems = [...await assistantOverflow(page, width, 'Suggestions'), ...(await suggestionCardProblems(page)).slice(0, 4)];
+    // Measure in the app's fonts: the fallback is narrower and hides a cut name.
+    await page.evaluate(async () => { await document.fonts.ready; });
+    const problems = [...await assistantOverflow(page, width, 'Suggestions'), ...(await suggestionCardProblems(page, { wholeNames: true })).slice(0, 4)];
     await page.getByRole('tab', { name: 'Roster needs' }).click();
     await page.locator('[data-roster-needs]').waitFor({ timeout: 20_000 });
     problems.push(...await assistantOverflow(page, width, 'Roster needs'));

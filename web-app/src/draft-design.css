@@ -625,6 +625,10 @@ button.suggestion-shortcut-hint:focus-visible { outline: 2px solid var(--color-r
   .suggestion-row, .suggestion-row[data-lead] { grid-template-columns: 40px minmax(0, 1fr) auto; grid-template-areas: "head identity identity" "confidence confidence actions" "error error error"; gap: 8px 12px; }
   .suggestion-row[data-lead] { grid-template-columns: 48px minmax(0, 1fr) auto; }
   .suggestion-row[data-lead] > .suggestion-headshot { width: 48px; height: 48px; }
+  /* The name never shrinks or ellipsizes (a very long one wraps); the meta moves to its own line and cuts there. */
+  .suggestion-title { flex-wrap: wrap; }
+  .suggestion-row .suggestion-name { flex: none; max-width: 100%; overflow: visible; white-space: normal; }
+  .suggestion-select { overflow: visible; white-space: normal; }
   .suggestion-row .suggestion-signals { flex-wrap: wrap; height: auto; row-gap: 4px; }
   .suggestion-row .suggestion-signals > .suggestion-reason { flex: 1 1 10rem; }
   .suggestion-row > .suggestion-confidence { flex-flow: row wrap; align-items: baseline; justify-self: start; column-gap: 6px; text-align: left; }
