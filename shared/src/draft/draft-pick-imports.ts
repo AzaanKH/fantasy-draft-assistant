@@ -1,4 +1,4 @@
-import { type DraftPickEvent, type DraftType } from '../sync.js';
+import { normalizeProviderTeam, type DraftPickEvent, type DraftType } from '../sync.js';
 import { type Player, type Position } from '../player.js';
 import { getKeeperPickNumber, type KeeperSupplyEntry } from './keeper-supply.js';
 
@@ -31,6 +31,26 @@ const DRAFT_TEAM_ALIASES: Readonly<Record<string, string>> = {
   STL: 'LAR',
   WSH: 'WAS',
 };
+
+// Rejections are persisted as `unresolvedProviderPicks`, whose stored text
+// fields must be non-empty and at most 512 characters.
+const MAX_STORED_TEXT_LENGTH = 512;
+
+function toStoredText(value: string, fallback: string): string {
+  const text = value.trim().slice(0, MAX_STORED_TEXT_LENGTH);
+  return text.length > 0 ? text : fallback;
+}
+
+function toImportRejection(pick: DraftPickEvent): DraftPickImportRejection {
+  const playerId = toStoredText(pick.playerId, 'unknown');
+  const nflTeam = normalizeProviderTeam(pick.nflTeam);
+  return {
+    pickNumber: pick.pickNumber,
+    playerId,
+    playerName: toStoredText(pick.playerName, playerId),
+    nflTeam: nflTeam !== null && nflTeam.length <= MAX_STORED_TEXT_LENGTH ? nflTeam : null,
+  };
+}
 
 function getNormalizedPlayerName(name: string): string {
   return name
@@ -154,12 +174,7 @@ export function resolveDraftPickImports(
       matchedByNameTeam ?? matchedByUniqueName ?? matchedByCanonicalId;
 
     if (!matchedPlayer) {
-      rejectedPicks.push({
-        pickNumber: pick.pickNumber,
-        playerId: pick.playerId,
-        playerName: pick.playerName,
-        nflTeam: pick.nflTeam,
-      });
+      rejectedPicks.push(toImportRejection(pick));
       continue;
     }
 

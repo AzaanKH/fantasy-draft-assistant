@@ -47,12 +47,20 @@ function normalizePosition(value: string | undefined): Position | null {
   }
 }
 
-function getPlayerName(pick: SleeperDraftPick): string {
-  if (pick.metadata) {
-    return `${pick.metadata.first_name} ${pick.metadata.last_name}`.trim();
-  }
+/**
+ * Provider team abbreviations are free text: Sleeper sends `team: ""` for free
+ * agents, which mock drafts can select. Blank means "no team", never a team.
+ */
+export function normalizeProviderTeam(value: string | null | undefined): string | null {
+  const team = value?.trim().toUpperCase() ?? '';
+  return team.length > 0 ? team : null;
+}
 
-  return pick.player_id;
+function getPlayerName(pick: SleeperDraftPick): string {
+  const name = pick.metadata
+    ? `${pick.metadata.first_name} ${pick.metadata.last_name}`.trim()
+    : '';
+  return name.length > 0 ? name : pick.player_id;
 }
 
 export function normalizeSleeperPick(pick: SleeperDraftPick): DraftPickEvent {
@@ -66,7 +74,7 @@ export function normalizeSleeperPick(pick: SleeperDraftPick): DraftPickEvent {
     playerId: pick.player_id,
     playerName: getPlayerName(pick),
     position: normalizePosition(pick.metadata?.position),
-    nflTeam: pick.metadata?.team ?? null,
+    nflTeam: normalizeProviderTeam(pick.metadata?.team),
     isKeeper: Boolean(pick.is_keeper),
     source: 'sleeper-api',
     confidence: 'confirmed',

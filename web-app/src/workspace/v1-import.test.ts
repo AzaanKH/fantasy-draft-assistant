@@ -68,6 +68,15 @@ describe('v1 independent entry import', () => {
     expect(result.source).toEqual([raw]);
   });
 
+  it('repairs a legacy blank provider team on unresolved picks instead of dropping them', () => {
+    const freeAgent = { pickNumber: 5, playerId: '11632', playerName: 'Free Agent', nflTeam: '' };
+    const result = importV1([stored({ ...session(), unresolvedProviderPicks: [freeAgent] }),
+      journal(change({ fields: { unresolvedProviderPicks: { before: [freeAgent], after: [{ ...freeAgent, playerName: 'Renamed', nflTeam: ' ' }] } } }))]);
+    expect(result.rejected).toEqual([]);
+    expect(result.unresolved).toEqual([]);
+    expect(result.sessions[0]?.unresolvedProviderPicks).toEqual([{ ...freeAgent, playerName: 'Renamed', nflTeam: null }]);
+  });
+
   it('reports each offending value once, even when it occurs twice', () => {
     const bad = { ...pick(2), playerId: null };
     const result = importV1([stored({ ...session(), draftProgress: undefined, draftHistory: [bad, bad, pick(1)] })]);

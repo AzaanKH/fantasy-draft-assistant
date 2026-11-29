@@ -72,6 +72,19 @@ function decode<T>(value: unknown, path: string, decoder: (input: unknown) => T,
   }
 }
 
+// The pre-IndexedDB writer stored Sleeper free agents' `team: ""` verbatim.
+function repairUnresolvedPick(input: unknown): unknown {
+  if (typeof input !== 'object' || input === null || !('nflTeam' in input)) return input;
+  const { nflTeam } = input;
+  return typeof nflTeam === 'string' && nflTeam.trim() === '' ? { ...input, nflTeam: null } : input;
+}
+
+function repairUnresolvedPickChange(input: unknown): unknown {
+  if (typeof input !== 'object' || input === null) return input;
+  const repair = (side: unknown): unknown => Array.isArray(side) ? side.map(repairUnresolvedPick) : side;
+  return 'before' in input && 'after' in input ? { ...input, before: repair(input.before), after: repair(input.after) } : input;
+}
+
 function entries<T>(value: unknown, path: string, decoder: (input: unknown, index: number) => T, reject: Reject, limit = MAX_DRAFT_PICKS): T[] {
   if (!Array.isArray(value)) {
     reject(path, value, 'Expected an array');
@@ -177,7 +190,7 @@ function decodeSession(value: Record<string, unknown>, identity: DraftSessionIde
     return keeper;
   }, rejectKeeper);
   const unresolvedProviderPicks = entries(value.unresolvedProviderPicks, '$.unresolvedProviderPicks', input => {
-    const pick = decodeStoredUnresolvedPick(input);
+    const pick = decodeStoredUnresolvedPick(repairUnresolvedPick(input));
     if (pick.pickNumber > total) throw new Error('Unresolved pick is outside the session draft configuration');
     return pick;
   }, reject, total);
@@ -255,7 +268,7 @@ function decodeJournal(value: Record<string, unknown>, reject: Reject): { change
   const rawFields = decode(value.fields, '$.fields', record, rejected);
   for (const [field, raw] of Object.entries(rawFields ?? {})) {
     const decodedField = decode(raw, `$.fields.${field}`, input =>
-      decodeDraftSessionChange({ ...header, fields: { [field]: input } }).fields, rejected);
+      decodeDraftSessionChange({ ...header, fields: { [field]: field === 'unresolvedProviderPicks' ? repairUnresolvedPickChange(input) : input } }).fields, rejected);
     if (decodedField && (field !== 'currentPick' || rejections === 0)) Object.assign(fields, decodedField);
   }
   return { change: { ...header, picks, fields,
