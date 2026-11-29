@@ -587,14 +587,19 @@ async function suggestionCardProblems(page: Page, { wholeNames = false }: { read
       const frame = card.getBoundingClientRect();
       if (Object.values(groups).flat().some((box) => box.left < frame.left - 0.5 || box.right > frame.right + 0.5)) found.push(`${title}: content leaves the card`);
       if (name && nameBox && nameBox.width < Math.min(minName, name.scrollWidth) - 0.5) found.push(`${title}: name squeezed to ${nameBox.width.toFixed(0)}px`);
-      if (whole && name instanceof HTMLElement && nameBox) {
-        // scrollWidth rounds, but an ellipsis appears with a fraction of a pixel missing: compare with max-content.
-        const saved = name.style.cssText;
-        name.style.width = 'max-content';
-        name.style.maxWidth = 'none';
-        const full = name.getBoundingClientRect().width;
-        name.style.cssText = saved;
-        if (full - nameBox.width > 0.01) found.push(`${title}: name cut off (${nameBox.width.toFixed(2)}px of ${full.toFixed(2)}px)`);
+      if (whole && name && nameBox) {
+        // Every rendered line of the name sits inside the name's box and the card. Fractional precision matters: an
+        // ellipsis appears with a fraction of a pixel missing (182.77px of text in a 182.64px box), which scrollWidth
+        // rounds away. A name that wraps onto two whole lines passes.
+        const range = document.createRange();
+        range.selectNodeContents(name);
+        const lines = [...range.getClientRects()].filter((line) => line.width > 0);
+        const inside = (line: DOMRect, box: DOMRect): boolean => line.left >= box.left - 0.01 && line.right <= box.right + 0.01 && line.top >= box.top - 0.01 && line.bottom <= box.bottom + 0.01;
+        const cut = lines.filter((line) => !inside(line, nameBox) || !inside(line, frame));
+        if (lines.length === 0 || cut.length > 0) {
+          const text = cut.map((line) => `${line.width.toFixed(2)}x${line.height.toFixed(2)} at ${line.left.toFixed(2)},${line.top.toFixed(2)}`).join(', ');
+          found.push(`${title}: name cut off (${text || 'no text'} vs a ${nameBox.width.toFixed(2)}x${nameBox.height.toFixed(2)} box at ${nameBox.left.toFixed(2)},${nameBox.top.toFixed(2)})`);
+        }
       }
       return found;
     });
