@@ -208,21 +208,11 @@ export function AssistantRoster({
   );
 }
 
-/** Scrolls the rail into view and moves focus to its first heading, for the summary strip's button. */
-function revealRail(): void {
-  const heading = document.getElementById('rec-queue-heading');
-  heading?.closest<HTMLElement>('.rec-rail')?.scrollIntoView({ block: 'start' });
-  if (heading) {
-    heading.tabIndex = -1;
-    heading.focus({ preventScroll: true });
-  }
-}
-
-/** At most this many teams are named in the laptop summary; the full list is in the rail. */
+/** At most this many teams are named in the laptop summary; the full list is in the dock's Queue & roster. */
 const SUMMARY_TEAMS = 3;
 /**
  * Characters the compact needs line may use beside the "Queue & roster" button (about 265px of 11px text in the
- * 400px analysis column, the same width at every laptop size). A third team is named only when it fits, so the line
+ * 400px analysis column, the same width at every desktop size). A third team is named only when it fits, so the line
  * never ends partway through a team; the browser gate asserts nothing is clipped.
  */
 const SUMMARY_NEEDS_CHARS = 40;
@@ -258,7 +248,7 @@ export interface UpcomingNeedsSummary {
 }
 
 /**
- * The next two or three teams to pick and what they still need, in a form that fits the laptop strip whole. Teams in
+ * The next two or three teams to pick and what they still need, in a form that fits the summary strip whole. Teams in
  * a row with the same needs share one entry ("T6–T8 all open"), so the start of a draft still names three teams.
  */
 export function describeUpcomingNeeds(teams: readonly UpcomingTeamPicks[]): UpcomingNeedsSummary {
@@ -303,18 +293,18 @@ export function describeUpcomingNeeds(teams: readonly UpcomingTeamPicks[]): Upco
 export const UPCOMING_NEEDS_NOTE = 'Context only; not used in the % estimates.';
 
 /**
- * The two lines above the analysis on laptop widths, where the queue and roster sit below the cards instead of beside
- * the analysis: who picks before you and what they still need, then a note that this is context and not an input to
- * the % estimate. The next turn itself is in the bar at the top of the page, and is not repeated here; the queue count
- * rides on the button that opens the queue. Wide screens hide the strip, because the rail itself is beside the
- * analysis there. Its height is fixed so the analysis can be sized around it.
+ * The two lines above the analysis, while the queue and roster sit in the dock below the cards: who picks before you
+ * and what they still need, then a note that this is context and not an input to the % estimate. The next turn itself is in the bar at the top of the page, and is not repeated here; the queue count
+ * rides on the button that opens the queue in the dock. Its height is fixed so the analysis can be sized around it.
  */
-export function AssistantRailSummary({ nextPickLabel, queueCount, upcomingTeams = [] }: {
+export function AssistantRailSummary({ nextPickLabel, queueCount, upcomingTeams = [], onRevealQueue }: {
   /** Undefined while loading; null when the manager has no later pick. */
   readonly nextPickLabel: string | null | undefined;
   readonly queueCount: number | undefined;
   /** Teams picking before the manager's next turn, in pick order. */
   readonly upcomingTeams?: readonly UpcomingTeamPicks[];
+  /** Switches the dock below the list to the queue and brings it on screen. Omitted while loading. */
+  readonly onRevealQueue?: () => void;
 }): React.ReactElement {
   const loading = nextPickLabel === undefined;
   const needs = nextPickLabel && upcomingTeams.length > 0 ? describeUpcomingNeeds(upcomingTeams) : null;
@@ -333,7 +323,7 @@ export function AssistantRailSummary({ nextPickLabel, queueCount, upcomingTeams 
       ) : (
         <span className="rec-side-summary-line rec-muted">{nextPickLabel === null ? 'No later pick' : 'Nobody picks between your turns.'}</span>
       )}
-      <button type="button" className="rec-text-button" disabled={loading} onClick={revealRail}>
+      <button type="button" className="rec-text-button" disabled={loading || !onRevealQueue} onClick={onRevealQueue}>
         Queue{loading ? '' : ` (${String(queueCount ?? 0)})`} &amp; roster <ChevronDown aria-hidden="true" className="size-3.5" />
       </button>
     </div>

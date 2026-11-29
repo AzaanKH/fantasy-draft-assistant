@@ -22,7 +22,6 @@ import { formatAdp, getInjuryTag, getPlayerAdp } from '@/lib/player-status';
 import { AnalysisTabs, type AnalysisTab } from './AssistantLayout';
 import { CompareAnswer } from './AssistantComparison';
 import { WhyAnswer } from './AssistantAnswers';
-import { RosterNeeds } from './RosterNeeds';
 import type { AssistantDraftMode } from './assistant-context';
 import { MISSING_SELECTION_NOTICE } from './assistant-navigation';
 import type { AnalysisSubject } from './useAssistantSubject';
@@ -212,8 +211,6 @@ export const AssistantAnalysisPanel = React.forwardRef<HTMLElement, AssistantAna
   const recommendation = viewed.kind === 'recommendation' ? viewed.recommendation : undefined;
   const name = viewed.kind === 'recommendation' ? viewed.recommendation.playerName : viewed.kind === 'unavailable' ? viewed.playerName : null;
   const position = viewed.kind === 'recommendation' ? viewed.recommendation.position : viewed.kind === 'unavailable' ? viewed.position : null;
-  // The Roster tab owns the bye-week overlap, so the header drops that alert while it is open.
-  const visibleAlerts = tab === 'roster' ? alerts.filter((alert) => !alert.startsWith('Bye ')) : alerts;
   const subjectKey = recommendation?.playerId ?? (viewed.kind === 'unavailable' ? viewed.playerId : 'none');
   const sectionRef = React.useRef<HTMLElement | null>(null);
   const setSectionRef = React.useCallback((element: HTMLElement | null) => {
@@ -252,7 +249,7 @@ export const AssistantAnalysisPanel = React.forwardRef<HTMLElement, AssistantAna
           <p className="rec-analysis-sub">
             {subject.missingSelection ? <span className="rec-missing-selection" role="status" data-missing-selection="">{MISSING_SELECTION_NOTICE}</span> : null}
             <span className="rec-card-label">{subjectLabel(subject, lens)}</span>
-            <AnalysisAlerts alerts={visibleAlerts} />
+            <AnalysisAlerts alerts={alerts} />
           </p>
         </header>
       ) : null}
@@ -286,11 +283,10 @@ export const AssistantAnalysisPanel = React.forwardRef<HTMLElement, AssistantAna
           <AnalysisTabs tab={tab} onChange={onTabChange} />
           {/* Scrolls inside the fixed-height column, so switching subjects never changes the column's height. */}
           <div id="rec-analysis-panel" role="tabpanel" aria-labelledby={`rec-tab-${tab}`} className="rec-answer" tabIndex={0}>
-            {/* Roster needs stays mounted across subjects so its rank dots glide to the new candidate. */}
-            <div key={tab === 'roster' ? tab : `${tab}:${recommendation.playerId}`}>
+            <div key={`${tab}:${recommendation.playerId}`}>
               {tab === 'why' ? (
                 <WhyAnswer recommendation={recommendation} isTopPick={subject.isTopPick} lens={lens} preferredExplanation={decision.explanationByPlayerId.get(recommendation.playerId)} expandReasoning={subject.expandReasoning} />
-              ) : tab === 'compare' ? (
+              ) : (
                 <CompareAnswer
                   recommendations={subject.comparison.pair}
                   availableComparisons={subject.comparison.candidates}
@@ -298,8 +294,6 @@ export const AssistantAnalysisPanel = React.forwardRef<HTMLElement, AssistantAna
                   onComparisonPlayerChange={onComparisonPlayerChange}
                   playerById={playerById}
                 />
-              ) : (
-                <RosterNeeds recommendation={recommendation} decision={decision} playerById={playerById} onViewPlayer={onViewPlayer} />
               )}
             </div>
           </div>

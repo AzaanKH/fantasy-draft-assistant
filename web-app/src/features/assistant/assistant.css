@@ -2,12 +2,12 @@
    No pill shapes and no edge strips: selection is a tint plus a text label. */
 
 .rec-workspace {
-  --rec-rail-width: 320px; --rec-analysis-width: 420px; --rec-row-min-height: 40px;
+  --rec-analysis-width: 420px; --rec-row-min-height: 40px;
   /* Tier rows: a name never narrower than 120px, one reserved flag slot, then %, and queue. A column's floor is
      the row's own minimum (up to 6px padding each side, rank hidden, three 4px gaps), so rows never overflow it. */
   /* One fixed height for the loaded analysis and its placeholder: the tab answer scrolls inside it, so neither data
      arriving nor a subject change moves the column. At most 680px, and never taller than the window leaves below
-     the sticky header (minus the laptop summary line), so the pinned column itself never scrolls. The height
+     the sticky header (minus the summary line), so the pinned column itself never scrolls. The height
      depends only on the window, never on the subject. The browser gate asserts the exact value. */
   --rec-analysis-max: 680px; --rec-analysis-min: 440px;
   --rec-side-available: calc(100dvh - var(--draft-header-height, 0px) - 32px);
@@ -64,8 +64,8 @@
   .rec-analysis > * { flex-shrink: 0; }
   .rec-analysis > .rec-answer { flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
   /* Cards in the center, the analysis pinned at the right. DraftHeader measures its sticky height into
-     --draft-header-height. Laptop widths: the column is the analysis plus a one-line rail summary, sized to fit the
-     window, and the rail itself sits below the player list. */
+     --draft-header-height. The column is the analysis plus a one-line summary, sized to fit the window, and the dock
+     (Roster needs, or the queue and roster) sits below the player list at the main column's full width. */
   .rec-workspace { --rec-analysis-height: min(var(--rec-analysis-max), max(var(--rec-analysis-min), calc(var(--rec-side-available) - var(--rec-side-summary-height) - var(--rec-side-gap)))); }
   .rec-layout { grid-template-columns: minmax(0, 1fr) var(--rec-analysis-width); }
   .rec-side { position: sticky; top: calc(var(--draft-header-height, 0px) + 16px); grid-column: 2; grid-row: 1 / span 2; gap: var(--rec-side-gap); }
@@ -83,15 +83,8 @@
   .rec-side-summary-placeholder { display: inline-block; width: 220px; height: 12px; border-radius: var(--radius-xs); background: var(--color-surface-raised); vertical-align: middle; }
   .rec-side-summary .rec-text-button { grid-column: 2; grid-row: 1 / -1; align-self: center; display: inline-flex; align-items: center; gap: 2px; min-height: 28px; }
   .rec-side-summary[data-has-needs] .rec-text-button { grid-row: 2; min-height: 20px; margin-block: -2px; }
-  .rec-layout > .rec-rail { grid-column: 1; grid-template-columns: repeat(3, minmax(0, 1fr)); scroll-margin-top: calc(var(--draft-header-height, 0px) + 16px); }
-}
-@media (min-width: 1600px) {
-  /* Very wide screens: the queue, upcoming picks and roster get their own pinned column beside the analysis. */
-  .rec-workspace { --rec-analysis-height: min(var(--rec-analysis-max), max(var(--rec-analysis-min), var(--rec-side-available))); }
-  .rec-layout { grid-template-columns: minmax(0, 1fr) var(--rec-analysis-width) var(--rec-rail-width); }
-  .rec-side { grid-row: 1; }
-  .rec-side-summary { display: none; }
-  .rec-layout > .rec-rail { position: sticky; top: calc(var(--draft-header-height, 0px) + 16px); grid-column: 3; grid-row: 1; grid-template-columns: minmax(0, 1fr); max-height: var(--rec-side-available); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+  .rec-layout > .rec-rail { grid-column: 1; scroll-margin-top: calc(var(--draft-header-height, 0px) + 16px); }
+  .rec-dock-queue { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 .rec-section-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; margin-bottom: 8px; }
 .rec-section-heading h1, .rec-section-heading h2 { font-size: var(--text-base); line-height: 24px; font-weight: 700; }
@@ -226,9 +219,17 @@
 .rec-icon-button:disabled { opacity: var(--opacity-disabled, 0.42); }
 .rec-icon-button[aria-pressed=true] { border-color: var(--color-primary); background: var(--color-primary-subtle); color: var(--color-primary); }
 
-.rec-rail { display: grid; gap: 20px; align-content: start; padding: 16px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-card); min-width: 0; }
-@media (min-width: 640px) and (max-width: 1099px) { .rec-rail { grid-template-columns: 1fr 1fr; } }
-.rec-rail:focus-visible { outline: 2px solid var(--color-ring); outline-offset: 2px; }
+.rec-rail { display: grid; gap: 16px; align-content: start; padding: 0 16px 16px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-card); min-width: 0; }
+/* The dock's switch runs edge to edge, its underline on the divider between it and the panel. */
+.rec-dock-tabs { margin-inline: -16px; padding-inline: 16px; }
+.rec-dock-panel { min-width: 0; }
+.rec-dock-panel:focus-visible { border-radius: var(--radius-xs); outline: 2px solid var(--color-ring); outline-offset: 4px; }
+.rec-dock-queue { display: grid; gap: 20px; align-content: start; min-width: 0; }
+@media (min-width: 640px) and (max-width: 1099px) { .rec-dock-queue { grid-template-columns: 1fr 1fr; } }
+.rec-dock-roster-placeholder { display: grid; gap: 16px; }
+.rec-dock-roster-placeholder-grid { display: grid; gap: 20px; }
+.rec-dock-roster-placeholder-grid > div { display: grid; gap: 8px; align-content: start; }
+@media (min-width: 900px) { .rec-dock-roster-placeholder-grid { grid-template-columns: 1fr 1fr; } }
 .rec-rail-section { min-width: 0; }
 .rec-rail-note { margin-bottom: 8px; color: var(--color-muted-foreground); font-size: var(--text-sm); line-height: 20px; }
 .rec-upcoming-demand { margin-bottom: 8px; font-size: var(--text-sm); line-height: 20px; }

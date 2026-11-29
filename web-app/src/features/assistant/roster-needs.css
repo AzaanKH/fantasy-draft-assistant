@@ -1,4 +1,4 @@
-/* Roster needs tab: lineup slot preview, starter points, rank ladders and the bye strip.
+/* Roster needs, in the dock below the Suggestions list: lineup slot preview, starter points, rank ladders and the bye strip.
    Tokens only; state is a tint plus a label, never an edge stripe. */
 
 .roster-needs { display: grid; gap: 16px; min-width: 0; container: roster-needs / inline-size; }
@@ -24,7 +24,11 @@
 
 .roster-grid { display: grid; gap: 20px; min-width: 0; }
 .roster-side { display: grid; gap: 20px; align-content: start; min-width: 0; }
-@container roster-needs (min-width: 680px) { .roster-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+/* Wide docks: starter points beside the candidates, and the lineup beside the ladders and byes. */
+@container roster-needs (min-width: 680px) {
+  .roster-head { grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 24px; }
+  .roster-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px 32px; }
+}
 
 .roster-block { min-width: 0; }
 .roster-block-title { margin-bottom: 8px; font-family: var(--font-display); font-size: var(--text-lg); font-weight: 700; line-height: 22px; letter-spacing: 0.02em; text-transform: uppercase; }

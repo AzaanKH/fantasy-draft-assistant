@@ -1,5 +1,5 @@
 import * as React from 'react';
-import type { DraftDecisionView, Recommendation } from '@fantasy-draft/shared/draft';
+import type { DraftDecisionView } from '@fantasy-draft/shared/draft';
 import { POSITIONS, type Player, type Position } from '@fantasy-draft/shared/league';
 import { PositionTag } from '@/components/PositionTag';
 import { cn } from '@/lib/utils';
@@ -188,8 +188,15 @@ function ByeStripView({ preview, candidate, range }: {
   );
 }
 
-export function RosterNeeds({ recommendation, decision, playerById, onViewPlayer }: {
-  readonly recommendation: Recommendation;
+/**
+ * Roster needs, in the dock below the Suggestions list: what the viewed player does to your lineup, league ranks and
+ * byes. It stays mounted as the subject changes, so the rank dots glide from one candidate to the next.
+ */
+export function RosterNeeds({ subject, decision, playerById, onViewPlayer, note }: {
+  /** The viewed player: a recommendation or any available player the catalog has. */
+  readonly subject: { readonly playerId: string; readonly playerName: string };
+  /** Why the preview is not the viewed player (a drafted subject shows the leader). */
+  readonly note?: string;
   readonly decision: DraftDecisionView;
   readonly playerById: ReadonlyMap<string, Player>;
   readonly onViewPlayer: (playerId: string) => void;
@@ -213,7 +220,7 @@ export function RosterNeeds({ recommendation, decision, playerById, onViewPlayer
   }, [draftHistory]);
   const byeRange = React.useMemo(() => byeWindow(playerById.values()), [playerById]);
   const myRoster = rosters[myTeamIndex] ?? NO_PLAYERS;
-  const candidate = playerById.get(recommendation.playerId);
+  const candidate = playerById.get(subject.playerId);
 
   const candidates = React.useMemo(
     () => decision.recommendations.slice(0, CANDIDATE_COUNT).flatMap((item) => {
@@ -229,11 +236,12 @@ export function RosterNeeds({ recommendation, decision, playerById, onViewPlayer
   );
 
   if (!candidate || !preview) {
-    return <p role="status" className="rec-answer-footnote">No projection for {recommendation.playerName}, so there&apos;s no lineup preview.</p>;
+    return <p role="status" className="rec-answer-footnote">No projection for {subject.playerName}, so there&apos;s no lineup preview.</p>;
   }
 
   return (
     <div className="roster-needs" data-roster-needs="">
+      {note ? <p role="status" className="roster-empty" data-roster-note="">{note}</p> : null}
       <div className="roster-head">
         <div className="roster-total" title={POINTS_HELP}>
           <span className="roster-total-label">Starter pts</span>

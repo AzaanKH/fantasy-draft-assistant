@@ -20,6 +20,8 @@ import { createDraftStore } from '@/stores/draftStore';
 const draftStore = createDraftStore();
 import { VISUAL_PLAYERS } from '@/visual/VisualApp';
 import { AssistantPage } from './AssistantPage';
+import { ASSISTANT_DOCK_STORAGE_KEY, storeAssistantDock } from './assistant-dock-preference';
+import type { AssistantLens } from './assistant-navigation';
 import { SuggestionHotkeys } from '@/features/draft-room/useSuggestionHotkeys';
 import { SuggestionActionsProvider } from '@/features/draft-room/SuggestionActionsContext';
 
@@ -128,6 +130,8 @@ beforeEach(() => {
     addEventListener: vi.fn(), removeEventListener: vi.fn(), addListener: vi.fn(), removeListener: vi.fn(), dispatchEvent: vi.fn(),
   }));
   Element.prototype.scrollIntoView = vi.fn();
+  // The dock opens on Roster needs until a test switches it; the choice is remembered across renders.
+  storeAssistantDock('roster');
   mocks.provider = 'sleeper';
   mocks.synchronizationState = 'confirmed';
   mocks.draftPlayer.mockClear();
@@ -145,7 +149,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function renderPage(sessionMode: 'live' | 'mock', pageProps: { readonly initialSelectedPlayerId?: string | null } = {}): void {
+function renderPage(sessionMode: 'live' | 'mock', pageProps: { readonly initialSelectedPlayerId?: string | null; readonly initialLens?: AssistantLens } = {}): void {
   act(() => { draftStore.setState({ sessionMode }); });
   act(() => {
     // As App mounts them: the shared suggestion actions around the page and the page-wide 1-4 keys.
@@ -196,6 +200,61 @@ function analysisPanel(): HTMLElement {
   if (!panel) throw new Error('Analysis panel is not rendered');
   return panel;
 }
+
+function dock(): HTMLElement {
+  const element = document.querySelector<HTMLElement>('aside[aria-label="Roster needs, queue and roster"]');
+  if (!element) throw new Error('Dock is not rendered');
+  return element;
+}
+
+describe('Assistant dock', () => {
+  it('keeps Roster needs out of the analysis and opens the dock on it by default', () => {
+    renderPage('live');
+    expect([...analysisPanel().querySelectorAll('[role="tab"]')].map((tab) => tab.textContent)).toEqual(['Why this player?', 'Compare']);
+    expect(analysisPanel().querySelector('[data-roster-needs]')).toBeNull();
+    expect([...dock().querySelectorAll('[role="tab"]')].map((tab) => [tab.textContent, tab.getAttribute('aria-selected')])).toEqual([['Roster needs', 'true'], ['Queue & roster', 'false']]);
+    expect(dock().querySelector('[data-roster-needs]')).not.toBeNull();
+    expect(dock().querySelector('#rec-queue-heading')).toBeNull();
+  });
+
+  it('switches to the queue and roster, remembers the choice, and follows the viewed player back in Roster needs', () => {
+    renderPage('live');
+    click(button('Queue & roster'));
+    expect(dock().querySelector('#rec-queue-heading')?.textContent).toBe('Your queue');
+    expect(dock().querySelector('[data-roster-needs]')).toBeNull();
+    expect(window.localStorage.getItem(ASSISTANT_DOCK_STORAGE_KEY)).toBe('queue');
+    act(() => { root.unmount(); });
+    root = createRoot(container);
+    renderPage('live', { initialSelectedPlayerId: 'wr-3' });
+    expect(dock().querySelector('#rec-queue-heading')).not.toBeNull();
+    click(button('Roster needs'));
+    expect(dock().querySelector('[aria-pressed="true"][data-candidate]')?.getAttribute('data-candidate')).toBe('wr-3');
+  });
+
+  it('moves between the dock tabs with the arrow keys', () => {
+    renderPage('live');
+    const tab = document.getElementById('rec-dock-tab-roster');
+    if (!tab) throw new Error('Missing dock tab');
+    act(() => { tab.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })); });
+    expect(document.getElementById('rec-dock-tab-queue')?.getAttribute('aria-selected')).toBe('true');
+    expect(document.activeElement?.id).toBe('rec-dock-tab-queue');
+  });
+
+  it('opens Roster needs in the dock for a roster-lens navigation, without overriding the stored choice', () => {
+    storeAssistantDock('queue');
+    renderPage('live', { initialLens: 'roster' });
+    expect(document.getElementById('rec-tab-why')?.getAttribute('aria-selected')).toBe('true');
+    expect(dock().querySelector('[data-roster-needs]')).not.toBeNull();
+    expect(window.localStorage.getItem(ASSISTANT_DOCK_STORAGE_KEY)).toBe('queue');
+  });
+
+  it('opens the queue from the summary strip', () => {
+    renderPage('live');
+    click(button(/^Queue \(\d+\) & roster/));
+    expect(document.getElementById('rec-dock-tab-queue')?.getAttribute('aria-selected')).toBe('true');
+    expect(document.activeElement?.id).toBe('rec-queue-heading');
+  });
+});
 
 describe('Assistant view tabs', () => {
   it('points only the selected tab at its rendered panel', () => {
@@ -402,6 +461,7 @@ describe('Assistant tier analysis focus and live text', () => {
 describe('Assistant main action by draft mode', () => {
   it('names the connected provider in Companion guidance and shows the Sleeper autopick note only for Sleeper', () => {
     renderPage('live');
+    click(button('Queue & roster'));
     expect(container.textContent).toContain('Make the pick in Sleeper.');
     expect(container.textContent).toContain('Sleeper autopick uses your Sleeper queue.');
     // Companion never submits: the top suggestion's action is Queue.
@@ -665,7 +725,7 @@ describe('Assistant main action by draft mode', () => {
 
 describe('What does my roster need? from the page', () => {
   const rosterPanel = (): HTMLElement => {
-    const panel = analysisPanel().querySelector<HTMLElement>('[data-roster-needs]');
+    const panel = dock().querySelector<HTMLElement>('[data-roster-needs]');
     if (!panel) throw new Error('Roster needs is not rendered');
     return panel;
   };

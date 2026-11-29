@@ -10,6 +10,7 @@ import { SuggestionShortcutHint } from '@/features/draft-room/SuggestionShortcut
 import { RANKING_LABELS } from '@/lib/demo-mode';
 import { formatNextTurn, getPickWindow, picksUntilTurn } from './assistant-context';
 import type { AssistantLens } from './assistant-navigation';
+import { useAssistantDock, type AssistantDock } from './assistant-dock-preference';
 import { AssistantRailSummary } from './AssistantRail';
 import './assistant.css';
 import './decision-hero.css';
@@ -22,21 +23,25 @@ import './decision-hero.css';
 export type AssistantView = 'suggestions' | 'tiers';
 
 /**
- * The analysis tabs. "Can I wait?" is not a tab: the take-now-or-wait answer is always visible above them,
- * so a request for the wait lens opens the analysis on Why this player?.
+ * The analysis tabs. "Can I wait?" is not a tab: the take-now-or-wait answer is always visible above them, so a
+ * request for the wait lens opens Why this player?. Roster needs lives in the dock below the list, so a request for
+ * the roster lens opens Why this player? here and Roster needs in the dock.
  */
-export type AnalysisTab = Exclude<AssistantLens, 'wait'>;
+export type AnalysisTab = Extract<AssistantLens, 'why' | 'compare'>;
 
-/** Short enough that all three fit the tier drawer's narrower column (326px of tabs) without scrolling the strip. */
 export const ANALYSIS_TABS: readonly { readonly id: AnalysisTab; readonly label: string }[] = [
   { id: 'why', label: 'Why this player?' },
   { id: 'compare', label: 'Compare' },
-  { id: 'roster', label: 'Roster needs' },
 ];
 
 export function toAnalysisTab(lens: AssistantLens): AnalysisTab {
-  return lens === 'wait' ? 'why' : lens;
+  return lens === 'compare' ? 'compare' : 'why';
 }
+
+export const DOCK_TABS: readonly { readonly id: AssistantDock; readonly label: string }[] = [
+  { id: 'roster', label: 'Roster needs' },
+  { id: 'queue', label: 'Queue & roster' },
+];
 
 const RAIL_SECTIONS = ['Your queue', 'Before your next pick', 'Your roster'] as const;
 
@@ -127,6 +132,59 @@ export function AnalysisTabs({
         </button>
       ))}
     </div>
+  );
+}
+
+/**
+ * The dock below the Suggestions list: Roster needs across its full width, or the queue, upcoming picks and roster.
+ * One tab panel, so only the chosen one renders.
+ */
+export function AssistantDockFrame({
+  dock,
+  onDockChange,
+  children,
+}: {
+  readonly dock: AssistantDock;
+  /** Omitted while the page loads, which disables the switch. */
+  readonly onDockChange?: (dock: AssistantDock) => void;
+  readonly children: React.ReactNode;
+}): React.ReactElement {
+  return (
+    <aside className="rec-rail" aria-label="Roster needs, queue and roster" data-dock={dock}>
+      <div
+        className="rec-tabs rec-dock-tabs"
+        role="tablist"
+        aria-label="Dock"
+        onKeyDown={(event) => {
+          if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+          event.preventDefault();
+          const target = event.key === 'Home' ? 'roster' : event.key === 'End' ? 'queue' : dock === 'roster' ? 'queue' : 'roster';
+          if (!onDockChange) return;
+          onDockChange(target);
+          document.getElementById(`rec-dock-tab-${target}`)?.focus();
+        }}
+      >
+        {DOCK_TABS.map((item) => (
+          <button
+            key={item.id}
+            id={`rec-dock-tab-${item.id}`}
+            type="button"
+            role="tab"
+            aria-selected={dock === item.id}
+            aria-controls="rec-dock-panel"
+            tabIndex={dock === item.id ? 0 : -1}
+            disabled={!onDockChange}
+            onClick={() => { onDockChange?.(item.id); }}
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
+      {/* Focusable, so an empty queue still leaves the panel reachable by keyboard. */}
+      <div id="rec-dock-panel" role="tabpanel" aria-labelledby={`rec-dock-tab-${dock}`} className="rec-dock-panel" tabIndex={0}>
+        {children}
+      </div>
+    </aside>
   );
 }
 
@@ -240,20 +298,21 @@ export function LeadHeading({
 
 /**
  * The Suggestions view: the cards and player list in the center, the one analysis area pinned beside them, and the
- * queue, upcoming picks and roster. Very wide screens put that rail in its own column beside the analysis; laptop
- * widths put it below the player list and keep a one-line summary of it above the analysis instead, so the pinned
- * column is exactly the analysis plus that line and never scrolls (the analysis's tab answer is the only scroller).
+ * dock (Roster needs, or the queue, upcoming picks and roster) below the player list. A one-line summary of who picks
+ * before you sits above the analysis, so the pinned column is exactly the analysis plus that line and never scrolls
+ * (the analysis's tab answer is the only scroller).
  */
 export function SuggestionsLayout({
   main,
   analysis,
   summary,
-  rail,
+  dock,
 }: {
   readonly main: React.ReactNode;
   readonly analysis: React.ReactNode;
   readonly summary: React.ReactNode;
-  readonly rail: React.ReactNode;
+  /** An AssistantDockFrame. */
+  readonly dock: React.ReactNode;
 }): React.ReactElement {
   return (
     <div id="rec-view-panel-suggestions" role="tabpanel" aria-labelledby="rec-view-suggestions">
@@ -264,10 +323,7 @@ export function SuggestionsLayout({
           {summary}
           {analysis}
         </div>
-        {/* Focusable: on wide screens it is its own scroll region, and an empty queue leaves nothing else to focus. */}
-        <aside className="rec-rail" aria-label="Queue, upcoming picks and roster" tabIndex={0}>
-          {rail}
-        </aside>
+        {dock}
       </div>
     </div>
   );
@@ -276,10 +332,15 @@ export function SuggestionsLayout({
 /** Loading state for the lazy Assistant page: the real layout, tabs and headings, with placeholders for player data. */
 export function AssistantSkeleton({
   analysisTab,
+  dock: shownDock,
 }: {
   readonly analysisTab: AssistantLens;
+  /** The loaded page's dock, when it is the one reloading, so a refresh never flips the tab. */
+  readonly dock?: AssistantDock;
 }): React.ReactElement {
   const lens = useDraftState((state) => state.decisionLens);
+  const [storedDock] = useAssistantDock(analysisTab === 'roster');
+  const dock = shownDock ?? storedDock;
   return (
     <main className="assistant-workspace rec-workspace" aria-busy="true" data-suggestion-keys="">
       <LoadingStatus label="Loading the Assistant" />
@@ -296,15 +357,36 @@ export function AssistantSkeleton({
         )}
         analysis={<AssistantAnalysisPlaceholder tab={toAnalysisTab(analysisTab)} />}
         summary={<AssistantRailSummary nextPickLabel={undefined} queueCount={undefined} />}
-        rail={RAIL_SECTIONS.map((title) => (
-          <section key={title} className="rec-rail-section">
-            <div className="rec-section-heading"><h2>{title}</h2></div>
-            <p className="rec-rail-note"><SkeletonText className="w-full" /></p>
-            <p className="rec-rail-note"><SkeletonText className="w-3/4" /></p>
-          </section>
-        ))}
+        dock={(
+          <AssistantDockFrame dock={dock}>
+            {dock === 'roster' ? <RosterNeedsPlaceholder /> : (
+              <div className="rec-dock-queue">
+                {RAIL_SECTIONS.map((title) => (
+                  <section key={title} className="rec-rail-section">
+                    <div className="rec-section-heading"><h2>{title}</h2></div>
+                    <p className="rec-rail-note"><SkeletonText className="w-full" /></p>
+                    <p className="rec-rail-note"><SkeletonText className="w-3/4" /></p>
+                  </section>
+                ))}
+              </div>
+            )}
+          </AssistantDockFrame>
+        )}
       />
     </main>
+  );
+}
+
+/** Roster needs while the page loads: its heading row, lineup slots and ladders as placeholders. */
+function RosterNeedsPlaceholder(): React.ReactElement {
+  return (
+    <div className="rec-dock-roster-placeholder" aria-hidden="true">
+      <SkeletonBlock className="h-8 w-40" />
+      <div className="rec-dock-roster-placeholder-grid">
+        <div>{Array.from({ length: 4 }, (_, index) => <SkeletonBlock key={index} className="h-[38px] w-full" />)}</div>
+        <div>{Array.from({ length: 4 }, (_, index) => <SkeletonText key={index} className="w-full" />)}</div>
+      </div>
+    </div>
   );
 }
 
