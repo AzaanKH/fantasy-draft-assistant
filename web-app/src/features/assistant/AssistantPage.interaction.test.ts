@@ -10,6 +10,7 @@ import {
   POSITIONS,
 } from '@fantasy-draft/shared/league';
 import {
+  type DecisionLens,
   type PositionNeed,
   type Recommendation,
 } from '@fantasy-draft/shared/draft';
@@ -93,7 +94,8 @@ vi.mock('@/features/recommendations/DraftDecisionContext', () => ({
     byPosition,
     output: { bestPick: overall.preferred, bestPlayer: overall.preferred, decisionDivergenceExplanation: null },
     nextPickAvailabilityById,
-    setSelectedLens: vi.fn(),
+    // Writes the store's lens as the real context's workspace command does, so a lens switch re-renders the call.
+    setSelectedLens: (lens: DecisionLens) => { draftStore.getState().setDecisionLens(lens); },
   }),
 }));
 vi.mock('@/features/draft-room/LiveDraftSyncProvider', () => ({
@@ -688,7 +690,8 @@ describe('What does my roster need? from the page', () => {
     const base = players[90]?.projectedPoints ?? 0;
     players[0] = { ...first, projectedPoints: base + 50 };
     players[1] = { ...second, projectedPoints: base - 50 };
-    // Live mode first: a provisional pick is recorded only in a live draft.
+    // Live mode first: a provisional pick is recorded only in a live draft. Later tests start from today's store.
+    const snapshot = draftStore.getState();
     act(() => { draftStore.setState({ sessionMode: 'live' }); });
     act(() => { draftStore.getState().recordProvisionalPick(pick(2, 91, 1)); });
     try {
@@ -709,7 +712,7 @@ describe('What does my roster need? from the page', () => {
     } finally {
       players[0] = first;
       players[1] = second;
-      act(() => { draftStore.setState({ draftHistory: [] }); });
+      act(() => { draftStore.setState(snapshot, true); });
     }
   });
 
@@ -749,14 +752,22 @@ describe('Assistant decision hero', () => {
   });
 
   it('moves focus to the selected lens when the switch button replaces the call', () => {
-    renderPage('mock');
-    // The mock's Ranked Fit has no leader, so Best Pick's top pick differs and the hero offers the switch.
-    const switchButton = [...hero().querySelectorAll('button')].find((candidate) => candidate.textContent.includes('Best Pick picks'));
-    if (!switchButton) throw new Error('No lens switch button');
-    act(() => { switchButton.focus(); });
-    click(switchButton);
-    expect(document.activeElement?.getAttribute('data-lens')).toBe('best-pick');
-    expect(hero().querySelector('[role="group"]')?.contains(document.activeElement)).toBe(true);
+    try {
+      renderPage('mock');
+      // The mock's Ranked Fit has no leader, so Best Pick's top pick differs and the hero offers the switch.
+      const switchButton = [...hero().querySelectorAll('button')].find((candidate) => candidate.textContent.includes('Best Pick picks'));
+      if (!switchButton) throw new Error('No lens switch button');
+      act(() => { switchButton.focus(); });
+      click(switchButton);
+      expect(draftStore.getState().decisionLens).toBe('best-pick');
+      // The switch unmounted with the old call; focus is on the lens it selected, now pressed.
+      expect(switchButton.isConnected).toBe(false);
+      expect(document.activeElement?.getAttribute('data-lens')).toBe('best-pick');
+      expect(document.activeElement?.getAttribute('aria-pressed')).toBe('true');
+      expect(hero().querySelector('[role="group"]')?.contains(document.activeElement)).toBe(true);
+    } finally {
+      act(() => { draftStore.setState({ decisionLens: 'ranked-fit' }); });
+    }
   });
 
   it('offers Compare when every lens agrees and opens the analysis on it', () => {

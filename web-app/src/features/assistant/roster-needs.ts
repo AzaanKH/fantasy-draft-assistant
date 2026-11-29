@@ -208,15 +208,15 @@ export function previewByeStrip<P extends RosterPlayer>(preview: CandidatePrevie
 }
 
 /**
- * "Kyren Williams" -> "K. Williams" for tight lineup slots. A first name that is already initials ("A.J. Brown"),
- * a single-word name and a team defense keep their full form.
+ * "Kyren Williams" -> "K. Williams" for tight lineup slots. A first name that is already initials ("A.J. Brown",
+ * "DJ Moore", so he never reads like David Moore), a single-word name and a team defense keep their full form.
  */
 export function shortName(name: string, position?: Position): string {
   const trimmed = name.trim();
   const space = trimmed.indexOf(' ');
   if (position === 'DEF' || space <= 0) return trimmed;
   const first = trimmed.slice(0, space);
-  if (first.includes('.')) return trimmed;
+  if (first.includes('.') || /^[A-Z]{2,3}$/.test(first)) return trimmed;
   return `${first.charAt(0)}. ${trimmed.slice(space + 1).trim()}`;
 }
 

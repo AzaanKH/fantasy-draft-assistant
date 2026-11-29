@@ -74,7 +74,7 @@ export function DecisionHero({
             onCompare={onCompare}
           />
         </div>
-      ) : null}
+      ) : <h1 className="sr-only">Assistant</h1>}
     </section>
   );
 }
