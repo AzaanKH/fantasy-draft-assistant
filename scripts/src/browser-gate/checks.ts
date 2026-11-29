@@ -7,10 +7,10 @@ import { checkAssistantAxe, checkDialogFocusReturn, checkDraftAxe, checkSidePane
 import { checkHungPickSave, checkHungQueueSave } from './recovery.js';
 import {
   checkAssistantAnswerRoom, checkAssistantColdLoad, checkAssistantColdLoadSleeperLate,
-  checkAssistantSuggestions, checkPartlyHiddenCardRetry,
+  checkAssistantSuggestions, checkPartlyHiddenCardRetry, checkPhoneAssistant,
 } from './assistant.js';
 import { checkAppearanceThenFullBoard, checkBoardFollowsLiveOnResize, checkBoardHeightFollowsResize, checkDockRosterHotkeys, checkLaterRoundBoard } from './board.js';
-import { LAPTOP_VIEWPORTS, PHONE_MOCK_WIDTHS, POOL_WIDTHS, SIDE_PANEL_WIDTHS, THEMES } from './config.js';
+import { LAPTOP_VIEWPORTS, PHONE, PHONE_MOCK_WIDTHS, POOL_WIDTHS, SIDE_PANEL_WIDTHS, THEMES } from './config.js';
 import { checkChipContrast, checkFocusRingContrast } from './contrast.js';
 import { checkChecklistPool, checkDraftFlow, checkLaptopDraftRoom, checkPhoneMock, checkPhoneWorkspace, checkPoolColumns, checkRouteFailure } from './draft-room.js';
 import { checkReducedMotion } from './motion.js';
@@ -35,6 +35,7 @@ export function gateChecks(): readonly GateCheck[] {
   }
   add('draft workspace @ 390px', checkPhoneWorkspace);
   for (const width of PHONE_MOCK_WIDTHS) add(`paused mock @ ${String(width)}px`, (browser) => checkPhoneMock(browser, width));
+  for (const width of PHONE_MOCK_WIDTHS) add(`assistant on the clock @ ${String(width)}px`, (browser) => checkPhoneAssistant(browser, width), width === PHONE ? 'smoke' : 'full');
   for (const width of POOL_WIDTHS) add(`pool columns @ ${String(width)}px`, (browser) => checkPoolColumns(browser, width));
   for (const viewport of LAPTOP_VIEWPORTS) {
     const size = `${String(viewport.width)}x${String(viewport.height)}`;

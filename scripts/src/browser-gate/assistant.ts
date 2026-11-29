@@ -2,8 +2,8 @@
  * Browser gate: the Assistant's suggestions, analysis geometry, cold load and failure recovery.
  */
 import { type Browser, type Page } from 'playwright';
-import { ANALYSIS_MAX_HEIGHT, ANALYSIS_MIN_HEIGHT, ASSISTANT_RAIL_BREAKPOINT, CARD_CHIP_SELECTOR, CARD_HEIGHT, LEAD_CARD_HEIGHT, MAX_CARD_CHIPS, MAX_COLD_LOAD_CLS, MIN_ANSWER_HEIGHT, MIN_POOL_ROWS_ABOVE_FOLD, MOCK_TIMEOUT_MS, ORIGIN, RAIL_SUMMARY_HEIGHT, ROW_MAX_HEIGHT, ROW_MIN_HEIGHT, SIDE_GAP, SUGGESTION_CARDS, TIER_CLOSE_HEIGHT, type GateTheme } from './config.js';
-import { GateFailure, activateStorage, assert, assertNoConsoleErrors, clippedText, forEachTheme, gateContext, gatePage, openPausedMockAssistant, watchErrors } from './harness.js';
+import { ANALYSIS_MAX_HEIGHT, ANALYSIS_MIN_HEIGHT, ASSISTANT_RAIL_BREAKPOINT, CARD_CHIP_SELECTOR, CARD_HEIGHT, LEAD_CARD_HEIGHT, MAX_CARD_CHIPS, MAX_COLD_LOAD_CLS, MIN_ANSWER_HEIGHT, MIN_CARD_NAME_WIDTH, MIN_POOL_ROWS_ABOVE_FOLD, MOCK_TIMEOUT_MS, ORIGIN, RAIL_SUMMARY_HEIGHT, ROW_MAX_HEIGHT, ROW_MIN_HEIGHT, SIDE_GAP, SUGGESTION_CARDS, TIER_CLOSE_HEIGHT, type GateTheme } from './config.js';
+import { GateFailure, activateStorage, advanceMockToRound, assert, assertNoConsoleErrors, clippedText, forEachTheme, gateContext, gatePage, openPausedMockAssistant, startMockUntilOnClock, watchErrors } from './harness.js';
 
 /** How often the page states the analysis subject's timing facts, and whether the analysis follows the selected card. */
 export async function decisionFacts(page: Page): Promise<{
@@ -512,6 +512,105 @@ export async function checkAssistantColdLoadSleeperLate(browser: Browser): Promi
     await page.waitForTimeout(500);
     assertNoConsoleErrors(errors, label);
     await assertCardsKeepHeight(page, label);
+  } finally {
+    await page.close();
+  }
+}
+
+/**
+ * The page's horizontal overflow past the device width, and the outermost elements that stick out past it. On a phone
+ * innerWidth grows to fit overflowing content, so the device width, not innerWidth, is the edge.
+ */
+async function pageOverflow(page: Page, width: number): Promise<{ readonly overflow: number; readonly culprits: readonly string[] }> {
+  return page.evaluate((edge) => {
+    const describe = (element: Element): string => {
+      const id = element.id ? `#${element.id}` : '';
+      const classes = typeof element.className === 'string' && element.className ? `.${element.className.trim().split(/\s+/).slice(0, 2).join('.')}` : '';
+      return `${element.tagName.toLowerCase()}${id}${classes}`;
+    };
+    // Only the outermost element that crosses the edge: its descendants cross because it does.
+    const culprits = [...document.querySelectorAll('body *')].flatMap((element) => {
+      const box = element.getBoundingClientRect();
+      if (box.width === 0 || box.right <= edge + 0.5) return [];
+      const parent = element.parentElement?.getBoundingClientRect();
+      if (parent && parent.right > edge + 0.5) return [];
+      return [{ name: describe(element), right: box.right, width: box.width }];
+    }).sort((a, b) => b.right - a.right).slice(0, 4).map((item) => `${item.name} (${item.width.toFixed(0)}px wide, ends at ${item.right.toFixed(0)}px)`);
+    return { overflow: document.documentElement.scrollWidth - edge, culprits };
+  }, width);
+}
+
+async function assistantOverflow(page: Page, width: number, label: string): Promise<readonly string[]> {
+  const { overflow, culprits } = await pageOverflow(page, width);
+  return overflow <= 0 ? [] : [`${label} pans ${String(overflow)}px sideways; past the edge: ${culprits.join(', ') || 'none found'}`];
+}
+
+/**
+ * Every suggestion card keeps its parts apart and its name readable: the identity, the availability figure and the
+ * actions never overlap, nothing leaves the card, and each name shows at least MIN_CARD_NAME_WIDTH (or all of it).
+ */
+export async function assertSuggestionCardsFit(page: Page, label: string): Promise<void> {
+  const problems = await suggestionCardProblems(page);
+  assert(problems.length === 0, `${label}: ${problems.slice(0, 4).join('; ')}`);
+}
+
+async function suggestionCardProblems(page: Page): Promise<readonly string[]> {
+  return page.locator('.suggestion-row').evaluateAll((cards, minName) => cards.flatMap((card) => {
+    const name = card.querySelector('.suggestion-select');
+    const title = name?.textContent?.trim() ?? '?';
+    const boxes = (selector: string): DOMRect[] => [...card.querySelectorAll(selector)].map((element) => element.getBoundingClientRect()).filter((box) => box.width > 0 && box.height > 0);
+    const groups = {
+      identity: boxes('.suggestion-title > *, .suggestion-signals > :not(.suggestion-reason), .suggestion-reason > *'),
+      availability: boxes('.suggestion-confidence > *'),
+      actions: boxes('.suggestion-actions > *'),
+    };
+    const meet = (a: DOMRect, b: DOMRect): boolean => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5;
+    const found: string[] = [];
+    const entries = Object.entries(groups);
+    for (const [index, [aName, a]] of entries.entries()) {
+      for (const [bName, b] of entries.slice(index + 1)) {
+        if (a.some((boxA) => b.some((boxB) => meet(boxA, boxB)))) found.push(`${title}: ${aName} overlaps ${bName}`);
+      }
+    }
+    const frame = card.getBoundingClientRect();
+    if (Object.values(groups).flat().some((box) => box.left < frame.left - 0.5 || box.right > frame.right + 0.5)) found.push(`${title}: content leaves the card`);
+    const shown = name?.getBoundingClientRect().width ?? 0;
+    if (name && shown < Math.min(minName, name.scrollWidth) - 0.5) found.push(`${title}: name squeezed to ${shown.toFixed(0)}px`);
+    return found;
+  }), MIN_CARD_NAME_WIDTH);
+}
+
+/**
+ * At phone width the Assistant fits the screen on the clock in a real mock: after a first-round pick, at the user's
+ * second pick (the widest card actions: Draft, Queue and the key hint), Suggestions, Roster needs and Position tiers
+ * never pan sideways, and the suggestion cards keep their parts apart.
+ */
+export async function checkPhoneAssistant(browser: Browser, width: number): Promise<void> {
+  const label = `Assistant on the clock @ ${String(width)}px`;
+  // A phone, not a narrow desktop window: mobile viewport rules widen the layout to fit overflowing content, so one
+  // overflowing view leaves every other view panning too.
+  const page = await gatePage(browser, { viewport: { width, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+  try {
+    const errors = watchErrors(page);
+    await page.goto(`${ORIGIN}/draft`);
+    await activateStorage(page);
+    await startMockUntilOnClock(page);
+    await advanceMockToRound(page, 2);
+    await page.getByRole('button', { name: 'Pause' }).click();
+    await page.getByRole('button', { name: 'Assistant', exact: true }).first().click();
+    await page.locator('.rec-workspace:not([aria-busy])').waitFor({ timeout: 20_000 });
+    await page.locator('.suggestion-list .suggestion-row').nth(SUGGESTION_CARDS - 1).waitFor({ timeout: 20_000 });
+    // Every view is checked before failing, so one report names each view that pans.
+    const problems = [...await assistantOverflow(page, width, 'Suggestions'), ...(await suggestionCardProblems(page)).slice(0, 4)];
+    await page.getByRole('tab', { name: 'Roster needs' }).click();
+    await page.locator('[data-roster-needs]').waitFor({ timeout: 20_000 });
+    problems.push(...await assistantOverflow(page, width, 'Roster needs'));
+    await page.getByRole('tab', { name: 'Position tiers' }).click();
+    await page.locator('.rec-tiers').waitFor({ timeout: 20_000 });
+    problems.push(...await assistantOverflow(page, width, 'Position tiers'));
+    assert(problems.length === 0, `${label}: ${problems.join('; ')}`);
+    assertNoConsoleErrors(errors, label);
+    console.log(`  ${label}: Suggestions, Roster needs and Position tiers fit the screen; cards keep their parts apart`);
   } finally {
     await page.close();
   }

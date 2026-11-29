@@ -618,6 +618,17 @@ button.suggestion-shortcut-hint:focus-visible { outline: 2px solid var(--color-r
 .suggestion-row > .suggestion-actions > button:first-child:not([aria-pressed]) { min-width: 80px; flex: none; }
 .suggestion-row[data-lead] > .suggestion-actions > button:first-child { height: 40px; min-width: 96px; font-size: var(--text-base); font-weight: 700; }
 .suggestion-row > .suggestion-error { grid-area: error; margin-top: 6px; }
+/* Phones: one row cannot hold the name, the figure and the actions, so the figure and actions drop below the name and
+   the chips wrap. The list's one column never grows past it, so a card can only grow taller, never wider. */
+.suggestion-list { grid-template-columns: minmax(0, 1fr); }
+@container suggestion-list (max-width: 599px) {
+  .suggestion-row, .suggestion-row[data-lead] { grid-template-columns: 40px minmax(0, 1fr) auto; grid-template-areas: "head identity identity" "confidence confidence actions" "error error error"; gap: 8px 12px; }
+  .suggestion-row[data-lead] { grid-template-columns: 48px minmax(0, 1fr) auto; }
+  .suggestion-row[data-lead] > .suggestion-headshot { width: 48px; height: 48px; }
+  .suggestion-row .suggestion-signals { flex-wrap: wrap; height: auto; row-gap: 4px; }
+  .suggestion-row .suggestion-signals > .suggestion-reason { flex: 1 1 10rem; }
+  .suggestion-row > .suggestion-confidence { flex-flow: row wrap; align-items: baseline; justify-self: start; column-gap: 6px; text-align: left; }
+}
 
 /* Laptop heights (1280px+ wide, under 1000px tall): tighter chrome around the board and player pool so the
    default layout shows two full board rounds and at least six pool rows at 1366x768. */
