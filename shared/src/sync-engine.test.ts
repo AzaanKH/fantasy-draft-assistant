@@ -229,6 +229,15 @@ describe('DraftSyncEngine', () => {
     })).toBe(false);
   });
 
+  it('maps a Sleeper free agent blank team to null and keeps a usable name', () => {
+    const freeAgent = createPick(1, '11632');
+    const metadata = freeAgent.metadata ? { ...freeAgent.metadata, team: '' } : null;
+    expect(normalizeSleeperPick({ ...freeAgent, metadata }).nflTeam).toBeNull();
+    expect(normalizeSleeperPick({ ...freeAgent, metadata: metadata ? { ...metadata, team: ' det ' } : null }).nflTeam).toBe('DET');
+    expect(normalizeSleeperPick({ ...freeAgent, metadata: metadata ? { ...metadata, first_name: '', last_name: ' ' } : null }).playerName)
+      .toBe('11632');
+  });
+
   it('preserves an unrecognized Sleeper position as null', () => {
     const unknownPositionPick = createPick(1, 'p1');
     const normalizedPick = normalizeSleeperPick({
