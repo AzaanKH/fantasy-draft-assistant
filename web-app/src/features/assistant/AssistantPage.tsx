@@ -15,8 +15,9 @@ import { useQueueActions } from '@/hooks/useQueueActions';
 import { useTeamNeeds } from '@/hooks/useTeamNeeds';
 import { ArrowLeft, X } from 'lucide-react';
 import * as React from 'react';
+import { flushSync } from 'react-dom';
 import { AssistantContextBar } from './AssistantContextBar';
-import { AssistantSkeleton, AssistantViewTabs, LeadHeading, SuggestionsLayout } from './AssistantLayout';
+import { AssistantDockFrame, AssistantSkeleton, AssistantViewTabs, LeadHeading, SuggestionsLayout } from './AssistantLayout';
 import { AssistantQueue, AssistantRailSummary, AssistantRoster, UpcomingPicks } from './AssistantRail';
 import { AssistantAnalysisPanel } from './AssistantAnalysisPanel';
 import { AssistantPool, AssistantSearch, type PositionFilter } from './AssistantPool';
@@ -26,6 +27,8 @@ import { AssistantDataProvider, type AssistantData } from './AssistantDataContex
 import { DecisionHero } from './DecisionHero';
 import { useTierDrawer } from './useTierDrawer';
 import { useAssistantSubject } from './useAssistantSubject';
+import { useAssistantDock } from './assistant-dock-preference';
+import { RosterNeeds } from './RosterNeeds';
 import {
   getAlertSignals,
   getAssistantDraftMode,
@@ -60,6 +63,8 @@ export function AssistantPage({
     setViewState(next);
     resetTierDrawer();
   }, [resetTierDrawer]);
+  // A request for the roster lens opens Roster needs in the dock; the analysis opens on Why this player?.
+  const [dock, setDock] = useAssistantDock(initialLens === 'roster');
   const collapsedPlayerCount = useCollapsedPlayerCount();
   const decision = useDraftDecision();
   const liveSync = useLiveDraftSync();
@@ -174,6 +179,16 @@ export function AssistantPage({
     explain(playerId);
     setAnalysisTab('compare');
   }, [explain, openTierDrawer, setAnalysisTab, view]);
+  /** The summary's "Queue & roster": switch the dock to the queue, then bring it on screen with focus on its heading. */
+  const revealQueue = React.useCallback(() => {
+    flushSync(() => { setDock('queue'); });
+    const heading = document.getElementById('rec-queue-heading');
+    heading?.closest<HTMLElement>('.rec-rail')?.scrollIntoView({ block: 'start' });
+    if (heading) {
+      heading.tabIndex = -1;
+      heading.focus({ preventScroll: true });
+    }
+  }, [setDock]);
   const focusFirstResult = React.useCallback(() => {
     document.querySelector<HTMLButtonElement>('.rec-pool-list [data-pool-select]')?.focus();
   }, []);
@@ -204,6 +219,14 @@ export function AssistantPage({
   }
 
   const topSuggestion = overall.recommendations[0];
+  // Roster needs follows the viewed player; a drafted subject (or none) previews the leader instead.
+  const viewed = subject.subject.viewed;
+  const leader = overall.preferred;
+  const rosterSubject = viewed.kind === 'recommendation'
+    ? { playerId: viewed.recommendation.playerId, playerName: viewed.recommendation.playerName }
+    : viewed.kind === 'unavailable' && viewed.reason === 'unranked'
+      ? { playerId: viewed.playerId, playerName: viewed.playerName }
+      : leader ? { playerId: leader.playerId, playerName: leader.playerName } : null;
   const analysisSection = (
     <AssistantAnalysisPanel
       ref={subject.analysisRef}
@@ -296,33 +319,44 @@ export function AssistantPage({
             nextPickLabel={nextPickLabel}
             queueCount={queuedPlayerIds.length}
             upcomingTeams={upcomingTeams}
+            onRevealQueue={revealQueue}
           />
         )}
-        rail={(<>
-          <AssistantQueue
-            queuedPlayerIds={queuedPlayerIds}
-            playerById={playerById}
-            recommendationById={recommendationById}
-            bestPick={decision.output.bestPick}
-            nextPickLabel={nextPickLabel}
-            mode={mode}
-            provider={liveSync.connection?.provider ?? null}
-            onMove={(...args) => { sendWorkspaceCommand(workspace, 'moveShortlistedPlayer', ...args); }}
-            onRemove={removePlayerFromQueue}
-            onSelect={handleSelectPlayer}
-          />
-          <UpcomingPicks
-            teams={upcomingTeams}
-            nextPickLabel={nextPickLabel}
-            viewedPosition={subject.viewedPosition}
-          />
-          <AssistantRoster
-            needs={needs}
-            rosterNames={rosterNames}
-            rosterSize={rosteredPlayers.length}
-            totalRounds={config.totalRounds}
-          />
-        </>)}
+        dock={(
+          <AssistantDockFrame dock={dock} onDockChange={setDock}>
+            {dock === 'roster' ? (
+              rosterSubject
+                ? <RosterNeeds subject={rosterSubject} decision={overall} playerById={playerById} onViewPlayer={handleSelectPlayer} />
+                : <p role="status" className="rec-answer-footnote">No available player to preview.</p>
+            ) : (
+              <div className="rec-dock-queue">
+                <AssistantQueue
+                  queuedPlayerIds={queuedPlayerIds}
+                  playerById={playerById}
+                  recommendationById={recommendationById}
+                  bestPick={decision.output.bestPick}
+                  nextPickLabel={nextPickLabel}
+                  mode={mode}
+                  provider={liveSync.connection?.provider ?? null}
+                  onMove={(...args) => { sendWorkspaceCommand(workspace, 'moveShortlistedPlayer', ...args); }}
+                  onRemove={removePlayerFromQueue}
+                  onSelect={handleSelectPlayer}
+                />
+                <UpcomingPicks
+                  teams={upcomingTeams}
+                  nextPickLabel={nextPickLabel}
+                  viewedPosition={subject.viewedPosition}
+                />
+                <AssistantRoster
+                  needs={needs}
+                  rosterNames={rosterNames}
+                  rosterSize={rosteredPlayers.length}
+                  totalRounds={config.totalRounds}
+                />
+              </div>
+            )}
+          </AssistantDockFrame>
+        )}
       />
       )}
     </main>

@@ -17,7 +17,7 @@ interface HeroFacts {
 
 interface GlanceFacts {
   readonly missing: readonly string[];
-  /** Teams whose needs the laptop strip names (0 at 1600px and wider, where the rail lists them). */
+  /** Teams whose needs the summary strip names. */
   readonly teams: number;
 }
 
@@ -129,10 +129,10 @@ export async function checkAssistantGlance(browser: Browser, viewport: { readonl
         need('fallback name', analysis?.querySelector('[data-fallback] strong'), /\w/);
         need('fallback points', analysis?.querySelector('[data-fallback] .rec-muted'), /^[+−-]?\d+ pts/);
         need('roster fit', analysis?.querySelector('[data-roster-fit]'), /\w/);
-        // Below the rail breakpoint, who picks before you is in the strip, whole, with the roster-context note.
+        // Who picks before you is in the strip, whole, with the roster-context note.
         const needs = document.querySelector('[data-upcoming-needs]');
         let teams = 0;
-        if (window.innerWidth < 1600 && needs) {
+        if (needs) {
           const compact = needs.querySelector('[aria-hidden="true"]');
           // The line itself is the clipping box: it must hold its whole text.
           need('opponent needs', needs, /^Before you: (T\d|all \d+ teams)/);
@@ -144,7 +144,7 @@ export async function checkAssistantGlance(browser: Browser, viewport: { readonl
         }
         return { missing, teams };
       }, SUGGESTION_CARDS);
-      if (viewport.width < 1600) assert(facts.teams >= 2, `${label}: the strip names the needs of ${String(facts.teams)} team(s); it must show at least 2`);
+      assert(facts.teams >= 2, `${label}: the strip names the needs of ${String(facts.teams)} team(s); it must show at least 2`);
       assert(facts.missing.length === 0, `${label}: not all visible together without scrolling: ${facts.missing.join('; ')}`);
       // "Next turn in N picks (R.PP)": the same count everywhere it is shown.
       const counts = new Set(hero.nextTurns.map((text) => /^Next turn in (\d+) picks? \(\d+\.\d+\)$/.exec(text)?.[1] ?? `unparsed "${text}"`));

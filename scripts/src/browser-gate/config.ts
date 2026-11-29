@@ -48,12 +48,12 @@ export const LATER_ROUND = 11;
 export const SUGGESTION_CARDS = 4;
 /**
  * The analysis's intended height (assistant.css --rec-analysis-height): at most 680px and at least 440px, otherwise
- * what the window leaves below the sticky header (16px above, 16px below), minus the one-line rail summary and its
- * 12px gap below ASSISTANT_RAIL_BREAKPOINT. The tier drawer adds its 36px close row to the same bound.
+ * what the window leaves below the sticky header (16px above, 16px below), minus the one-line summary and its 12px
+ * gap. The tier drawer adds its 36px close row to the same bound.
  */
 export const ANALYSIS_MAX_HEIGHT = 680;
 export const ANALYSIS_MIN_HEIGHT = 440;
-/** The laptop summary above the analysis: next turn and queue, who picks before you, and the roster-context note. */
+/** The summary above the analysis: next turn and queue, who picks before you, and the roster-context note. */
 export const RAIL_SUMMARY_HEIGHT = 48;
 export const SIDE_GAP = 12;
 export const TIER_CLOSE_HEIGHT = 36;
@@ -79,8 +79,6 @@ export const DEEP_PLAYER = 'Tyrell Shavers';
 export const MAX_COLD_LOAD_CLS = 0.001;
 /** Full pool rows that must stay visible under an open setup checklist. */
 export const MIN_POOL_ROWS_WITH_CHECKLIST = 4;
-/** The Assistant moves its queue and roster beside the analysis from this width. */
-export const ASSISTANT_RAIL_BREAKPOINT = 1600;
 /** Chip-like text whose contrast is measured: status and verdict chips, position tags, badges and alerts. */
 export const CONTRAST_SELECTOR = '.status-chip, .position-tag, [data-slot="badge"], .rec-alert, .suggestion-key, .draft-turn-banner strong';
 export const USE_LOCAL_DATA = process.env['BROWSER_GATE_DATA'] === 'local';

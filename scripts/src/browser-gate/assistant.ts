@@ -2,7 +2,7 @@
  * Browser gate: the Assistant's suggestions, analysis geometry, cold load and failure recovery.
  */
 import { type Browser, type Page } from 'playwright';
-import { ANALYSIS_MAX_HEIGHT, ANALYSIS_MIN_HEIGHT, ASSISTANT_RAIL_BREAKPOINT, CARD_CHIP_SELECTOR, CARD_HEIGHT, LEAD_CARD_HEIGHT, MAX_CARD_CHIPS, MAX_COLD_LOAD_CLS, MIN_ANSWER_HEIGHT, MIN_CARD_NAME_WIDTH, MIN_POOL_ROWS_ABOVE_FOLD, MOCK_TIMEOUT_MS, ORIGIN, RAIL_SUMMARY_HEIGHT, ROW_MAX_HEIGHT, ROW_MIN_HEIGHT, SIDE_GAP, SUGGESTION_CARDS, TIER_CLOSE_HEIGHT, type GateTheme } from './config.js';
+import { ANALYSIS_MAX_HEIGHT, ANALYSIS_MIN_HEIGHT, CARD_CHIP_SELECTOR, CARD_HEIGHT, LEAD_CARD_HEIGHT, MAX_CARD_CHIPS, MAX_COLD_LOAD_CLS, MIN_ANSWER_HEIGHT, MIN_CARD_NAME_WIDTH, MIN_POOL_ROWS_ABOVE_FOLD, MOCK_TIMEOUT_MS, ORIGIN, RAIL_SUMMARY_HEIGHT, ROW_MAX_HEIGHT, ROW_MIN_HEIGHT, SIDE_GAP, SUGGESTION_CARDS, TIER_CLOSE_HEIGHT, type GateTheme } from './config.js';
 import { GateFailure, activateStorage, advanceMockToRound, assert, assertNoConsoleErrors, clippedText, forEachTheme, gateContext, gatePage, openPausedMockAssistant, startMockUntilOnClock, watchErrors } from './harness.js';
 
 /** How often the page states the analysis subject's timing facts, and whether the analysis follows the selected card. */
@@ -67,13 +67,12 @@ export async function decisionFacts(page: Page): Promise<{
 
 /** The heights assistant.css intends for this window: the suggestions analysis and the tier drawer. */
 export async function intendedAnalysisHeights(page: Page): Promise<{ readonly analysis: number; readonly drawer: number }> {
-  const { innerHeight, innerWidth, header } = await page.evaluate(() => ({
+  const { innerHeight, header } = await page.evaluate(() => ({
     innerHeight: window.innerHeight,
-    innerWidth: window.innerWidth,
     header: document.querySelector('.draft-app-header')?.getBoundingClientRect().height ?? 0,
   }));
   const available = innerHeight - header - 32;
-  const summary = innerWidth >= ASSISTANT_RAIL_BREAKPOINT ? 0 : RAIL_SUMMARY_HEIGHT + SIDE_GAP;
+  const summary = RAIL_SUMMARY_HEIGHT + SIDE_GAP;
   return {
     analysis: Math.min(ANALYSIS_MAX_HEIGHT, Math.max(ANALYSIS_MIN_HEIGHT, available - summary)),
     drawer: Math.min(ANALYSIS_MAX_HEIGHT + TIER_CLOSE_HEIGHT, Math.max(ANALYSIS_MIN_HEIGHT, available)),
@@ -159,7 +158,7 @@ export async function checkAssistantSuggestions(browser: Browser): Promise<void>
     assert(!(await page.getByText('Deep analysis').count()), `${label}: the separate Deep analysis card is back`);
 
     const selectButtons = page.locator('.suggestion-list .suggestion-select');
-    for (const [round, width] of [[1, ASSISTANT_RAIL_BREAKPOINT + 100], [2, 1280], [3, ASSISTANT_RAIL_BREAKPOINT + 100]] as const) {
+    for (const [round, width] of [[1, 1700], [2, 1280], [3, 1700]] as const) {
       // The analysis keeps its intended, window-bounded height whichever card is its subject (R7-3: it grew from 732
       // to 854px), and the pinned column never scrolls: the tab answer is the only scroller.
       const { analysis: intended } = await intendedAnalysisHeights(page);
@@ -179,18 +178,16 @@ export async function checkAssistantSuggestions(browser: Browser): Promise<void>
         return {
           scrolls: column ? column.scrollHeight > column.clientHeight + 1 : true,
           summary: summary && summary.height > 0 ? { top: summary.top, bottom: summary.bottom } : null,
-          wide: window.innerWidth >= 1600, height: window.innerHeight,
+          height: window.innerHeight,
         };
       });
       assert(!side.scrolls, `${label}, round ${String(round)}: the analysis column scrolls; only the tab answer may`);
-      assert(side.wide || (side.summary !== null && side.summary.top >= 0 && side.summary.bottom <= side.height), `${label}, round ${String(round)}: the "Next turn · Queue" summary is not on screen below the rail breakpoint`);
-      if (!side.wide) {
-        // Teams pick before the manager's 2.08 here, so the strip names them and what they still need (round 11 item 7).
-        const strip = await page.locator('[data-upcoming-needs] [aria-hidden="true"]').textContent() ?? '';
-        assert(/^Before you: (T\d+(–\d+)? ([A-Z·]+|all open|set)|all \d+ teams need every position)/.test(strip.trim()), `${label}, round ${String(round)}: the strip does not say what the teams before your pick need ("${strip}")`);
-        const clipped = await clippedText(page, '.rec-side-summary-line');
-        assert(clipped.length === 0, `${label}, round ${String(round)}: summary lines are cut off: ${clipped.join(', ')}`);
-      }
+      assert(side.summary !== null && side.summary.top >= 0 && side.summary.bottom <= side.height, `${label}, round ${String(round)}: the "Next turn · Queue" summary is not on screen`);
+      // Teams pick before the manager's 2.08 here, so the strip names them and what they still need (round 11 item 7).
+      const strip = await page.locator('[data-upcoming-needs] [aria-hidden="true"]').textContent() ?? '';
+      assert(/^Before you: (T\d+(–\d+)? ([A-Z·]+|all open|set)|all \d+ teams need every position)/.test(strip.trim()), `${label}, round ${String(round)}: the strip does not say what the teams before your pick need ("${strip}")`);
+      const clipped = await clippedText(page, '.rec-side-summary-line');
+      assert(clipped.length === 0, `${label}, round ${String(round)}: summary lines are cut off: ${clipped.join(', ')}`);
       await page.setViewportSize({ width, height: width > 1280 ? 900 : 800 });
       await page.waitForTimeout(150);
       await assertSingleDecision(page, `${label}, round ${String(round)} after resizing to ${String(width)}px`);
@@ -379,7 +376,6 @@ export async function checkAssistantAnswerRoom(browser: Browser, viewport: { rea
     await openSlotTwelveAssistant(page);
     await scrollPastHero(page);
     const { analysis: intended } = await intendedAnalysisHeights(page);
-    const wide = viewport.width >= ASSISTANT_RAIL_BREAKPOINT;
     // Measured in the second theme as well, so a theme-only size change (a font weight, a border) cannot hide.
     const roomIn = (): Promise<{ visible: number; analysis: number; strip: string; stripShown: boolean; context: string }> => page.evaluate(() => {
       const answer = document.querySelector('.rec-side .rec-answer')?.getBoundingClientRect();
@@ -405,12 +401,10 @@ export async function checkAssistantAnswerRoom(browser: Browser, viewport: { rea
     assert(Math.abs(room.analysis - intended) <= 1, `${label}: the analysis is ${String(room.analysis)}px; this window intends ${String(intended)}px`);
     // The next turn is said once, in the decision hero at the top of the page; the strip never repeats it.
     assert(/in \d+ pick/.test(room.context), `${label}: the bar does not say when the next turn is ("${room.context}")`);
-    if (!wide) {
-      assert(room.stripShown, `${label}: the queue and roster strip is not on screen`);
-      assert(!room.strip.includes('Next turn'), `${label}: the strip repeats the next turn the bar already states ("${room.strip}")`);
-      // At 1.12 the next turn is 2.01 with nobody picking in between, so the strip has no "Before your pick" line.
-      assert(!room.strip.includes('Before you'), `${label}: the strip lists teams before a back-to-back pick ("${room.strip}")`);
-    }
+    assert(room.stripShown, `${label}: the queue and roster strip is not on screen`);
+    assert(!room.strip.includes('Next turn'), `${label}: the strip repeats the next turn the bar already states ("${room.strip}")`);
+    // At 1.12 the next turn is 2.01 with nobody picking in between, so the strip has no "Before your pick" line.
+    assert(!room.strip.includes('Before you'), `${label}: the strip lists teams before a back-to-back pick ("${room.strip}")`);
     const rows = await poolRowsAboveFold(page);
     // Best available rows stay one line (name, then its tags), between the 40px row floor and 44px, so a long name or
     // tag never doubles a row (item 11), and the large windows show whole rows before any scrolling (round 12, A4).
@@ -613,7 +607,7 @@ async function suggestionCardProblems(page: Page, { wholeNames = false }: { read
 
 /**
  * At phone width the Assistant fits the screen on the clock in a real mock: after a first-round pick, at the user's
- * second pick (the widest card actions: Draft, Queue and the key hint), Suggestions, Roster needs and Position tiers
+ * second pick (the widest card actions: Draft, Queue and the key hint), Suggestions, both dock tabs and Position tiers
  * never pan sideways, and the suggestion cards keep their parts apart with every name whole.
  */
 export async function checkPhoneAssistant(browser: Browser, width: number): Promise<void> {
@@ -635,15 +629,18 @@ export async function checkPhoneAssistant(browser: Browser, width: number): Prom
     // Measure in the app's fonts: the fallback is narrower and hides a cut name.
     await page.evaluate(async () => { await document.fonts.ready; });
     const problems = [...await assistantOverflow(page, width, 'Suggestions'), ...(await suggestionCardProblems(page, { wholeNames: true })).slice(0, 4)];
-    await page.getByRole('tab', { name: 'Roster needs' }).click();
-    await page.locator('[data-roster-needs]').waitFor({ timeout: 20_000 });
+    // The dock below the list opens on Roster needs; Queue & roster is its other tab.
+    await page.locator('.rec-rail [data-roster-needs]').waitFor({ timeout: 20_000 });
     problems.push(...await assistantOverflow(page, width, 'Roster needs'));
+    await page.getByRole('tab', { name: 'Queue & roster' }).click();
+    await page.locator('.rec-rail #rec-queue-heading').waitFor({ timeout: 20_000 });
+    problems.push(...await assistantOverflow(page, width, 'Queue & roster'));
     await page.getByRole('tab', { name: 'Position tiers' }).click();
     await page.locator('.rec-tiers').waitFor({ timeout: 20_000 });
     problems.push(...await assistantOverflow(page, width, 'Position tiers'));
     assert(problems.length === 0, `${label}: ${problems.join('; ')}`);
     assertNoConsoleErrors(errors, label);
-    console.log(`  ${label}: Suggestions, Roster needs and Position tiers fit the screen; cards keep their parts apart`);
+    console.log(`  ${label}: Suggestions, Roster needs, Queue & roster and Position tiers fit the screen; cards keep their parts apart`);
   } finally {
     await page.close();
   }
