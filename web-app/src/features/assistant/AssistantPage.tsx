@@ -205,7 +205,7 @@ export function AssistantPage({
   }
 
   // The lazy page's own skeleton, so a ranking refresh never swaps the layout for a centered message.
-  if (decision.isLoading) return <AssistantSkeleton analysisTab={subject.tab} />;
+  if (decision.isLoading) return <AssistantSkeleton analysisTab={subject.tab} dock={dock} />;
 
   if (decision.recommendationsBlocked && decision.readiness) {
     return (
@@ -219,7 +219,7 @@ export function AssistantPage({
   }
 
   const topSuggestion = overall.recommendations[0];
-  // Roster needs follows the viewed player; a drafted subject (or none) previews the leader instead.
+  // Roster needs follows the viewed player; a drafted subject (or none) previews the leader instead, and says so.
   const viewed = subject.subject.viewed;
   const leader = overall.preferred;
   const rosterSubject = viewed.kind === 'recommendation'
@@ -326,7 +326,8 @@ export function AssistantPage({
           <AssistantDockFrame dock={dock} onDockChange={setDock}>
             {dock === 'roster' ? (
               rosterSubject
-                ? <RosterNeeds subject={rosterSubject} decision={overall} playerById={playerById} onViewPlayer={handleSelectPlayer} />
+                ? <RosterNeeds subject={rosterSubject} decision={overall} playerById={playerById} onViewPlayer={handleSelectPlayer}
+                    note={viewed.kind === 'unavailable' && viewed.reason === 'drafted' ? `${viewed.playerName} has been drafted. Showing ${rosterSubject.playerName}.` : undefined} />
                 : <p role="status" className="rec-answer-footnote">No available player to preview.</p>
             ) : (
               <div className="rec-dock-queue">

@@ -192,9 +192,11 @@ function ByeStripView({ preview, candidate, range }: {
  * Roster needs, in the dock below the Suggestions list: what the viewed player does to your lineup, league ranks and
  * byes. It stays mounted as the subject changes, so the rank dots glide from one candidate to the next.
  */
-export function RosterNeeds({ subject, decision, playerById, onViewPlayer }: {
+export function RosterNeeds({ subject, decision, playerById, onViewPlayer, note }: {
   /** The viewed player: a recommendation or any available player the catalog has. */
   readonly subject: { readonly playerId: string; readonly playerName: string };
+  /** Why the preview is not the viewed player (a drafted subject shows the leader). */
+  readonly note?: string;
   readonly decision: DraftDecisionView;
   readonly playerById: ReadonlyMap<string, Player>;
   readonly onViewPlayer: (playerId: string) => void;
@@ -239,6 +241,7 @@ export function RosterNeeds({ subject, decision, playerById, onViewPlayer }: {
 
   return (
     <div className="roster-needs" data-roster-needs="">
+      {note ? <p role="status" className="roster-empty" data-roster-note="">{note}</p> : null}
       <div className="roster-head">
         <div className="roster-total" title={POINTS_HELP}>
           <span className="roster-total-label">Starter pts</span>

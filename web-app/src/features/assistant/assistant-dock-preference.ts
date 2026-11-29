@@ -7,7 +7,7 @@ export const ASSISTANT_DOCK_STORAGE_KEY = 'fantasy-draft:assistant-dock';
 const DEFAULT_DOCK: AssistantDock = 'roster';
 
 const listeners = new Set<() => void>();
-/** The session's choice when storage is unavailable, so the switch still works until the page reloads. */
+/** This tab's choice when storage refused it, so the switch still works until the page reloads. */
 let memoryDock: AssistantDock | null = null;
 
 function isDock(value: unknown): value is AssistantDock {
@@ -15,28 +15,37 @@ function isDock(value: unknown): value is AssistantDock {
 }
 
 export function readAssistantDock(): AssistantDock {
+  // This tab's own choice wins, so a write that storage refused never leaves an older stored value in charge.
+  if (memoryDock) return memoryDock;
   try {
     const stored = window.localStorage.getItem(ASSISTANT_DOCK_STORAGE_KEY);
     if (isDock(stored)) return stored;
   } catch {
-    // Blocked storage falls back to this session's choice.
+    // Blocked storage falls back to the default.
   }
-  return memoryDock ?? DEFAULT_DOCK;
+  return DEFAULT_DOCK;
 }
 
 export function storeAssistantDock(dock: AssistantDock): void {
-  memoryDock = dock;
   try {
     window.localStorage.setItem(ASSISTANT_DOCK_STORAGE_KEY, dock);
+    // Stored: storage is the source of truth, so another tab's later choice is read on the next visit.
+    memoryDock = null;
   } catch {
-    // The in-memory choice still applies for this session.
+    // Refused: this tab's choice applies for the session.
+    memoryDock = dock;
   }
   for (const listener of listeners) listener();
 }
 
 function subscribe(listener: () => void): () => void {
   listeners.add(listener);
-  const onStorage = (event: StorageEvent): void => { if (event.key === ASSISTANT_DOCK_STORAGE_KEY) listener(); };
+  // Another tab's choice applies here too.
+  const onStorage = (event: StorageEvent): void => {
+    if (event.key !== ASSISTANT_DOCK_STORAGE_KEY) return;
+    memoryDock = null;
+    listener();
+  };
   window.addEventListener('storage', onStorage);
   return () => { listeners.delete(listener); window.removeEventListener('storage', onStorage); };
 }

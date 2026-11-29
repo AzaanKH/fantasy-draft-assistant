@@ -332,11 +332,15 @@ export function SuggestionsLayout({
 /** Loading state for the lazy Assistant page: the real layout, tabs and headings, with placeholders for player data. */
 export function AssistantSkeleton({
   analysisTab,
+  dock: shownDock,
 }: {
   readonly analysisTab: AssistantLens;
+  /** The loaded page's dock, when it is the one reloading, so a refresh never flips the tab. */
+  readonly dock?: AssistantDock;
 }): React.ReactElement {
   const lens = useDraftState((state) => state.decisionLens);
-  const [dock] = useAssistantDock(analysisTab === 'roster');
+  const [storedDock] = useAssistantDock(analysisTab === 'roster');
+  const dock = shownDock ?? storedDock;
   return (
     <main className="assistant-workspace rec-workspace" aria-busy="true" data-suggestion-keys="">
       <LoadingStatus label="Loading the Assistant" />
