@@ -57,7 +57,8 @@
 .call-skip-bar i { display: block; height: 100%; background: var(--color-primary); }
 .call-skip li strong { font-size: var(--text-xs); font-variant-numeric: tabular-nums; }
 
-@media (prefers-reduced-motion: no-preference) { .call-swap { animation: call-in var(--motion-duration-content) var(--motion-ease-out); } }
+.call-swap { animation: call-in var(--motion-duration-content) var(--motion-ease-out); }
+@media (prefers-reduced-motion: reduce) { .call-swap { animation-name: dialog-fade-in; } }
 @keyframes call-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 
 /* Loading: the same rows with placeholders, so nothing moves when data arrives. */

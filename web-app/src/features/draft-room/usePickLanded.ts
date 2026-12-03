@@ -112,12 +112,11 @@ export function useLeavingPoolRow({ rows, starts, draftedPlayerIds, landedPlayer
 }
 
 /**
- * The player id that just joined `ids` (a newly filled roster slot), for SLOT_FILLED_MS; null under reduced motion.
+ * The player id that just joined `ids` (a newly filled roster slot), for SLOT_FILLED_MS. The flash is opacity-only, so it also runs under reduced motion.
  * Only a pick landing counts: exactly one new id, none removed, within the same draft session (`sessionKey`).
  * Switching to another saved draft, an undo or a reset replaces the roster and flashes nothing.
  */
 export function useJustAdded(ids: readonly string[], sessionKey: string): string | null {
-  const reduceMotion = usePrefersReducedMotion();
   const key = ids.join('|');
   const [tracked, setTracked] = React.useState<{ readonly key: string; readonly sessionKey: string; readonly added: string | null }>({ key, sessionKey, added: null });
   if (tracked.key !== key || tracked.sessionKey !== sessionKey) {
@@ -125,7 +124,7 @@ export function useJustAdded(ids: readonly string[], sessionKey: string): string
     const current = new Set(ids);
     const newIds = ids.filter((id) => !previous.includes(id));
     const keptAll = previous.every((id) => current.has(id));
-    const added = !reduceMotion && tracked.sessionKey === sessionKey && keptAll && newIds.length === 1 ? newIds[0] ?? null : null;
+    const added = tracked.sessionKey === sessionKey && keptAll && newIds.length === 1 ? newIds[0] ?? null : null;
     setTracked({ key, sessionKey, added });
   }
   const added = tracked.added;

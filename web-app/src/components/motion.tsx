@@ -40,19 +40,18 @@ export const SUBJECT_FADE_MS = 140;
 
 /**
  * A short opacity fade when `subjectKey` changes, never on mount. Opacity only, on the element that is already
- * there: no remount, so focus and the element's height are untouched. Skipped under reduced motion.
+ * there: no remount, so focus and the element's height are untouched. Opacity only, so it still runs under reduced motion.
  */
 export function useSubjectFade(ref: React.RefObject<HTMLElement | null>, subjectKey: string): void {
-  const reduced = usePrefersReducedMotion();
   const previous = React.useRef(subjectKey);
   React.useLayoutEffect(() => {
     if (previous.current === subjectKey) return;
     previous.current = subjectKey;
     const element = ref.current;
-    if (reduced || !element || typeof element.animate !== 'function') return;
+    if (isMotionDisabled() || !element || typeof element.animate !== 'function') return;
     const animation = element.animate([{ opacity: 0.25 }, { opacity: 1 }], { duration: SUBJECT_FADE_MS, easing: MOTION_EASE_CSS });
     return () => { animation.cancel(); };
-  }, [reduced, ref, subjectKey]);
+  }, [ref, subjectKey]);
 }
 
 function useChangeAnimation(

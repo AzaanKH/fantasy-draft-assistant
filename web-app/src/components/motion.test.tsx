@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
-import { act } from 'react';
+import { act, useRef, type ReactElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { MotionFade } from './motion';
+import { MotionFade, useSubjectFade } from './motion';
 
 let container: HTMLDivElement;
 let root: Root;
@@ -75,6 +75,25 @@ it('runs no fade in visual fixtures', () => {
     expect(animate).not.toHaveBeenCalled();
   } finally {
     document.documentElement.removeAttribute('data-visual-test');
+    removeAnimate();
+  }
+});
+
+function SubjectFade({ subject }: { readonly subject: string }): ReactElement {
+  const ref = useRef<HTMLDivElement>(null);
+  useSubjectFade(ref, subject);
+  return <div ref={ref}>{subject}</div>;
+}
+
+it('keeps the analysis subject fade under reduced motion', () => {
+  stubReducedMotion();
+  const animate = stubAnimate();
+  try {
+    act(() => { root.render(<SubjectFade subject="Bijan" />); });
+    act(() => { root.render(<SubjectFade subject="Chase" />); });
+    expect(animate).toHaveBeenCalledTimes(1);
+    expect(animate.mock.calls[0]?.[0]).toEqual([{ opacity: 0.25 }, { opacity: 1 }]);
+  } finally {
     removeAnimate();
   }
 });
