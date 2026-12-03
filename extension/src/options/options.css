@@ -1,7 +1,7 @@
 :root { font-family: system-ui, sans-serif; color-scheme: light dark; }
 body { margin: 0; padding: 32px 20px; }
 main { max-width: 480px; margin: auto; }
-h1 { font-size: 24px; }
+h1 { font-size: 1.5rem; }
 p { line-height: 1.6; }
 form { display: grid; gap: 12px; margin-top: 24px; }
 input, button { font: inherit; padding: 10px 12px; border-radius: 6px; }

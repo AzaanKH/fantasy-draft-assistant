@@ -43,6 +43,15 @@ describe('design token drift check', () => {
     expect(web).not.toMatch(/\{--/);
   });
 
+  it('writes Paper\'s px type sizes as rem on the web and keeps px in the Paper theme', async () => {
+    const files = renderTokenFiles(JSON.parse(await readRepo(tokenSource)));
+    expect(files['web-app/src/design-tokens.css']).toContain('--text-2xs: 0.6875rem;');
+    expect(files['web-app/src/design-tokens.css']).toContain('--text-2xs--line-height: 0.875rem;');
+    expect(files['extension/src/sidepanel/tokens.css']).toContain('--text-sm: 0.875rem;');
+    expect(files['docs/design-system/tokens.css']).toContain('--text-2xs: 11px;');
+    expect(files['web-app/src/design-tokens.css']).not.toMatch(/--(text|leading)-[\w-]+: [\d.]+px/);
+  });
+
   it('rejects a reference to a token that Paper does not define', async () => {
     const json = JSON.parse(await readRepo(tokenSource));
     json.web.blocks[0].groups[0].values['--motion-ease-out'] = '{--motion-ease}';

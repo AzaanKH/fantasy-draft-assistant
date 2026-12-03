@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 import { gateWorkspaces } from '../gate-workspaces.js';
 import { decorationRules } from './decoration-lint-rules.mjs';
+import { typeRules } from './type-lint-rules.mjs';
 
 const root = path.resolve(import.meta.dirname, '..');
 const directories = new Set(gateWorkspaces.map(({ directory }) => directory));
@@ -82,6 +83,7 @@ function nodeOnlyTargetsLoadedBy(name, containingFile, mode) {
 export default {
   rules: {
     ...decorationRules,
+    ...typeRules,
     'reasoned-disable': {
       meta: {
         docs: {

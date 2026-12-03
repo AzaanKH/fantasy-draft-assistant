@@ -219,9 +219,9 @@ button,input,select {
 .draft-best-pick-label { flex-shrink: 0; color: var(--color-primary); font-size: var(--text-xs); font-weight: 600; }
 .draft-best-pick-recommendation { display: flex; align-items: baseline; gap: 12px; min-width: 0; flex: 1; }
 .draft-best-pick-identity { display: flex; align-items: baseline; gap: 6px; flex: 0 1 auto; max-width: 45%; min-width: 0; }
-.draft-best-pick-identity strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-base); line-height: 20px; }
+.draft-best-pick-identity strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-base); line-height: 1.25rem; }
 .draft-best-pick-identity span { color: var(--color-muted-foreground); font-size: var(--text-xs); }
-.draft-best-pick-recommendation p { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-sm); line-height: 18px; color: var(--color-muted-foreground); }
+.draft-best-pick-recommendation p { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-sm); line-height: 1.125rem; color: var(--color-muted-foreground); }
 .draft-best-pick-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
 .draft-best-pick-actions button { font-size: var(--text-xs); }
 .draft-best-pick-queue, .draft-best-pick-draft { width: 92px; }
@@ -278,7 +278,7 @@ button,input,select {
 .draft-dock-side { min-width: 0; align-self: stretch; border-left: 1px solid var(--color-border); background: var(--color-surface-inset); }
 .draft-dock-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; padding: 0 12px 0 16px; border-bottom: 1px solid var(--color-border); }
 .draft-dock-heading.is-tabs { padding-left: 0; }
-.draft-workspace .draft-dock-heading h3 { font-size: var(--text-base); line-height: 24px; font-weight: 700; }
+.draft-workspace .draft-dock-heading h3 { font-size: var(--text-base); line-height: 1.5rem; font-weight: 700; }
 .draft-dock-tabs { height: 52px; min-width: 0; flex: 1; justify-content: flex-start; gap: 4px; overflow-x: auto; padding: 0 0 0 8px; border-radius: 0; background: transparent; }
 .draft-dock-side .draft-dock-tabs { flex: none; width: 100%; border-bottom: 1px solid var(--color-border); }
 .draft-dock-tab { flex: none; height: 100%; padding: 0 12px; gap: 6px; border: 0; border-bottom: 3px solid transparent; border-radius: 0; color: var(--color-muted-foreground); font-size: var(--text-base); font-weight: 700; box-shadow: none; background: transparent; }
@@ -293,8 +293,8 @@ button,input,select {
 .draft-search-input { height: 40px; border-radius: var(--radius-md); background: var(--color-surface-inset); font-size: var(--text-sm); }
 /* Inset padding gives focus outlines room inside the horizontal scroller, which would otherwise clip them. */
 .draft-position-filters { display: flex; gap: 6px; overflow-x: auto; padding: 4px; margin: -4px; }
-.draft-position-filter { position: relative; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; flex-shrink: 0; min-width: 48px; height: 44px; padding: 0 10px; border-radius: var(--radius-sm); background: var(--color-surface-raised); color: var(--color-foreground); font-size: var(--text-xs); font-weight: 700; line-height: 14px; cursor: pointer; transition: background-color var(--motion-duration-feedback) ease, color var(--motion-duration-feedback) ease; }
-.draft-position-filter > span, .draft-position-filter > small { display: block; line-height: 16px; }
+.draft-position-filter { position: relative; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; flex-shrink: 0; min-width: 48px; height: 44px; padding: 0 10px; border-radius: var(--radius-sm); background: var(--color-surface-raised); color: var(--color-foreground); font-size: var(--text-xs); font-weight: 700; line-height: 0.875rem; cursor: pointer; transition: background-color var(--motion-duration-feedback) ease, color var(--motion-duration-feedback) ease; }
+.draft-position-filter > span, .draft-position-filter > small { display: block; line-height: 1rem; }
 .draft-position-filter small { color: var(--color-muted-foreground); font-size: var(--text-2xs); font-weight: 500; font-variant-numeric: tabular-nums; }
 @media (hover: hover) and (pointer: fine) { .draft-position-filter:hover { background: color-mix(in srgb, var(--color-surface-raised) 70%, var(--color-foreground)); } }
 .draft-position-filter[aria-pressed=true] { background: var(--color-foreground); color: var(--color-background); }
@@ -351,15 +351,15 @@ button,input,select {
 }
 .draft-pool-heading { position: sticky; top: 0; z-index: 10; height: var(--pool-heading-height); background: var(--color-surface); border-bottom: 1px solid var(--color-border); color: var(--color-muted-foreground); font-size: var(--text-xs); font-weight: 600; }
 .draft-pool-heading > div { height: 100%; }
-.draft-pool-heading .metric-help-trigger { line-height: 14px; text-align: right; }
+.draft-pool-heading .metric-help-trigger { line-height: 0.875rem; text-align: right; }
 .draft-pool-row { height: var(--pool-row-height); border-bottom: 1px solid color-mix(in srgb, var(--color-border) 55%, transparent); transition: background-color var(--motion-duration-feedback) ease, box-shadow var(--motion-duration-feedback) ease; }
 @media (hover: hover) and (pointer: fine) { .draft-pool-row:hover { background: var(--color-surface-raised); } }
 .draft-pool-rank { color: var(--color-muted-foreground); font-size: var(--text-sm); font-weight: 500; font-variant-numeric: tabular-nums; }
 .draft-pool-player { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .draft-pool-name-line { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .draft-pool-name-line .status-chip { flex-shrink: 0; }
-.draft-pool-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-sm); font-weight: 700; line-height: 18px; }
-.draft-pool-meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-muted-foreground); font-size: var(--text-2xs); line-height: 14px; }
+.draft-pool-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-sm); font-weight: 700; line-height: 1.125rem; }
+.draft-pool-meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-muted-foreground); font-size: var(--text-2xs); line-height: 0.875rem; }
 .draft-pool-scarcity[data-scarce] { color: var(--color-warning); font-weight: 600; }
 .draft-pool-number { justify-content: flex-end; text-align: right; font-size: var(--text-sm); font-weight: 500; font-variant-numeric: tabular-nums; padding-right: 3px; }
 .draft-pool-status { justify-content: center; text-align: center; }
@@ -368,7 +368,7 @@ button,input,select {
 .draft-pool-number.is-value { color: var(--color-success); }
 .draft-pool-number.is-reach { color: var(--color-danger); }
 .draft-pool-action { display: flex; justify-content: center; }
-.draft-pool-paused { margin-bottom: 10px; padding: 8px 12px; border-radius: var(--radius-md); background: var(--color-surface-raised); color: var(--color-muted-foreground); font-size: var(--text-xs); line-height: 17px; }
+.draft-pool-paused { margin-bottom: 10px; padding: 8px 12px; border-radius: var(--radius-md); background: var(--color-surface-raised); color: var(--color-muted-foreground); font-size: var(--text-xs); line-height: 1.0625rem; }
 /* One line, always fully visible: the count and keyboard help keep their width; the ordering note yields first. */
 .draft-pool-footer { display: flex; flex: none; align-items: center; justify-content: space-between; gap: 12px; min-height: 26px; padding-top: 6px; color: var(--color-muted-foreground); font-size: var(--text-xs); white-space: nowrap; }
 .draft-pool-footer > span { flex: none; }
@@ -378,7 +378,7 @@ button,input,select {
 .draft-pool-footer[data-failed] > span:first-child { flex: 1 1 0; min-width: 0; white-space: normal; }
 .draft-pool-footer[data-failed] > .draft-pool-order { display: none; }
 .draft-pool-shortcuts { flex-wrap: nowrap; }
-.draft-pool-title { flex: none; order: -2; font-size: var(--text-base); line-height: 20px; font-weight: 700; }
+.draft-pool-title { flex: none; order: -2; font-size: var(--text-base); line-height: 1.25rem; font-weight: 700; }
 .draft-pool-toolbar-end { margin-left: auto; }
 .player-pool-toolbar[data-has-heading] { flex-wrap: nowrap; }
 .player-pool-toolbar[data-has-heading] .draft-player-search { flex: 1 1 200px; width: auto; min-width: 160px; max-width: 320px; }
@@ -398,11 +398,11 @@ button,input,select {
 .status-chip-trigger:focus-visible { outline: 2px solid var(--color-ring); outline-offset: 1px; }
 .draft-pool-scroll:focus-visible { outline: 2px solid var(--color-ring); outline-offset: -2px; }
 .draft-search-kbd { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); pointer-events: none; }
-.draft-search-kbd, .draft-pool-shortcuts kbd { display: inline-flex; min-width: 18px; height: 18px; align-items: center; justify-content: center; padding-inline: 4px; border: 1px solid var(--color-border); border-radius: var(--radius-xs); background: var(--color-surface); color: var(--color-muted-foreground); font: 600 11px/1 var(--font-sans); }
+.draft-search-kbd, .draft-pool-shortcuts kbd { display: inline-flex; min-width: 18px; height: 18px; align-items: center; justify-content: center; padding-inline: 4px; border: 1px solid var(--color-border); border-radius: var(--radius-xs); background: var(--color-surface); color: var(--color-muted-foreground); font: 600 var(--text-2xs)/1 var(--font-sans); }
 .draft-pool-shortcuts { display: inline-flex; flex-wrap: nowrap; align-items: center; gap: 4px; }
 
 .draft-roster-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 4px 4px 12px; }
-.draft-workspace .draft-roster-heading h3 { font-size: var(--text-base); line-height: 24px; font-weight: 700; }
+.draft-workspace .draft-roster-heading h3 { font-size: var(--text-base); line-height: 1.5rem; font-weight: 700; }
 .draft-roster-heading span { color: var(--color-muted-foreground); font-size: var(--text-xs); font-variant-numeric: tabular-nums; }
 .draft-roster-slots { display: grid; gap: 4px; }
 .draft-roster-group + .draft-roster-group { margin-top: 12px; }
@@ -420,8 +420,8 @@ button,input,select {
 .draft-slot-badge[data-slot-label=DEF] { background: var(--color-position-def); color: var(--color-position-ink); }
 .draft-slot-badge[data-slot-label=FLEX] { background: var(--color-background); box-shadow: inset 0 0 0 1px var(--color-border); }
 .draft-slot-badge[data-slot-label=BN] { background: transparent; color: var(--color-muted-foreground); box-shadow: inset 0 0 0 1px var(--color-border); }
-.draft-roster-name { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-sm); font-weight: 700; line-height: 18px; }
-.draft-roster-meta { display: block; color: var(--color-muted-foreground); font-size: var(--text-xs); line-height: 16px; }
+.draft-roster-name { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-sm); font-weight: 700; line-height: 1.125rem; }
+.draft-roster-meta { display: block; color: var(--color-muted-foreground); font-size: var(--text-xs); line-height: 1rem; }
 .draft-roster-pick { flex-shrink: 0; color: var(--color-muted-foreground); font-size: var(--text-xs); font-variant-numeric: tabular-nums; }
 .draft-roster-empty { color: var(--color-muted-foreground); font-size: var(--text-sm); }
 
@@ -498,19 +498,19 @@ button,input,select {
 .draft-setup-checklist { border: 1px solid color-mix(in srgb, var(--color-danger) 45%, var(--color-border)); border-radius: var(--radius-lg); background: var(--color-surface); padding: 12px 14px; }
 .draft-setup-heading { display: flex; align-items: flex-start; gap: 10px; color: var(--color-danger); }
 .draft-setup-heading svg { margin-top: 2px; }
-.draft-setup-heading h2 { color: var(--color-foreground); font-size: var(--text-base); line-height: 20px; font-weight: 700; }
-.draft-setup-heading p { margin-top: 2px; color: var(--color-muted-foreground); font-size: var(--text-xs); line-height: 18px; }
+.draft-setup-heading h2 { color: var(--color-foreground); font-size: var(--text-base); line-height: 1.25rem; font-weight: 700; }
+.draft-setup-heading p { margin-top: 2px; color: var(--color-muted-foreground); font-size: var(--text-xs); line-height: 1.125rem; }
 .draft-setup-checklist > ul { display: grid; gap: 6px; margin-top: 10px; }
 .draft-setup-item { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: var(--radius-md); background: var(--color-surface-raised); }
 .draft-setup-marker { align-self: flex-start; flex-shrink: 0; width: 8px; height: 8px; margin-top: 6px; border-radius: 50%; background: var(--color-danger); }
 .draft-setup-body { flex: 1; min-width: 0; }
-.draft-setup-body h3 { font-size: var(--text-sm); line-height: 18px; font-weight: 700; }
-.draft-setup-body p { margin-top: 2px; color: var(--color-muted-foreground); font-size: var(--text-xs); line-height: 17px; }
+.draft-setup-body h3 { font-size: var(--text-sm); line-height: 1.125rem; font-weight: 700; }
+.draft-setup-body p { margin-top: 2px; color: var(--color-muted-foreground); font-size: var(--text-xs); line-height: 1.0625rem; }
 .draft-setup-body code { padding: 0 4px; border-radius: var(--radius-xs); background: var(--color-surface-inset); color: var(--color-foreground); font-size: var(--text-2xs); }
 .draft-setup-progress { display: flex; align-items: center; gap: 6px; }
 .draft-setup-body .draft-setup-progress { color: var(--color-primary); font-weight: 600; }
 .draft-setup-error p { color: var(--color-danger); font-weight: 600; }
-.draft-setup-error pre { max-height: 96px; margin-top: 4px; overflow: auto; padding: 6px 8px; border-radius: var(--radius-sm); background: var(--color-surface-inset); color: var(--color-muted-foreground); font-size: var(--text-2xs); line-height: 15px; white-space: pre-wrap; }
+.draft-setup-error pre { max-height: 96px; margin-top: 4px; overflow: auto; padding: 6px 8px; border-radius: var(--radius-sm); background: var(--color-surface-inset); color: var(--color-muted-foreground); font-size: var(--text-2xs); line-height: 0.9375rem; white-space: pre-wrap; }
 .draft-setup-actions { display: flex; flex-shrink: 0; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
 .draft-setup-checklist .draft-setup-action { flex-shrink: 0; border-radius: var(--radius-sm); }
 @media (max-width: 639px) {
@@ -523,8 +523,8 @@ button,input,select {
 }
 
 .draft-route-error { display: flex; align-items: flex-start; gap: 12px; max-width: 560px; margin: 32px auto; padding: 16px; border: 1px solid color-mix(in srgb, var(--color-danger) 45%, var(--color-border)); border-radius: var(--radius-lg); background: var(--color-surface); color: var(--color-danger); }
-.draft-route-error h1 { color: var(--color-foreground); font-size: var(--text-base); line-height: 20px; font-weight: 700; }
-.draft-route-error p { margin-top: 2px; color: var(--color-muted-foreground); font-size: var(--text-sm); line-height: 18px; }
+.draft-route-error h1 { color: var(--color-foreground); font-size: var(--text-base); line-height: 1.25rem; font-weight: 700; }
+.draft-route-error p { margin-top: 2px; color: var(--color-muted-foreground); font-size: var(--text-sm); line-height: 1.125rem; }
 .draft-route-error-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 @media (pointer: coarse) { .draft-pool-shortcuts, .draft-search-kbd { display: none; } }
 
@@ -560,7 +560,7 @@ button,input,select {
 }
 
 /* Suggestion cards (dock grid and Assistant list). The availability percentage is the card's one big number. */
-.suggestion-reason { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; margin-top: 4px; color: var(--color-muted-foreground); font-size: var(--text-xs); line-height: 18px; }
+.suggestion-reason { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; margin-top: 4px; color: var(--color-muted-foreground); font-size: var(--text-xs); line-height: 1.125rem; }
 .suggestion-reason > p:first-child { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-foreground); }
 /* "Full reasoning" opens the analysis's Why tab; the card's line never expands, so a card keeps its height. */
 .suggestion-reason-toggle { display: inline-flex; flex: none; align-items: center; gap: 2px; min-height: 24px; color: var(--color-primary); font-size: var(--text-2xs); font-weight: 600; }
@@ -568,21 +568,21 @@ button,input,select {
 /* Reason chips always sit inside the signals row, which owns the spacing above them. */
 .suggestion-reason-chips { display: flex; flex-wrap: wrap; gap: 4px; }
 .suggestion-confidence { display: flex; align-items: baseline; gap: 6px; margin-top: 10px; font-variant-numeric: tabular-nums; }
-.suggestion-confidence strong { font-family: var(--font-display); font-size: var(--text-xl); line-height: 24px; font-weight: 700; color: var(--color-foreground); }
+.suggestion-confidence strong { font-family: var(--font-display); font-size: var(--text-xl); line-height: 1.5rem; font-weight: 700; color: var(--color-foreground); }
 .suggestion-confidence span { color: var(--color-muted-foreground); font-size: var(--text-xs); }
 /* "No later pick" / "Not estimated" in place of a figure: a quieter word, not a headline number. */
-.suggestion-confidence[data-missing] strong { font-family: var(--font-sans); font-size: var(--text-xs); line-height: 18px; font-weight: 600; color: var(--color-muted-foreground); white-space: nowrap; }
+.suggestion-confidence[data-missing] strong { font-family: var(--font-sans); font-size: var(--text-xs); line-height: 1.125rem; font-weight: 600; color: var(--color-muted-foreground); white-space: nowrap; }
 .suggestion-details { gap: 3px; }
 .player-status-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-variant-numeric: tabular-nums; }
 /* "Press 1–4" beside the suggestions heading. The keys share the card key chips' look. */
-.suggestion-shortcut-hint { display: inline-flex; align-items: center; gap: 3px; color: var(--color-muted-foreground); font-size: var(--text-2xs); line-height: 18px; white-space: nowrap; }
+.suggestion-shortcut-hint { display: inline-flex; align-items: center; gap: 3px; color: var(--color-muted-foreground); font-size: var(--text-2xs); line-height: 1.125rem; white-space: nowrap; }
 /* The hint opens the number-key preference: a borderless button that keeps the hint's own look. */
 button.suggestion-shortcut-hint { padding: 0 2px; border: 0; border-radius: var(--radius-xs); background: transparent; cursor: pointer; }
 button.suggestion-shortcut-hint:hover, button.suggestion-shortcut-hint[data-state=open] { color: var(--color-foreground); }
 button.suggestion-shortcut-hint:focus-visible { outline: 2px solid var(--color-ring); outline-offset: 2px; }
 .suggestion-shortcut-hint kbd { display: inline-flex; align-items: center; justify-content: center; min-width: 16px; height: 16px; padding-inline: 3px; border: 1px solid var(--color-border); border-radius: var(--radius-xs); background: var(--color-surface-inset); font-family: var(--font-mono, ui-monospace, monospace); font-size: var(--text-2xs); line-height: 1; }
 .suggestion-dock-heading { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
-.suggestion-dock-heading h3 { font-size: var(--text-xs); line-height: 18px; font-weight: 700; }
+.suggestion-dock-heading h3 { font-size: var(--text-xs); line-height: 1.125rem; font-weight: 700; }
 .suggestion-key { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding-inline: 4px; border: 1px solid var(--color-border); border-radius: var(--radius-xs); background: var(--color-surface-inset); color: var(--color-muted-foreground); font-family: var(--font-mono, ui-monospace, monospace); font-size: var(--text-2xs); line-height: 1; }
 [data-suggestion-card]:focus-visible { outline: 2px solid var(--color-ring); outline-offset: 2px; }
 .suggestion-select { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-radius: var(--radius-xs); font: inherit; text-align: left; }
@@ -606,22 +606,22 @@ button.suggestion-shortcut-hint:focus-visible { outline: 2px solid var(--color-r
 .suggestion-row[data-lead] > .suggestion-identity { gap: 8px; }
 .suggestion-title { display: flex; align-items: baseline; gap: 8px; min-width: 0; white-space: nowrap; }
 .suggestion-rank { flex: none; color: var(--color-muted-foreground); font-family: var(--font-mono, ui-monospace, monospace); font-size: var(--text-xs); }
-.suggestion-name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-base); line-height: 22px; font-weight: 700; letter-spacing: -0.01em; }
-.suggestion-row[data-lead] .suggestion-name { font-size: var(--text-xl); line-height: 28px; letter-spacing: -0.02em; }
+.suggestion-name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-base); line-height: 1.375rem; font-weight: 700; letter-spacing: -0.01em; }
+.suggestion-row[data-lead] .suggestion-name { font-size: var(--text-xl); line-height: 1.75rem; letter-spacing: -0.02em; }
 .suggestion-row[data-lead] .suggestion-rank { font-size: var(--text-sm); }
 /* Shrinks long before the name does, so the name is the last thing to truncate. */
-.suggestion-meta { flex: 0 1000 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--color-muted-foreground); font-size: var(--text-xs); line-height: 18px; font-variant-numeric: tabular-nums; }
-.suggestion-row[data-lead] .suggestion-meta { font-size: var(--text-sm); line-height: 20px; }
+.suggestion-meta { flex: 0 1000 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--color-muted-foreground); font-size: var(--text-xs); line-height: 1.125rem; font-variant-numeric: tabular-nums; }
+.suggestion-row[data-lead] .suggestion-meta { font-size: var(--text-sm); line-height: 1.25rem; }
 /* One fixed line, chip or no chip, so every compact card is the same height. */
 .suggestion-row .suggestion-signals { flex-wrap: nowrap; gap: 8px; margin-top: 0; min-width: 0; height: 22px; }
 .suggestion-row .suggestion-signals > :is(.status-chip, .suggestion-reason-chips) { flex: none; }
-.suggestion-row .suggestion-signals > .suggestion-reason { flex: 1 1 0; flex-wrap: nowrap; min-width: 0; margin-top: 0; font-size: var(--text-sm); line-height: 20px; }
+.suggestion-row .suggestion-signals > .suggestion-reason { flex: 1 1 0; flex-wrap: nowrap; min-width: 0; margin-top: 0; font-size: var(--text-sm); line-height: 1.25rem; }
 /* A compact card's line is supporting text; the leader's is the reason to take him, in full ink. */
 .suggestion-row:not([data-lead]) .suggestion-reason > p:first-child { color: var(--color-muted-foreground); }
 .suggestion-row .suggestion-reason-toggle { font-size: var(--text-xs); }
 .suggestion-row > .suggestion-confidence { grid-area: confidence; flex-direction: column; align-items: flex-end; gap: 0; margin-top: 0; text-align: right; }
-.suggestion-row > .suggestion-confidence span { font-size: var(--text-xs); line-height: 16px; white-space: nowrap; }
-.suggestion-row[data-lead] > .suggestion-confidence:not([data-missing]) strong { font-size: var(--text-3xl); line-height: 32px; }
+.suggestion-row > .suggestion-confidence span { font-size: var(--text-xs); line-height: 1rem; white-space: nowrap; }
+.suggestion-row[data-lead] > .suggestion-confidence:not([data-missing]) strong { font-size: var(--text-3xl); line-height: 2rem; }
 .suggestion-row > .suggestion-actions { grid-area: actions; display: flex; align-items: center; gap: 6px; }
 .suggestion-row > .suggestion-actions > button:first-child:not([aria-pressed]) { min-width: 80px; flex: none; }
 .suggestion-row[data-lead] > .suggestion-actions > button:first-child { height: 40px; min-width: 96px; font-size: var(--text-base); font-weight: 700; }
@@ -661,7 +661,7 @@ button.suggestion-shortcut-hint:focus-visible { outline: 2px solid var(--color-r
   .draft-workspace .player-pool-toolbar { margin-bottom: 8px; }
   .draft-search-input { height: 36px; }
   .draft-position-filter { height: 36px; min-width: 44px; padding-inline: 8px; }
-  .draft-position-filter > span, .draft-position-filter > small { line-height: 14px; }
+  .draft-position-filter > span, .draft-position-filter > small { line-height: 0.875rem; }
 }
 
 /* Workspace fallback for a failed pick whose control is gone. Fixed, so showing it never moves the page. */
