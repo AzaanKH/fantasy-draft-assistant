@@ -3,6 +3,7 @@ import { useDraftView } from '@/workspace/useDraftView';
 import { RANKING_LABELS } from '@/lib/demo-mode';
 import * as React from 'react';
 import { DECISION_LENS_LABELS } from '@fantasy-draft/shared/draft';
+import { MAX_PLAYER_NAME_LENGTH } from '@fantasy-draft/shared/units';
 import {
   type Position,
   KICKER_DEFENSE_POSITIONS,
@@ -244,6 +245,7 @@ export function DraftPlayerPool({ onRevealRequest, heading, toolbarEnd }: {
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             ref={keyboard.searchRef}
+            maxLength={MAX_PLAYER_NAME_LENGTH}
             value={searchQuery}
             onChange={(event) => {
               setSearchQuery(event.target.value);

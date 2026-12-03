@@ -1,9 +1,14 @@
 /** Decoders and plain types for every season-review input. Unknown JSON is decoded here, at the I/O boundary. */
 import { Schema, SchemaTransformation } from 'effect';
+import { playerNameSchema, teamNameSchema } from '@fantasy-draft/shared/catalog';
 
 const num = Schema.Finite;
 const optNum = Schema.optional(Schema.NullOr(Schema.Finite));
 const optStr = Schema.optional(Schema.NullOr(Schema.String));
+// Provider names clamp to the shared bounds, so one absurd name cannot bloat the report or key a join.
+const name = playerNameSchema;
+const optName = Schema.optional(Schema.NullOr(playerNameSchema));
+const optManagerName = Schema.optional(Schema.NullOr(teamNameSchema));
 
 /** A week or season Sleeper may send as 11 or "11"; decodes to the number so every later comparison sees one spelling. */
 const weekNumber = Schema.Union([
@@ -30,7 +35,7 @@ export const decodeSleeperLeague = Schema.decodeUnknownSync(Schema.Struct({
 
 export const decodeSleeperUsers = Schema.decodeUnknownSync(Schema.Array(Schema.Struct({
   user_id: Schema.String,
-  display_name: optStr,
+  display_name: optManagerName,
   metadata: Schema.optional(Schema.NullOr(Schema.Record(Schema.String, Schema.Unknown))),
 })));
 
@@ -88,9 +93,9 @@ export const decodeSleeperTransactions = Schema.decodeUnknownSync(Schema.Array(S
 export const decodeSleeperStats = Schema.decodeUnknownSync(Schema.Record(Schema.String, Schema.Record(Schema.String, Schema.Unknown)));
 
 export const decodeSleeperPlayers = Schema.decodeUnknownSync(Schema.Record(Schema.String, Schema.Struct({
-  full_name: optStr,
-  first_name: optStr,
-  last_name: optStr,
+  full_name: optName,
+  first_name: optName,
+  last_name: optName,
   position: optStr,
   team: optStr,
   age: optNum,
@@ -99,15 +104,15 @@ export const decodeSleeperPlayers = Schema.decodeUnknownSync(Schema.Record(Schem
 })));
 
 const fpRanking = Schema.Struct({
-  fantasyProsId: Schema.String, rank: num, name: Schema.String, position: Schema.String, team: optStr,
+  fantasyProsId: Schema.String, rank: num, name, position: Schema.String, team: optStr,
   positionalRank: optNum, bestRank: optNum, worstRank: optNum, avgRank: optNum,
 });
 const fpAdp = Schema.Struct({
-  fantasyProsId: Schema.String, rank: num, name: Schema.String, position: Schema.String, team: optStr,
+  fantasyProsId: Schema.String, rank: num, name, position: Schema.String, team: optStr,
   averageRank: optNum,
 });
 const fpProjection = Schema.Struct({
-  fantasyProsId: Schema.String, name: Schema.String, position: Schema.String, team: optStr,
+  fantasyProsId: Schema.String, name, position: Schema.String, team: optStr,
   projectedPoints: num, baseProjectedPoints: optNum,
   projectedRushAttempts: optNum, projectedPassingYards: optNum, projectedPassingTouchdowns: optNum,
   projectedRushingYards: optNum, projectedRushingTouchdowns: optNum, projectedReceptions: optNum,
@@ -122,13 +127,13 @@ export const decodeFantasyProsSnapshot = Schema.decodeUnknownSync(Schema.Struct(
 export type FantasyProsSnapshot = ReturnType<typeof decodeFantasyProsSnapshot>;
 
 export const decodePlayerIdentity = Schema.decodeUnknownSync(Schema.Struct({
-  players: Schema.Array(Schema.Struct({ sleeperId: optStr, fantasyProsId: optStr, name: Schema.String, position: optStr })),
+  players: Schema.Array(Schema.Struct({ sleeperId: optStr, fantasyProsId: optStr, name, position: optStr })),
 }));
 
 export const decodeSleeperAdpFile = Schema.decodeUnknownSync(Schema.Struct({
   fetchedAt: Schema.String,
   players: Schema.Array(Schema.Struct({
-    playerId: Schema.String, name: Schema.String, position: Schema.String, team: optStr,
+    playerId: Schema.String, name, position: Schema.String, team: optStr,
     sleeperAdp: num, age: optNum, yearsExp: optNum,
   })),
 }));
@@ -140,7 +145,7 @@ export const decodeContracts = Schema.decodeUnknownSync(Schema.Struct({
 
 export const decodeSportsbook = Schema.decodeUnknownSync(Schema.Struct({
   metadata: Schema.Struct({ season: num, capturedAt: Schema.String }),
-  overUnder: Schema.Array(Schema.Struct({ playerName: Schema.String, market: Schema.String, line: num, sportsbook: Schema.String })),
+  overUnder: Schema.Array(Schema.Struct({ playerName: name, market: Schema.String, line: num, sportsbook: Schema.String })),
 }));
 
 export const decodePredictions = Schema.decodeUnknownSync(Schema.Struct({
@@ -156,7 +161,7 @@ export const decodePrimaryLeagueSettings = Schema.decodeUnknownSync(Schema.Struc
 export const decodeCurrentKeepers = Schema.decodeUnknownSync(Schema.Struct({
   season: num,
   keepers: Schema.Array(Schema.Struct({
-    playerName: Schema.String, position: Schema.String, team: num, round: num,
+    playerName: name, position: Schema.String, team: num, round: num,
     isMyKeeper: Schema.optional(Schema.Boolean),
   })),
 }));

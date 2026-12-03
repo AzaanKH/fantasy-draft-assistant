@@ -6,6 +6,7 @@ import { getPlayerRisk } from '@/lib/player-risk';
 import { PositionTag } from '@/components/PositionTag';
 import { OFFENSIVE_POSITIONS, POSITIONS, type Player, type Position } from '@fantasy-draft/shared/league';
 import type { Recommendation } from '@fantasy-draft/shared/draft';
+import { MAX_PLAYER_NAME_LENGTH } from '@fantasy-draft/shared/units';
 import { ArrowDown, ArrowLeft, ArrowRight, Check, Plus, Search, X } from 'lucide-react';
 import * as React from 'react';
 import { describeMissingAvailability, formatAvailabilityPercent, getNextPickAvailability, type NextPickAvailability } from '@/lib/next-pick-availability';
@@ -476,7 +477,7 @@ export function PositionTiersView({
         <label className="rec-search">
           <Search className="size-4" aria-hidden="true" />
           <span className="sr-only">Search players in tiers</span>
-          <input ref={searchRef} value={query} onChange={(event) => { setQuery(event.target.value); }} placeholder="Search player or team" aria-keyshortcuts="/"
+          <input ref={searchRef} maxLength={MAX_PLAYER_NAME_LENGTH} value={query} onChange={(event) => { setQuery(event.target.value); }} placeholder="Search player or team" aria-keyshortcuts="/"
             onKeyDown={(event) => { if (event.key === 'Escape' && query) { event.preventDefault(); setQuery(''); } }} />
           {query ? (
             <button type="button" className="rec-search-clear" aria-label="Clear tier search" onClick={() => { setQuery(''); }}>

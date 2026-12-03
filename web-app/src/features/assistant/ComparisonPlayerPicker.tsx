@@ -2,6 +2,7 @@ import { useId, useState } from 'react';
 import { Check, ChevronDown, Search } from 'lucide-react';
 import type { Player } from '@fantasy-draft/shared/league';
 import type { Recommendation } from '@fantasy-draft/shared/draft';
+import { MAX_PLAYER_NAME_LENGTH } from '@fantasy-draft/shared/units';
 import { PlayerHeadshot } from '@/components/PlayerHeadshot';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -31,7 +32,7 @@ export function ComparisonPlayerPicker({ recommendations, selectedId, playerById
       <label htmlFor={searchId} className="mb-2 block text-sm font-semibold">Choose comparison player</label>
       <div className="relative">
         <Search className="pointer-events-none absolute left-3 top-3 size-4 text-muted-foreground" aria-hidden="true" />
-        <Input id={searchId} type="search" value={query} onChange={(event) => { setQuery(event.target.value); }} placeholder="Search name, team, or position" className="h-10 pl-9" />
+        <Input id={searchId} type="search" maxLength={MAX_PLAYER_NAME_LENGTH} value={query} onChange={(event) => { setQuery(event.target.value); }} placeholder="Search name, team, or position" className="h-10 pl-9" />
       </div>
       <p role="status" className="my-2 text-xs text-muted-foreground">{matches.length} {matches.length === 1 ? 'player' : 'players'}</p>
       <ul className="max-h-72 overflow-y-auto" aria-label="Comparison players">

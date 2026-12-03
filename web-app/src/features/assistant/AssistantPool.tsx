@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { POSITIONS, type Position } from '@fantasy-draft/shared/league';
 import type { PoolSort } from '@fantasy-draft/shared/draft';
+import { MAX_PLAYER_NAME_LENGTH } from '@fantasy-draft/shared/units';
 import { ChevronDown, ChevronUp, Search, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Select } from '@/components/ui/select';
@@ -36,7 +37,7 @@ export const AssistantSearch = React.forwardRef<HTMLInputElement, {
     <label className="rec-search">
       <Search className="size-4" aria-hidden="true" />
       <span className="sr-only">Search all available players</span>
-      <input ref={ref} value={value} onChange={(event) => { onChange(event.target.value); }} placeholder="Search player or team" aria-keyshortcuts="/"
+      <input ref={ref} maxLength={MAX_PLAYER_NAME_LENGTH} value={value} onChange={(event) => { onChange(event.target.value); }} placeholder="Search player or team" aria-keyshortcuts="/"
         onKeyDown={(event) => {
           if (event.key === 'Escape' && value) { event.preventDefault(); onChange(''); }
           if (event.key === 'ArrowDown' && !event.altKey && !event.metaKey && !event.ctrlKey) { event.preventDefault(); onArrowDown(); }

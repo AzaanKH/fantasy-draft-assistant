@@ -1,4 +1,5 @@
 import type { Position } from './player.js';
+import { isClampedName } from './limits.js';
 import type { ScoringRules } from './league/scoring.js';
 
 type Sportsbook = SportsbookOverUnderLine['sportsbook'];
@@ -138,8 +139,10 @@ export function calculateSportsbookProjectionAdjustment(input: {
   readonly scoringRules: ScoringRules;
 }): SportsbookProjectionAdjustment {
   const normalizedPlayerName = normalizeSportsbookPlayerName(input.playerName);
-  const playerLines = input.overUnderLines.filter(
+  // Lines join by name alone, so a clamped name, which may belong to several players, gets none.
+  const playerLines = isClampedName(input.playerName) ? [] : input.overUnderLines.filter(
     (line) =>
+      !isClampedName(line.playerName) &&
       normalizeSportsbookPlayerName(line.playerName) === normalizedPlayerName
   );
   const markets: SportsbookMarketConsensus[] = [];

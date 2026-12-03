@@ -22,10 +22,11 @@ import {
 import fantasyProsJson from '../../../data/fantasypros-snapshot.json' with { type: 'json' };
 import identityJson from '../../../data/player-identity.json' with { type: 'json' };
 import keeperJson from '../../../data/league-history/current-keepers.json' with { type: 'json' };
+import { resolveKeepers } from './resolve-keepers.js';
 import sleeperJson from '../../../data/sleeper-adp.json' with { type: 'json' };
 import survivalModelJson from '../../../data/league-history/survival-model.json' with { type: 'json' };
 import teamEnvironmentJson from '../../../data/team-environment.json' with { type: 'json' };
-import { calculateAllScarcityScores, getRecommendations, mergePlayerData, normalizePlayerName, applyLeagueSurvivalModel, type LeagueSurvivalModel, calculateTeamNeeds, estimateMockSurvivalProbabilities, getKeeperAtPick, selectCpuPlayer, type MockDraftEngineConfig, type MockDraftPickLike, type MockKeeperAssignment, type MockLeagueHistoryModel } from '@fantasy-draft/shared/draft';
+import { calculateAllScarcityScores, getRecommendations, mergePlayerData, applyLeagueSurvivalModel, type LeagueSurvivalModel, calculateTeamNeeds, estimateMockSurvivalProbabilities, getKeeperAtPick, selectCpuPlayer, type MockDraftEngineConfig, type MockDraftPickLike, type MockKeeperAssignment, type MockLeagueHistoryModel } from '@fantasy-draft/shared/draft';
 
 // The web app's display context outside Vite, where demo mode is never set.
 const DRAFT_DISPLAY = createDraftDisplayContext(false);
@@ -386,29 +387,11 @@ function buildPlayers(scoringRules: ScoringRules): Player[] {
   );
 }
 
-function resolveKeepers(players: readonly Player[]): MockKeeperAssignment[] {
-  const keeperFile = decodeKeeperFile(keeperJson);
-  return keeperFile.keepers.map((keeper) => {
-    const match = players.find((player) =>
-      player.position === keeper.position &&
-      normalizePlayerName(player.name) === normalizePlayerName(keeper.playerName)
-    );
-    if (!match) throw new Error(`Missing keeper player: ${keeper.playerName}`);
-    return {
-      playerId: match.id,
-      playerName: match.name,
-      position: match.position,
-      teamIndex: keeper.team - 1,
-      round: keeper.round,
-    };
-  });
-}
-
 function createInputs(players: readonly Player[] = buildPlayers(DEFAULT_SCORING_RULES)): ExperimentInputs {
   const keeperFile = decodeKeeperFile(keeperJson);
   const myKeeperEntry = keeperFile.keepers.find((keeper) => keeper.isMyKeeper);
   if (!myKeeperEntry) throw new Error('The Primary League keeper file has no isMyKeeper entry.');
-  const keepers = resolveKeepers(players);
+  const keepers = resolveKeepers(players, keeperFile);
   const myKeeper = keepers.find((keeper) =>
     keeper.teamIndex === myKeeperEntry.team - 1 && keeper.round === myKeeperEntry.round
   );

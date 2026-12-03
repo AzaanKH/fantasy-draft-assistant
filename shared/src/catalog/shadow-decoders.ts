@@ -1,6 +1,7 @@
 import type { DataShape } from './data-shape.js';
 import { Schema } from 'effect';
 import { POSITIONS } from '../player.js';
+import { nonEmptyPlayerName } from './names.js';
 
 function openStruct<const Fields extends Schema.Struct.Fields>(fields: Fields) {
   return /* @__PURE__ */ Schema.StructWithRest(/* @__PURE__ */ Schema.Struct(fields), [/* @__PURE__ */ Schema.Record(Schema.String, Schema.Unknown)]);
@@ -13,7 +14,7 @@ function integer(minimum: number, maximum: number) {
 }
 const timestamp = /* @__PURE__ */ boundedString(64).check(/* @__PURE__ */ Schema.makeFilter(value => !Number.isNaN(Date.parse(value))));
 const position = /* @__PURE__ */ Schema.Literals(POSITIONS);
-const recommendation = /* @__PURE__ */ openStruct({ playerId: /* @__PURE__ */ boundedString(128), playerName: /* @__PURE__ */ boundedString(128), position, score: Schema.Finite });
+const recommendation = /* @__PURE__ */ openStruct({ playerId: /* @__PURE__ */ boundedString(128), playerName: nonEmptyPlayerName, position, score: Schema.Finite });
 const recommendations = /* @__PURE__ */ Schema.Array(recommendation).check(/* @__PURE__ */ Schema.makeFilter(value => value.length >= 1 && value.length <= 5));
 function stringList(maximum: number) {
   return /* @__PURE__ */ Schema.Array(/* @__PURE__ */ boundedString(128)).check(/* @__PURE__ */ Schema.makeFilter(value => value.length <= maximum));

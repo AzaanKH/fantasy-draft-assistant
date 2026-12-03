@@ -63,7 +63,6 @@ describe('ESPN snapshot validation', () => {
     ['a slot past the configured teams', { draftSlot: 11 }],
     ['a team index past the configured teams', { teamIndex: 10 }],
     ['an unknown position', { position: 'LB' }],
-    ['an oversized player name', { playerName: 'x'.repeat(257) }],
   ])('rejects picks from %s', (_label, overrides) => {
     expect(isEspnDraftSnapshot({ ...snapshot(), picks: [{ ...pick(), ...overrides }] })).toBe(false);
   });

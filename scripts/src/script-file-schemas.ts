@@ -1,5 +1,5 @@
 import { Schema } from 'effect';
-import { decodePredictionsDataFile } from '@fantasy-draft/shared/catalog';
+import { decodePredictionsDataFile, playerNameSchema, teamNameSchema } from '@fantasy-draft/shared/catalog';
 import { OFFENSIVE_POSITIONS, POSITIONS } from '@fantasy-draft/shared/league';
 
 function openStruct<const Fields extends Schema.Struct.Fields>(fields: Fields) {
@@ -38,7 +38,7 @@ const sourceMap = openStruct({
   sourcesContent: Schema.optional(Schema.Array(Schema.NullOr(Schema.String))),
 });
 const pick = openStruct({
-  pickNo: Schema.Finite, round: Schema.Finite, playerName: Schema.String,
+  pickNo: Schema.Finite, round: Schema.Finite, playerName: playerNameSchema,
   position: Schema.Literals(POSITIONS), isKeeper: Schema.Boolean,
 });
 const leagueHistory = openStruct({
@@ -92,14 +92,14 @@ const backtestLeagueHistory = openStruct({
     rosterIdToOwner: Schema.Record(Schema.String, Schema.NullOr(Schema.String)),
     picks: Schema.Array(openStruct({
       pickNo: Schema.Finite, round: Schema.Finite, rosterId: Schema.Finite,
-      playerId: Schema.String, playerName: Schema.String, position: Schema.Literals(POSITIONS),
+      playerId: Schema.String, playerName: playerNameSchema, position: Schema.Literals(POSITIONS),
       isUserPick: Schema.Boolean, isKeeper: Schema.Boolean,
     })),
   })),
 });
 const survivalHistoryPick = openStruct({
   pickNo: Schema.Finite, draftSlot: Schema.Finite,
-  pickedByDisplayName: Schema.String, position: Schema.Literals(POSITIONS),
+  pickedByDisplayName: teamNameSchema, position: Schema.Literals(POSITIONS),
 });
 const survivalHistory = openStruct({
   leagueName: Schema.String,
@@ -158,7 +158,7 @@ const backtestTrainingRow = Schema.Struct({
   season: Schema.Finite,
   sleeper_player_id: Schema.NullOr(Schema.String),
   gsis_id: Schema.NullOr(Schema.String),
-  player_name: Schema.String,
+  player_name: playerNameSchema,
   position: Schema.Literals(POSITIONS),
   games: Schema.Finite,
   actual_points: Schema.Finite,
@@ -220,7 +220,7 @@ export const decodeDemoComponentRows = Schema.decodeUnknownSync(Schema.Array(dem
 
 const predictionRow = Schema.Struct({
   player_id: Schema.Union([Schema.String, Schema.BigInt]),
-  player_name: Schema.String,
+  player_name: playerNameSchema,
   position: Schema.String,
   team: Schema.String,
   base_projected_points: duckdbCount,

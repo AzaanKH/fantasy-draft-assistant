@@ -2,6 +2,7 @@ import type { DataShape } from './data-shape.js';
 import { Schema } from 'effect';
 import { LIVE_RECOMMENDATION_ARCHITECTURE } from '../recommendation-policy.js';
 import { isPosition, NFL_TEAMS, POSITIONS, NEWS_STATUSES, PREDICTION_SOURCES } from '../player.js';
+import { nonBlankPlayerName, playerName, teamName } from './names.js';
 
 function openStruct<const Fields extends Schema.Struct.Fields>(fields: Fields) {
   return /* @__PURE__ */ Schema.StructWithRest(/* @__PURE__ */ Schema.Struct(fields), [/* @__PURE__ */ Schema.Record(Schema.String, Schema.Unknown)]);
@@ -11,14 +12,14 @@ const position = /* @__PURE__ */ Schema.Literals(POSITIONS);
 const team = /* @__PURE__ */ Schema.Literals(NFL_TEAMS);
 const optionalString = /* @__PURE__ */ Schema.optional(Schema.String);
 const optionalNumber = /* @__PURE__ */ Schema.optional(Schema.Finite);
-const namedPlayer = { name: Schema.String, position, team };
+const namedPlayer = { name: playerName, position, team };
 const nonEmptyString = /* @__PURE__ */ Schema.String.check(/* @__PURE__ */ Schema.makeFilter((value) => value.trim().length > 0));
 const playerIdentity = /* @__PURE__ */ openStruct({
   canonicalId: nonEmptyString,
   sleeperId: /* @__PURE__ */ Schema.optional(nonEmptyString),
   fantasyProsId: /* @__PURE__ */ Schema.optional(nonEmptyString),
-  name: nonEmptyString,
-  aliases: /* @__PURE__ */ Schema.Array(nonEmptyString), position, team,
+  name: nonBlankPlayerName,
+  aliases: /* @__PURE__ */ Schema.Array(nonBlankPlayerName), position, team,
 });
 const playerIdentityFile = /* @__PURE__ */ openStruct({
   generatedAt: Schema.String, season: Schema.Finite,
@@ -98,7 +99,7 @@ const positiveInteger = /* @__PURE__ */ Schema.Number.check(/* @__PURE__ */ Sche
 const keeperFile = /* @__PURE__ */ openStruct({
   updatedAt: /* @__PURE__ */ Schema.NullOr(Schema.String), season: Schema.Finite,
   keepers: /* @__PURE__ */ Schema.Array(/* @__PURE__ */ openStruct({
-    playerId: optionalString, playerName: Schema.String, position,
+    playerId: optionalString, playerName, position,
     team: positiveInteger,
     round: positiveInteger,
     isMyKeeper: /* @__PURE__ */ Schema.optional(Schema.Boolean),
@@ -179,7 +180,7 @@ function decodeRows<A>(rows: readonly unknown[], decode: (row: unknown) => A, la
 }
 
 const teamEnvironment = /* @__PURE__ */ openStruct({
-  team, name: Schema.String,
+  team, name: teamName,
   /** Composite offensive score on a 1-10 scale. */
   offenseScore: Schema.Finite,
   /** Pass-attempt volume classification. */
@@ -246,7 +247,7 @@ export const decodeRecommendationPolicyFile = /* @__PURE__ */ Schema.decodeUnkno
 export const isRecommendationPolicyFile = /* @__PURE__ */ Schema.is(recommendationPolicy);
 
 const marketAdpFormat = /* @__PURE__ */ Schema.Literals(['standard', 'half-ppr', 'ppr']);
-const marketAdpPlayer = /* @__PURE__ */ openStruct({ externalId: Schema.String, name: Schema.String, position,
+const marketAdpPlayer = /* @__PURE__ */ openStruct({ externalId: Schema.String, name: playerName, position,
   team: /* @__PURE__ */ Schema.NullOr(team), adp: /* @__PURE__ */ Schema.Finite.check(/* @__PURE__ */ Schema.makeFilter(value => value > 0)),
 });
 const marketAdpFields = {
@@ -269,7 +270,7 @@ export function decodeMarketAdpSnapshot(value: unknown, options: DecodeOptions =
 
 const sportsbook = /* @__PURE__ */ Schema.Literals(['draftkings', 'fanduel']);
 const sportsbookMarket = /* @__PURE__ */ Schema.Literals(['passingYards', 'passingTouchdowns', 'rushingYards', 'rushingTouchdowns', 'receivingYards', 'receivingTouchdowns', 'receptions']);
-const sportsbookLine = { sportsbook, playerName: Schema.String, market: sportsbookMarket, sourceFile: Schema.String };
+const sportsbookLine = { sportsbook, playerName, market: sportsbookMarket, sourceFile: Schema.String };
 const overUnderLine = /* @__PURE__ */ openStruct({ ...sportsbookLine, line: Schema.Finite, overOdds: Schema.Finite, underOdds: Schema.Finite });
 const milestoneLine = /* @__PURE__ */ openStruct({ ...sportsbookLine, threshold: Schema.Finite, americanOdds: Schema.Finite });
 const sportsbookFields = {
