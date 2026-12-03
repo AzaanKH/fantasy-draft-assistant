@@ -35,11 +35,16 @@ export function currentPlayerJoinSql(tables: {
         rankings as (${uniqueByNameKey(tables.rankings)}),
         adp as (${uniqueByNameKey(tables.adp)}),
         projections as (${uniqueByNameKey(tables.projections)}),
-        -- One player can have several news items, so the latest one per key stands for the player.
+        -- One player can have several news items, so the latest one stands for the player. A key whose
+        -- items name different FantasyPros IDs is shared by different players and resolves to neither;
+        -- items without an ID count as one unidentified player.
         news as (
-          select * from ${tables.news}
-          where normalized_name is not null
-          qualify row_number() over (partition by ${NAME_KEY} order by updated_at desc nulls last) = 1
+          select * from (
+            select *, coalesce(fantasy_pros_id, '') as news_player_id from ${tables.news}
+            where normalized_name is not null
+          )
+          qualify min(news_player_id) over (partition by ${NAME_KEY}) = max(news_player_id) over (partition by ${NAME_KEY})
+            and row_number() over (partition by ${NAME_KEY} order by updated_at desc nulls last) = 1
         )
         select
           s.sleeper_player_id,

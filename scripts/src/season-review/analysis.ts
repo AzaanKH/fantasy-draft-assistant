@@ -11,7 +11,7 @@ import {
   type RosterRequirements,
 } from '@fantasy-draft/shared/league';
 import { applyPositionTiers, getRecommendations } from '@fantasy-draft/shared/draft';
-import { asProbability, asRank, asVor, clampName, indexByUniqueName, isClampedName, MAX_PLAYER_NAME_LENGTH, MAX_TEAM_NAME_LENGTH } from '@fantasy-draft/shared/units';
+import { asProbability, asRank, asVor, clampName, composeName, indexByUniqueName, isClampedName, MAX_PLAYER_NAME_LENGTH, MAX_TEAM_NAME_LENGTH } from '@fantasy-draft/shared/units';
 import {
   calculateStarterPoints,
   createOffensiveRoster,
@@ -297,6 +297,8 @@ interface PlayerInfo {
   readonly position: string;
   readonly team: string | null;
   readonly gsisId: string | null;
+  /** True when the name lost text to a bound, even mid-name; such a name never joins by name. */
+  readonly nameClamped: boolean;
 }
 
 function normalizePosition(position: string | null | undefined): string {
@@ -307,10 +309,12 @@ function normalizePosition(position: string | null | undefined): string {
 function buildPlayerInfo(inputs: SeasonReviewInputs): Map<string, PlayerInfo> {
   const info = new Map<string, PlayerInfo>();
   for (const [playerId, player] of Object.entries(inputs.players)) {
-    // Each part is bounded on decode; a first and last name together may still exceed the bound.
-    const name = player.full_name ?? clampName([player.first_name, player.last_name].filter(Boolean).join(' '), MAX_PLAYER_NAME_LENGTH);
+    // Each part is bounded on decode, so the composed name carries whether any part was cut.
+    const composed = player.full_name == null ? composeName([player.first_name, player.last_name], MAX_PLAYER_NAME_LENGTH) : undefined;
+    const name = player.full_name ?? composed?.name;
     info.set(playerId, {
       name: name || playerId,
+      nameClamped: composed ? composed.clamped : isClampedName(name ?? ''),
       position: normalizePosition(player.position),
       team: player.team ?? null,
       gsisId: player.gsis_id?.trim() || null,
@@ -331,7 +335,7 @@ function buildFantasyProsMap(inputs: SeasonReviewInputs, info: ReadonlyMap<strin
   }
   const nameKey = (name: string, position: string) => `${normalizeName(name)}|${position}`;
   const nameTeamKey = (name: string, position: string, team: string | null | undefined) => `${nameKey(name, position)}|${team ?? ''}`;
-  const sleeper = [...info].map(([playerId, player]) => ({ playerId, ...player }));
+  const sleeper = [...info].filter(([, player]) => !player.nameClamped).map(([playerId, player]) => ({ playerId, ...player }));
   const sleeperByNameTeam = indexByUniqueName(sleeper, (player) => player.name, (player) => nameTeamKey(player.name, player.position, player.team));
   const sleeperByName = indexByUniqueName(sleeper, (player) => player.name, (player) => nameKey(player.name, player.position));
   // One row per FantasyPros player: the same id repeats across rankings, ADP, projections and snapshots.

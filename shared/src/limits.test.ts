@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   clampName,
+  composeName,
   indexByUniqueName,
   isBoundedInteger,
   isClampedName,
@@ -104,5 +105,23 @@ describe('indexByUniqueName', () => {
     const items = [{ id: 'a', name: 'Solo' }, { id: 'b', name: 'Twin' }, { id: 'c', name: 'Twin' }, { id: 'd', name: 'Twin' }, { id: 'e', name: clamped }];
     const index = indexByUniqueName(items, (item) => item.name, (item) => item.name.toLowerCase());
     expect([...index].map(([key, item]) => [key, item.id])).toEqual([['solo', 'a']]);
+  });
+});
+
+describe('composeName', () => {
+  it('carries a clamped part into the composed name, where the ellipsis is mid-name', () => {
+    const first = clampName(`Bob${' '.repeat(77)}Different`, MAX_PLAYER_NAME_LENGTH);
+    expect(first).toBe('Bob…');
+    const composed = composeName([first, 'Smith'], MAX_PLAYER_NAME_LENGTH);
+    expect(composed).toEqual({ name: 'Bob… Smith', clamped: true });
+    expect(isClampedName(composed.name)).toBe(false);
+  });
+
+  it('joins whole parts unclamped, skips missing ones, and clamps an over-long join', () => {
+    expect(composeName(['Amon-Ra', null, 'St. Brown'], MAX_PLAYER_NAME_LENGTH)).toEqual({ name: 'Amon-Ra St. Brown', clamped: false });
+    expect(composeName([], MAX_PLAYER_NAME_LENGTH)).toEqual({ name: '', clamped: false });
+    const long = composeName(['x'.repeat(50), 'y'.repeat(50)], MAX_PLAYER_NAME_LENGTH);
+    expect(long.name).toHaveLength(MAX_PLAYER_NAME_LENGTH);
+    expect(long.clamped).toBe(true);
   });
 });

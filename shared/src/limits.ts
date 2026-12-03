@@ -51,6 +51,22 @@ export function isClampedName(name: string): boolean {
 }
 
 /**
+ * Joins decoded name parts, such as a first and last name, into one name that fits `maximum`. Each
+ * part was bounded on decode, so a cut part leaves its ellipsis mid-name (`"Bob… Smith"`), where
+ * `isClampedName` cannot see it and normalization strips it. `clamped` carries that state instead:
+ * the name is clamped when any part was or when the joined name itself was cut, and a clamped name
+ * never keys a name join.
+ */
+export function composeName(
+  parts: readonly (string | null | undefined)[],
+  maximum: number
+): { readonly name: string; readonly clamped: boolean } {
+  const present = parts.filter((part): part is string => Boolean(part));
+  const name = clampName(present.join(' '), maximum);
+  return { name, clamped: isClampedName(name) || present.some(isClampedName) };
+}
+
+/**
  * Indexes items by a name-derived key, keeping only keys exactly one item carries: a key two items
  * share is ambiguous and resolves to neither. An item whose name `clampName` cut never keys at all,
  * because the text that told two long names apart is gone.

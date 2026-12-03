@@ -118,6 +118,8 @@ const program = Effect.gen(function* () {
         ['null::double', 'ceiling_points', 'double'],
       ]),
       fantasyProsTable('model.fantasypros_news_current', 'news', 'n', [
+        // Read through JSON: the field is optional, and a snapshot whose items all omit it has no such struct field.
+        ["(to_json(n)->>'fantasyProsId')::varchar", 'fantasy_pros_id', 'varchar'],
         ['n.name::varchar', 'player_name', 'varchar'],
         [normalizeNameSql('n.name'), 'normalized_name', 'varchar'],
         ['n.position::varchar', 'position', 'varchar'],

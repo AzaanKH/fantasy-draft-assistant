@@ -12,6 +12,7 @@ async function join(
     readonly sleeper: readonly (readonly [id: string, name: string])[];
     readonly rankings?: readonly (readonly [rank: number, name: string])[];
     readonly contracts?: readonly (readonly [id: string, name: string])[];
+    readonly news?: readonly (readonly [fantasyProsId: string | null, name: string, status: string, updatedAt: string])[];
   }
 ): Promise<Record<string, unknown>[]> {
   const values = (list: readonly (readonly [string | number, string])[], first: string) => list.length
@@ -24,12 +25,17 @@ async function join(
     from (${values(rows.rankings ?? [], 'key::integer as ecr_rank')})`);
   await connection.run(`create table adp as select *, null::double as consensus_adp from rankings where false`);
   await connection.run(`create table projections as select *, null::double as projected_points, null::double as floor_points, null::double as ceiling_points from rankings where false`);
-  await connection.run(`create table news as select *, null::varchar as news_status, null::varchar as headline, null::timestamp as updated_at from rankings where false`);
+  const news = rows.news ?? [];
+  await connection.run(`create table news as select ${normalizeNameSql('name')} as normalized_name, 'WR' as position, 'KC' as team, name as player_name,
+      id::varchar as fantasy_pros_id, status::varchar as news_status, 'headline' as headline, updated::timestamp as updated_at
+    from (values ${news.length
+      ? news.map(([id, name, status, updated]) => `(${id === null ? 'null' : quote(id)}, ${quote(name)}, ${quote(status)}, ${quote(updated)})`).join(', ')
+      : `(null, '', '', null)`}) as t(id, name, status, updated)${news.length ? '' : ' where false'}`);
   await connection.run(`create table contracts as select *, 2026 as contract_end_year, true as is_contract_year
     from (${values(rows.contracts ?? [], 'key::varchar as sleeper_player_id')})`);
   await connection.run(`create table team_env as select 'KC' as team, 1.0 as offense_score, 'high' as pass_volume, 'high' as rush_volume,
     1 as points_rank, 1 as pass_attempts_rank, 1 as rush_attempts_rank, true as coaching_stability`);
-  const reader = await connection.runAndReadAll(`select sleeper_player_id, ecr_rank, is_contract_year from (${currentPlayerJoinSql({
+  const reader = await connection.runAndReadAll(`select sleeper_player_id, ecr_rank, is_contract_year, news_status from (${currentPlayerJoinSql({
     sleeper: 'sleeper', rankings: 'rankings', adp: 'adp', projections: 'projections', news: 'news', contracts: 'contracts', teamEnvironment: 'team_env',
   })}) order by sleeper_player_id`);
   return reader.getRowObjects();
@@ -55,8 +61,8 @@ describe('current-player join', () => {
       contracts: [['b', clampedB]],
     }));
     expect(rows).toEqual([
-      { sleeper_player_id: 'a', ecr_rank: null, is_contract_year: false },
-      { sleeper_player_id: 'b', ecr_rank: null, is_contract_year: true },
+      { sleeper_player_id: 'a', ecr_rank: null, is_contract_year: false, news_status: null },
+      { sleeper_player_id: 'b', ecr_rank: null, is_contract_year: true, news_status: null },
     ]);
   });
 
@@ -74,5 +80,24 @@ describe('current-player join', () => {
       rankings: [[1, 'Mike Williams'], [2, 'Solo Name'], [3, 'Twin Ranks'], [4, 'Twin Ranks']],
     }));
     expect(rows.map((row) => row['ecr_rank'])).toEqual([null, null, 2, null]);
+  });
+
+  it('attaches no news when articles under one name key belong to different FantasyPros players', async () => {
+    const rows = await withConnection((connection) => join(connection, {
+      sleeper: [['a', 'Mike Williams'], ['b', 'Solo Name'], ['c', 'No Id']],
+      rankings: [[1, 'Mike Williams'], [2, 'Mike Williams']],
+      news: [
+        ['fp-mw-2', 'Mike Williams', 'out', '2026-11-20T00:00:00Z'],
+        ['fp-mw-1', 'Mike Williams', 'active', '2026-11-01T00:00:00Z'],
+        ['fp-solo', 'Solo Name', 'questionable', '2026-11-20T00:00:00Z'],
+        ['fp-solo', 'Solo Name', 'active', '2026-11-01T00:00:00Z'],
+        [null, 'No Id', 'doubtful', '2026-11-20T00:00:00Z'],
+      ],
+    }));
+    expect(rows.map((row) => [row['sleeper_player_id'], row['ecr_rank'], row['news_status']])).toEqual([
+      ['a', null, null],
+      ['b', null, 'questionable'],
+      ['c', null, 'doubtful'],
+    ]);
   });
 });

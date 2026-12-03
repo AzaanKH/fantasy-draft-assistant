@@ -333,6 +333,23 @@ describe('season review name bounds', () => {
     expect(JSON.stringify(review).length).toBeLessThan(huge.length);
   });
 
+  it('never name-joins a name composed from a clamped part, even when it normalizes to a FantasyPros name', () => {
+    // The first name clamps to "Bob…" on decode; with the last name it reads "Bob… Smith", which normalizes to "bob smith".
+    const inputs = fixture();
+    const players = decodeSleeperPlayers({ WRa: { first_name: `Bob${' '.repeat(77)}Different`, last_name: 'Smith', position: 'WR', team } });
+    expect(players['WRa']?.first_name).toBe('Bob…');
+    const bobSmith = { ...rankingRow(PLAYERS[0]!), fantasyProsId: 'fp-bob-smith', name: 'Bob Smith', rank: 99 };
+    const review = buildSeasonReview({
+      ...inputs,
+      players: { ...inputs.players, ...players },
+      predraftFantasyPros: { ...inputs.predraftFantasyPros, rankings: [...inputs.predraftFantasyPros.rankings, bobSmith] },
+    });
+    const pick = review.picks.find((row) => row.playerId === 'WRa');
+    expect(pick?.name).toBe('Bob… Smith');
+    expect(pick?.ecrRank).toBeNull();
+    expect(review.picks.find((row) => row.playerId === 'WRb')?.ecrRank).toBe(2);
+  });
+
   it('maps a FantasyPros name two rankings share to neither player, and keeps unique names joined', () => {
     const inputs = fixture();
     const twin = { ...rankingRow(PLAYERS[0]!), fantasyProsId: 'fp-twin', rank: 99 };
