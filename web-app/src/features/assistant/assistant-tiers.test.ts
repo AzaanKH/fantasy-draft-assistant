@@ -171,6 +171,16 @@ describe('findBiggestCliff', () => {
   it('is null with no positive drop ahead, and has no comparison when one position has a drop', () => {
     expect(findBiggestCliff([{ position: 'QB', activeTier: 1, activeDrop: 0 }, { position: 'RB', activeTier: null, activeDrop: null }])).toBeNull();
     expect(findBiggestCliff([{ position: 'QB', activeTier: 1, activeDrop: 14 }])).toEqual({ position: 'QB', tier: 1, points: 14, othersMax: null });
+    expect(findBiggestCliff([{ position: 'QB', activeTier: 1, activeDrop: 0 }, { position: 'RB', activeTier: 2, activeDrop: 0 }])).toBeNull();
+  });
+
+  it('counts a flat position as one a smaller drop stands out against', () => {
+    const board = (qb: number, rb: number) => findBiggestCliff([{ position: 'QB', activeTier: 3, activeDrop: qb }, { position: 'RB', activeTier: 2, activeDrop: rb }]);
+    expect(board(5, 0)).toEqual({ position: 'QB', tier: 3, points: 5, othersMax: 0 });
+    expect(board(4, 0)).toBeNull();
+    // With no other position to compare against, only a drop big on its own is a cliff.
+    expect(findBiggestCliff([{ position: 'QB', activeTier: 3, activeDrop: 5 }, { position: 'RB', activeTier: null, activeDrop: null }])).toBeNull();
+    expect(findBiggestCliff([{ position: 'QB', activeTier: 3, activeDrop: CLIFF_MIN_POINTS }])).toMatchObject({ points: CLIFF_MIN_POINTS, othersMax: null });
   });
 
   it(`shows a drop of ${String(CLIFF_MIN_POINTS)}+ points, or one ${String(CLIFF_STANDOUT_RATIO)}x the others, never noise`, () => {

@@ -287,14 +287,15 @@ function isNotableCliff(points: number, othersMax: number | null): boolean {
 
 /**
  * The steepest imminent drop on the board: for each position, the points lost when its best remaining tier runs out.
- * Null when no position has a positive drop ahead, or the steepest is too small to call a cliff (`isNotableCliff`).
+ * A flat position (a 0-point drop) still counts as an "other" a smaller drop can stand out against. Null when no
+ * position has a positive drop ahead, or the steepest is too small to call a cliff (`isNotableCliff`).
  */
 export function findBiggestCliff(columns: readonly Pick<PositionTiers, 'position' | 'activeTier' | 'activeDrop'>[]): TierCliff | null {
-  const drops = columns.flatMap((column) => column.activeTier !== null && column.activeDrop !== null && column.activeDrop > 0
+  const drops = columns.flatMap((column) => column.activeTier !== null && column.activeDrop !== null && column.activeDrop >= 0
     ? [{ position: column.position, tier: column.activeTier, points: column.activeDrop }]
     : []);
   const steepest = drops.reduce<(typeof drops)[number] | undefined>((best, drop) => (!best || drop.points > best.points ? drop : best), undefined);
-  if (!steepest) return null;
+  if (!steepest || steepest.points <= 0) return null;
   const others = drops.filter((drop) => drop !== steepest).map((drop) => drop.points);
   const othersMax = others.length > 0 ? Math.max(...others) : null;
   return isNotableCliff(steepest.points, othersMax) ? { ...steepest, othersMax } : null;

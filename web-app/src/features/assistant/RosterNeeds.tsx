@@ -7,23 +7,26 @@ import { useDraftState } from '@/workspace/WorkspaceProvider';
 import { useDraftView } from '@/workspace/useDraftView';
 import {
   byeWindow,
+  CANDIDATE_COUNT,
   computeLeagueRanks,
   ordinal,
   previewByeStrip,
   previewCandidate,
   rankOffset,
   shortName,
+  startsInLineup,
   type CandidatePreview,
   type LeagueRanks,
   type LineupSlot,
 } from './roster-needs';
 import './roster-needs.css';
 
-const CANDIDATE_COUNT = 5;
 const NO_PLAYERS: readonly Player[] = [];
 const POINTS_HELP = 'Projected season points of your best starting lineup in your league’s scoring.';
 
 const formatPoints = (points: number): string => Math.round(points).toLocaleString('en-US');
+/** A starter's gain: under half a point is still a gain, never "+0". */
+const formatGain = (points: number): string => (points < 0.5 ? '<1' : formatPoints(points));
 /** Above this many teams a narrow ladder keeps only its end ticks (roster-needs.css), or they run together. */
 const DENSE_LADDER_TEAMS = 12;
 
@@ -238,7 +241,7 @@ export function RosterNeeds({ subject, decision, playerById, onViewPlayer, note 
   const candidates = React.useMemo(
     () => decision.recommendations.slice(0, CANDIDATE_COUNT).flatMap((item) => {
       const player = playerById.get(item.playerId);
-      return player ? [{ player, gain: previewCandidate(myRoster, player, requirements).gain }] : [];
+      return player ? [{ player, preview: previewCandidate(myRoster, player, requirements) }] : [];
     }),
     [decision.recommendations, myRoster, playerById, requirements]
   );
@@ -266,7 +269,7 @@ export function RosterNeeds({ subject, decision, playerById, onViewPlayer, note 
           </span>
         </div>
         <div className="roster-candidates" role="group" aria-label="Candidates">
-          {candidates.map(({ player, gain }) => (
+          {candidates.map(({ player, preview: option }) => (
             <button
               key={player.id}
               type="button"
@@ -276,9 +279,9 @@ export function RosterNeeds({ subject, decision, playerById, onViewPlayer, note 
               onClick={() => { onViewPlayer(player.id); }}
             >
               <b title={player.name}>{player.name}</b>
-              <span>{player.position} · {Math.round(gain) === 0
-                ? <>Bench<span className="sr-only">, no starter points</span></>
-                : <><em>+{formatPoints(gain)}</em><span className="sr-only"> starter points</span></>}</span>
+              <span>{player.position} · {startsInLineup(option)
+                ? <><em>+{formatGain(option.gain)}</em><span className="sr-only"> starter points</span></>
+                : <>Bench<span className="sr-only">, no starter points</span></>}</span>
             </button>
           ))}
         </div>

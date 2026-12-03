@@ -27,6 +27,16 @@ describe('getSuggestionReasonChips', () => {
     expect(chips.map((chip) => chip.label)).toEqual(['Bye conflict', 'Reach -7']);
   });
 
+  it('never calls two unknown byes a conflict', () => {
+    const chips = getSuggestionReasonChips({
+      recommendation: { position: 'RB', diagnostics: undefined },
+      player: { ...player, byeWeek: 0, consensusAdp: Number.NaN, marketAdp: Number.NaN },
+      needs: [],
+      rosteredPlayers: [{ id: 'p9', name: 'Other Back', position: 'RB', byeWeek: 0 }],
+    });
+    expect(chips).toEqual([]);
+  });
+
   it('adds nothing without ADP, diagnostics or roster data', () => {
     expect(getSuggestionReasonChips({
       recommendation: { position: 'WR', diagnostics: undefined },

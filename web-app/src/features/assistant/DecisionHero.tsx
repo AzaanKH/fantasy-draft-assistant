@@ -11,7 +11,7 @@ import { getNextPickAvailability, type NextPickAvailability } from '@/lib/next-p
 import type { AssistantDraftMode } from './assistant-context';
 import { HeroTopRow } from './AssistantLayout';
 import { getDisagreeingLens, getHeroReason, getHeroStats, getSkipRow, getSkipRowLabel, shortPlayerName } from './decision-hero';
-import { previewCandidate } from './roster-needs';
+import { previewCandidate, startsInLineup, visiblePlayerNames } from './roster-needs';
 import { ViewedPlayerAction } from './ViewedPlayerAction';
 import './decision-hero.css';
 
@@ -33,6 +33,7 @@ export function DecisionHero({
   needs,
   roster,
   draft,
+  previewName,
   onCompare,
 }: {
   /** The selected lens's order. */
@@ -50,6 +51,8 @@ export function DecisionHero({
   /** My drafted players and the league's lineup: the call's starter gain, and the names its short labels must not echo. */
   readonly roster: { readonly players: readonly Player[]; readonly requirements: RosterRequirements };
   readonly draft: { readonly mode: AssistantDraftMode; readonly provider: DraftProvider | null; readonly nextPickLabel: string | null };
+  /** The player Roster needs previews: on screen too, so the call's short name must not echo his. */
+  readonly previewName?: string;
   /** Opens Compare on the call, when every lens agrees. */
   readonly onCompare: (playerId: string, origin: HTMLElement) => void;
 }): React.ReactElement {
@@ -77,6 +80,7 @@ export function DecisionHero({
             need={needs.find((item) => item.position === hero.position)}
             roster={roster}
             draft={draft}
+            previewName={previewName}
             onCompare={onCompare}
           />
         </div>
@@ -85,7 +89,7 @@ export function DecisionHero({
   );
 }
 
-function HeroCall({ view, output, lens, onLensChange, byPosition, availabilityById, player, need, roster, draft, onCompare }: {
+function HeroCall({ view, output, lens, onLensChange, byPosition, availabilityById, player, need, roster, draft, previewName, onCompare }: {
   readonly view: DraftDecisionView;
   readonly output: HeroOutput;
   readonly lens: DecisionLens;
@@ -96,28 +100,30 @@ function HeroCall({ view, output, lens, onLensChange, byPosition, availabilityBy
   readonly need: PositionNeed | undefined;
   readonly roster: { readonly players: readonly Player[]; readonly requirements: RosterRequirements };
   readonly draft: { readonly mode: AssistantDraftMode; readonly provider: DraftProvider | null; readonly nextPickLabel: string | null };
+  readonly previewName: string | undefined;
   readonly onCompare: (playerId: string, origin: HTMLElement) => void;
 }): React.ReactElement | null {
   // Keeper-aware: a reserved keeper at your slot is not a pick you can skip anything with.
   const onClock = useTurnStatus()?.kind === 'on-clock';
-  // Roster needs' own figure, so the call never claims value the lineup preview shows as +0.
-  const starterGain = React.useMemo(
-    () => player ? previewCandidate(roster.players, player, roster.requirements).gain : undefined,
+  // Roster needs' own test, so the call never claims value the lineup preview shows on the bench.
+  const starts = React.useMemo(
+    () => player ? startsInLineup(previewCandidate(roster.players, player, roster.requirements)) : undefined,
     [player, roster.players, roster.requirements]
   );
   const hero = view.preferred;
   if (!hero) return null;
-  const reason = getHeroReason(hero, lens, output.decisionDivergenceFactor, need, starterGain);
+  const reason = getHeroReason(hero, lens, output.decisionDivergenceFactor, need, starts);
   const availability = availabilityById.get(hero.playerId) ?? getNextPickAvailability(hero.diagnostics);
-  const stats = getHeroStats(hero, availability, starterGain);
+  const stats = getHeroStats(hero, availability, starts);
   const positionOrder: Partial<Record<Position, DraftDecisionView['recommendations']>> = {};
   (Object.keys(byPosition) as Position[]).forEach((position) => { positionOrder[position] = byPosition[position].recommendations; });
   const skip = getSkipRow({ hero, ranked: view.recommendations, byPosition: positionOrder, availabilityById });
   const skipAt = availability.kind === 'estimate' ? availability.pickLabel ?? draft.nextPickLabel : draft.nextPickLabel;
   const other = getDisagreeingLens(output, lens);
-  // Names on screen beside the call: the cards, the other lens's pick, the skip row and my roster.
+  // Names on screen beside the call: the cards, Roster needs' candidates and preview, the other lens's pick, the skip
+  // row and my roster.
   const onScreen = [
-    ...view.recommendations.slice(0, SUGGESTION_COUNT).map((item) => item.playerName),
+    ...visiblePlayerNames(view.recommendations, SUGGESTION_COUNT, previewName),
     ...(other ? [other.recommendation.playerName] : []),
     ...(skip?.players.map((item) => item.playerName) ?? []),
     ...roster.players.map((item) => item.name),

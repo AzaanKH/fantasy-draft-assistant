@@ -36,7 +36,12 @@ export function formatAdp(adp: number | null): string {
   return adp === null ? '—' : adp >= 100 ? Math.round(adp).toLocaleString('en-US') : adp.toFixed(1);
 }
 
-/** A bye week, or "—" when the catalog has none (0 is its "unknown"), as a missing ADP reads. */
+/** Whether the catalog knows the bye week: 0 is its "unknown". */
+export function isKnownBye(byeWeek: number): boolean {
+  return Number.isInteger(byeWeek) && byeWeek > 0;
+}
+
+/** A bye week, or "—" when the catalog has none, as a missing ADP reads. */
 export function formatBye(byeWeek: number): string {
-  return Number.isInteger(byeWeek) && byeWeek > 0 ? String(byeWeek) : '—';
+  return isKnownBye(byeWeek) ? String(byeWeek) : '—';
 }

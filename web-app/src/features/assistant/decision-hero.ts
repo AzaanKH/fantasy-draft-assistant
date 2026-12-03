@@ -59,10 +59,10 @@ export function getHeroReason(
   /** The team's need at the pick's position: a roster-fit reason must name a slot this player can fill. */
   need?: PositionNeed,
   /**
-   * Starter points the pick adds to the best lineup (Roster needs' figure). At 0 the pick only adds depth, so the
+   * Whether the pick starts in the best lineup (Roster needs' `startsInLineup`). A bench pick only adds depth, so the
    * reason says so instead of a value-over-fill-in line Roster needs would contradict.
    */
-  starterGain?: number
+  starts?: boolean
 ): string {
   const factors = recommendation.decisionFactors;
   const rank = recommendation.diagnostics?.expertRank ?? factors?.playerQuality.ecrRank;
@@ -71,7 +71,7 @@ export function getHeroReason(
   if (lens === 'best-player') return `Highest-ranked player left on the board${overall ? `, ${overall}` : ''}`;
 
   const position = recommendation.position;
-  const benchOnly = starterGain !== undefined && Math.round(starterGain) === 0;
+  const benchOnly = starts === false;
   const vor = benchOnly ? undefined : heroValueOverReplacement(recommendation);
   const value = vor === undefined ? null : `${formatSignedNumber(Math.round(vor))} points over a fill-in ${position}`;
   const fallback = benchOnly
@@ -157,9 +157,9 @@ export interface HeroStat {
 
 /**
  * Up to three facts under the call, each from the model's own figures; a fact without data is left out, and so is
- * the value over a fill-in when the pick adds no starter points (`starterGain` 0: it would sit on the bench).
+ * the value over a fill-in when the pick would sit on the bench (`starts` false).
  */
-export function getHeroStats(recommendation: Recommendation, availability: NextPickAvailability, starterGain?: number): readonly HeroStat[] {
+export function getHeroStats(recommendation: Recommendation, availability: NextPickAvailability, starts?: boolean): readonly HeroStat[] {
   const stats: HeroStat[] = [];
   const diagnostics = recommendation.diagnostics;
   if (availability.kind === 'estimate') {
@@ -173,7 +173,7 @@ export function getHeroStats(recommendation: Recommendation, availability: NextP
       urgent: gone >= 50,
     });
   }
-  const vor = starterGain !== undefined && Math.round(starterGain) === 0 ? undefined : heroValueOverReplacement(recommendation);
+  const vor = starts === false ? undefined : heroValueOverReplacement(recommendation);
   if (vor !== undefined) {
     stats.push({
       key: 'value',

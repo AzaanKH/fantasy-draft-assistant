@@ -119,7 +119,7 @@ export const DraftPlayerPoolRow = React.memo(function DraftPlayerPoolRow({
       </div>
       <div role="gridcell" data-col="pos" className="draft-pool-extra draft-pool-number">{formatPositionRank(player)}</div>
       <div role="gridcell" data-col="adp" className="draft-pool-extra draft-pool-number">{formatAdp(adp)}</div>
-      <div role="gridcell" data-col="bye" className="draft-pool-extra draft-pool-number">{String(player.byeWeek)}</div>
+      <div role="gridcell" data-col="bye" className="draft-pool-extra draft-pool-number">{formatBye(player.byeWeek)}</div>
       <div role="gridcell" data-col="inj" className="draft-pool-extra draft-pool-status"><InjuryTag status={player.newsStatus} placeholder="—" /></div>
       <div role="gridcell" data-col="vsadp" className={cn('draft-pool-extra draft-pool-number', player.valueScore >= 5 ? 'is-value' : player.valueScore <= -5 ? 'is-reach' : undefined)}>
         {adp === null ? '—' : formatSignedNumber(player.valueScore, 0)}

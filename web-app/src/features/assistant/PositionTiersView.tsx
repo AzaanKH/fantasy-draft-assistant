@@ -91,7 +91,7 @@ function CliffBanner({ cliff }: { readonly cliff: TierCliff }): React.ReactEleme
       <span>
         <b>Biggest cliff: {cliff.position} after Tier {String(cliff.tier)}</b>
         <span className="sr-only">, {String(cliff.points)} projected points</span>
-        {cliff.othersMax !== null ? <span className="rec-muted"> · Other positions drop {String(cliff.othersMax)} pts or less</span> : null}
+        {cliff.othersMax !== null ? <span className="rec-muted"> · {cliff.othersMax === 0 ? 'Other positions stay flat' : `Other positions drop ${String(cliff.othersMax)} pts or less`}</span> : null}
       </span>
     </div>
   );

@@ -262,6 +262,7 @@ export function AssistantPage({
         needs={needs}
         roster={heroRoster}
         draft={{ mode, provider: liveSync.connection?.provider ?? null, nextPickLabel }}
+        previewName={rosterSubject?.playerName}
         onCompare={openCompare}
       />
       <AssistantContextBar

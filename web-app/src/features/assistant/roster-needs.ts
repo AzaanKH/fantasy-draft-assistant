@@ -84,6 +84,26 @@ export function previewCandidate<P extends RosterPlayer>(roster: readonly P[], c
   return { before, after, slotKey: slot?.key ?? null, gain: after.points - before.points };
 }
 
+/**
+ * Whether the pick starts: the lineup seats him and its starters score more. Never from a rounded gain, so a
+ * 0.3-point upgrade at QB still starts (and still shows its value), while a bench pick never claims one.
+ */
+export function startsInLineup(preview: Pick<CandidatePreview, 'slotKey' | 'gain'>): boolean {
+  return preview.slotKey !== null && preview.gain > 0;
+}
+
+/** How many of the lens's leaders Roster needs offers as candidates. */
+export const CANDIDATE_COUNT = 5;
+
+/**
+ * The names on screen beside the call: the cards and Roster needs' candidates (whichever lists more), plus the
+ * previewed player. A short name ("Draft Williams") must be unique among all of them.
+ */
+export function visiblePlayerNames(recommendations: readonly { readonly playerName: string }[], shown: number, previewName?: string): readonly string[] {
+  const names = recommendations.slice(0, Math.max(shown, CANDIDATE_COUNT)).map((item) => item.playerName);
+  return previewName === undefined ? names : [...names, previewName];
+}
+
 export interface PositionLadder {
   readonly position: Position;
   /** 1 is best. Teams with equal points share a rank. */
