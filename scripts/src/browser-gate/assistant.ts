@@ -2,7 +2,7 @@
  * Browser gate: the Assistant's suggestions, analysis geometry, cold load and failure recovery.
  */
 import { type Browser, type Page } from 'playwright';
-import { ANALYSIS_MAX_HEIGHT, ANALYSIS_MIN_HEIGHT, CARD_CHIP_SELECTOR, CARD_HEIGHT, LEAD_CARD_HEIGHT, MAX_CARD_CHIPS, MAX_COLD_LOAD_CLS, MIN_ANSWER_HEIGHT, MIN_CARD_NAME_WIDTH, MIN_POOL_ROWS_ABOVE_FOLD, MOCK_TIMEOUT_MS, ORIGIN, RAIL_SUMMARY_HEIGHT, ROW_MAX_HEIGHT, ROW_MIN_HEIGHT, SIDE_GAP, SUGGESTION_CARDS, TIER_CLOSE_HEIGHT, type GateTheme } from './config.js';
+import { ANALYSIS_MAX_HEIGHT, ANALYSIS_MIN_HEIGHT, CARD_CHIP_SELECTOR, CARD_HEIGHT, LARGE_TEXT_DATASETS, LARGE_TEXT_ROOT, LARGE_TEXT_WIDTHS, LEAD_CARD_HEIGHT, MAX_CARD_CHIPS, MAX_COLD_LOAD_CLS, MIN_ANSWER_HEIGHT, MIN_CARD_NAME_WIDTH, MIN_POOL_ROWS_ABOVE_FOLD, MOCK_TIMEOUT_MS, ORIGIN, PINNED_ANALYSIS_WIDTH, RAIL_SUMMARY_HEIGHT, ROW_MAX_HEIGHT, ROW_MIN_HEIGHT, SIDE_GAP, SUGGESTION_CARDS, TIER_CLOSE_HEIGHT, type GateTheme } from './config.js';
 import { GateFailure, activateStorage, advanceMockToRound, assert, assertNoConsoleErrors, clippedText, forEachTheme, gateContext, gatePage, openPausedMockAssistant, startMockUntilOnClock, watchErrors } from './harness.js';
 
 /** How often the page states the analysis subject's timing facts, and whether the analysis follows the selected card. */
@@ -641,6 +641,83 @@ export async function checkPhoneAssistant(browser: Browser, width: number): Prom
     assert(problems.length === 0, `${label}: ${problems.join('; ')}`);
     assertNoConsoleErrors(errors, label);
     console.log(`  ${label}: Suggestions, Roster needs, Queue & roster and Position tiers fit the screen; cards keep their parts apart`);
+  } finally {
+    await page.close();
+  }
+}
+
+/** Sets the root font size, as a reader's enlarged browser text does, and waits for the relaid page. */
+async function enlargeText(page: Page): Promise<void> {
+  await page.evaluate(async (size) => {
+    document.documentElement.style.fontSize = size;
+    await document.fonts.ready;
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  }, LARGE_TEXT_ROOT);
+}
+
+/**
+ * Clicks every analysis tab with an ordinary pointer click (which scrolls the tab into view first, as a reader would)
+ * and returns the tabs that could not be reached or did not select. Pinned, the selected answer must also keep room
+ * to read: at 200% the header above it once outgrew the window-bounded analysis, pushed the tabs below the window
+ * and left the answer 8px tall.
+ */
+async function unreachableAnalysisTabs(page: Page, scope: string, pinnedAnswer: boolean): Promise<readonly string[]> {
+  const failures: string[] = [];
+  const tabs = page.locator(`${scope} [role="tab"]`);
+  const count = await tabs.count();
+  if (count === 0) return ['no analysis tabs rendered'];
+  for (let index = 0; index < count; index += 1) {
+    const tab = tabs.nth(index);
+    const name = (await tab.textContent() ?? '').trim();
+    try {
+      await tab.click({ timeout: 3_000 });
+    } catch {
+      failures.push(`${name} (pointer click could not reach it)`);
+      continue;
+    }
+    if (await tab.getAttribute('aria-selected') !== 'true') failures.push(`${name} (click did not select it)`);
+    if (!pinnedAnswer) continue;
+    const answer = await page.locator(`${scope} .rec-answer`).first().evaluate((element) => element.getBoundingClientRect().height);
+    if (answer < MIN_ANSWER_HEIGHT - 0.5) failures.push(`${name} (answer ${String(Math.round(answer))}px tall; needs ${String(MIN_ANSWER_HEIGHT)}px)`);
+  }
+  return failures;
+}
+
+/** Every analysis tab stays clickable with 200% text, pinned beside the cards or in the page's flow. */
+export async function checkAnalysisTabsAtLargeText(browser: Browser): Promise<void> {
+  const page = await gatePage(browser, { viewport: { width: LARGE_TEXT_WIDTHS[0], height: 900 }, reducedMotion: 'reduce' });
+  try {
+    const errors = watchErrors(page);
+    for (const width of LARGE_TEXT_WIDTHS) for (const data of LARGE_TEXT_DATASETS) {
+      const label = `Analysis tabs @ ${String(width)}x900, ${LARGE_TEXT_ROOT} text, ${data} data`;
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(`${ORIGIN}/__visual/assistant?state=roster&data=${data}`);
+      await page.waitForSelector('html[data-visual-ready]', { timeout: 20_000 });
+      await enlargeText(page);
+      const failures = await unreachableAnalysisTabs(page, 'section.rec-analysis', width >= PINNED_ANALYSIS_WIDTH);
+      assert(failures.length === 0, `${label}: ${failures.join(', ')}`);
+    }
+    assertNoConsoleErrors(errors, 'Analysis tabs with enlarged text');
+  } finally {
+    await page.close();
+  }
+}
+
+/** The tier drawer's analysis tabs stay clickable with 200% text. */
+export async function checkTierDrawerTabsAtLargeText(browser: Browser): Promise<void> {
+  const label = `Tier drawer tabs @ ${String(PINNED_ANALYSIS_WIDTH)}x900, ${LARGE_TEXT_ROOT} text`;
+  const page = await gatePage(browser, { viewport: { width: PINNED_ANALYSIS_WIDTH, height: 900 }, reducedMotion: 'reduce' });
+  try {
+    const errors = watchErrors(page);
+    await openPausedMockAssistant(page);
+    await enlargeText(page);
+    await page.getByRole('tab', { name: 'Position tiers' }).click();
+    await page.locator('.rec-tier-columns').waitFor({ timeout: 20_000 });
+    await page.locator('.rec-tier-row:not([data-drafted="true"]) .rec-tier-identity').first().click();
+    await page.locator('.rec-tiers-analysis').waitFor();
+    const failures = await unreachableAnalysisTabs(page, '.rec-tiers-analysis', true);
+    assert(failures.length === 0, `${label}: ${failures.join(', ')}`);
+    assertNoConsoleErrors(errors, label);
   } finally {
     await page.close();
   }

@@ -63,10 +63,13 @@
 .rec-side { display: grid; gap: 16px; align-content: start; align-items: start; min-width: 0; }
 .rec-side-summary { display: none; }
 @media (min-width: 1100px) {
-  /* The tab answer is the analysis's only scroller; everything above it keeps its height. */
-  .rec-analysis { display: flex; flex-direction: column; }
+  /* The tab answer is the analysis's scroller; everything above it keeps its height. Enlarged text can make that
+     header taller than the window-bounded analysis, so the answer keeps a floor that grows with the text (20rem less
+     320px: none at the default 16px root, so the layout there is unchanged, 320px at 200%) and the analysis itself
+     scrolls once header plus floor overflow it, which keeps the tabs and the answer reachable. */
+  .rec-analysis { display: flex; flex-direction: column; overflow-y: auto; scrollbar-width: thin; }
   .rec-analysis > * { flex-shrink: 0; }
-  .rec-analysis > .rec-answer { flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+  .rec-analysis > .rec-answer { flex: 1 1 0; min-height: max(0px, 20rem - 320px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
   /* Cards in the center, the analysis pinned at the right. DraftHeader measures its sticky height into
      --draft-header-height. The column is the analysis plus a one-line summary, sized to fit the window, and the dock
      (Roster needs, or the queue and roster) sits below the player list at the main column's full width. */
@@ -438,7 +441,9 @@
 /* The drawer uses the suggestions view's height model: one window-bounded height whichever row is the subject, the
    close control on top, and the tab answer as the only scroller (never the drawer itself). */
 .rec-tiers-analysis { --rec-tiers-close-height: 36px; position: sticky; top: calc(var(--draft-header-height, 0px) + 16px); display: flex; flex-direction: column; height: min(calc(var(--rec-analysis-max) + var(--rec-tiers-close-height)), max(var(--rec-analysis-min), var(--rec-side-available))); min-width: 0; overflow: hidden; }
-.rec-tiers-analysis > .rec-analysis { flex: 1 1 0; min-height: 0; border: 0; padding: 0; background: transparent; }
+/* The analysis scrolls when enlarged text overflows it: 4px of padding inside, taken back by the margin, keeps focus
+   rings at its edges from being clipped by that scroller. */
+.rec-tiers-analysis > .rec-analysis { flex: 1 1 0; min-height: 0; margin: -4px; border: 0; padding: 4px; background: transparent; }
 .rec-tiers-analysis { padding: 12px 12px 14px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-card); }
 .rec-tiers-analysis { animation: rec-drawer-in var(--motion-duration-content) var(--motion-ease-drawer); }
 @media (prefers-reduced-motion: reduce) { .rec-tiers-analysis { animation-name: dialog-fade-in; } }

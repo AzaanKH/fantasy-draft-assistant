@@ -36,6 +36,15 @@ export const MIN_POOL_ROWS_AT_1366 = 6;
  * compacts its cells to fit three in the same height (1366x768, 1280x800); taller windows give the board more height.
  */
 export const MIN_BOARD_ROUNDS = 3;
+/**
+ * Text enlarged to 200% (the root font size a reader's browser setting gives): every analysis tab must stay clickable
+ * at these widths, pinned (1100 and up) or in the page's flow (below), with both fixture datasets.
+ */
+export const LARGE_TEXT_ROOT = '200%';
+/** From this width the analysis is pinned beside the cards with a window-bounded height (assistant.css). */
+export const PINNED_ANALYSIS_WIDTH = 1100;
+export const LARGE_TEXT_WIDTHS = [768, 1000, 1100, 1280, 1440] as const;
+export const LARGE_TEXT_DATASETS = ['demo', 'worst'] as const;
 /** Cheat-sheet names keep at least this width with the tier analysis open or closed. */
 export const MIN_TIER_NAME_WIDTH = 120;
 /** Extension side panel widths whose turn banner must never clip. */

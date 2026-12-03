@@ -2,14 +2,17 @@
  * Type sizes follow the reader's font size: font sizes and line heights are rem, ratios or the design tokens
  * (var(--text-*), var(--text-display-*)), never px. A px size stays put when the browser font size is raised, so
  * body text outgrows the headings around it and fixed line boxes clip. The rule reads declarations in CSS (through
- * cssParser) and Tailwind arbitrary sizes such as `text-[13px]` or `leading-[18px]` in TS/TSX class strings.
+ * cssParser) and Tailwind arbitrary sizes such as `text-[13px]`, `leading-[18px]` or the line-height modifier
+ * `text-sm/[18px]` in TS/TSX class strings, behind any variants (`data-[state=open]:`, `[&>span]:`, `min-[400px]:`).
  */
 
 const message = 'Size type in rem, not px, so it follows the reader\'s font size: use a --text-* token (fluid display sizes are --text-display-*), rem at the 16px root (13px is 0.8125rem), or a unitless line height.';
 
 const PX = /(?<![\w.-])\d*\.?\d+px\b/i;
 const TYPE_PROPERTY = /(?<![-\w])(font-size|line-height|font|--text-[\w-]+|--leading-[\w-]+)\s*:\s*([^;}]+)/gi;
-const TYPE_UTILITY = /^(?:[\w-]+:)*!?(text|leading)-\[(?:length:)?[^\]]*\]/;
+// A type utility once its variants and important marks are gone: an arbitrary text-[..] or leading-[..] size, and
+// text-*'s optional /[..] line height. Group 1 and 2 are the arbitrary values.
+const TYPE_UTILITY = /^(?:text|leading)-(?:\[([^\]]*)\]|[\w.-]+)(?:\/\[([^\]]*)\])?$/;
 
 function stripComments(text) {
   return text.replace(/\/\*[\s\S]*?\*\//g, (comment) => ' '.repeat(comment.length));
@@ -28,10 +31,31 @@ function cssRule(context) {
   };
 }
 
+/** The utility after its variants: everything past the last colon outside [..] and (..), so `min-[400px]:` and
+ * `[&>span]:` are variants, not part of the size. */
+function utility(token) {
+  let depth = 0;
+  let start = 0;
+  for (let index = 0; index < token.length; index += 1) {
+    const char = token[index];
+    if (char === '[' || char === '(') depth += 1;
+    else if ((char === ']' || char === ')') && depth > 0) depth -= 1;
+    else if (char === ':' && depth === 0) start = index + 1;
+  }
+  return token.slice(start).replace(/^!|!$/g, '');
+}
+
+/** Whether a class token sets a px font size or line height. Tailwind writes spaces in arbitrary values as `_`
+ * (`text-[calc(1rem_+_2px)]`), so they are read as spaces before looking for px. */
+function pxTypeClass(token) {
+  const match = TYPE_UTILITY.exec(utility(token));
+  return match !== null && match.slice(1).some((value) => value !== undefined && PX.test(value.replace(/_/g, ' ')));
+}
+
 function classStringRule(context) {
   const visit = (node, text) => {
-    if (typeof text !== 'string' || !/(text|leading)-\[/.test(text)) return;
-    if (text.split(/\s+/).some((token) => TYPE_UTILITY.test(token) && PX.test(token))) context.report({ node, messageId: 'px' });
+    if (typeof text !== 'string' || !/(?:text|leading)-\S*\[/.test(text)) return;
+    if (text.split(/\s+/).some(pxTypeClass)) context.report({ node, messageId: 'px' });
   };
   return {
     Literal: (node) => visit(node, node.value),
