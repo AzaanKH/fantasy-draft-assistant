@@ -8,7 +8,7 @@ import * as React from 'react';
 import { Check, ChevronLeft, ExternalLink, Lightbulb, Radio, Target } from 'lucide-react';
 import { PlayerHeadshot } from '@/components/PlayerHeadshot';
 import { RouteErrorBoundary } from '@/components/RouteErrorBoundary';
-import { DecisionSwap } from '@/components/motion';
+import { MotionFade } from '@/components/motion';
 import { Button } from '@/components/ui/button';
 import { getPositionRecommendations } from '@/features/assistant/assistant-position-rankings';
 import { DraftTurnBanner } from '@/features/draft-room/DraftTurnBanner';
@@ -216,7 +216,7 @@ function AssistantPanel({
 
   return (
     <>
-      <DecisionSwap motionKey={recommendation.playerId}>
+      <MotionFade motionKey={recommendation.playerId}>
         <section className={HERO_CARD}>
           <div className="text-2xs font-bold uppercase tracking-[0.12em] text-success">
             Assistant answer
@@ -228,7 +228,7 @@ function AssistantPanel({
             {explanation}
           </p>
         </section>
-      </DecisionSwap>
+      </MotionFade>
       <div className="grid grid-cols-4 overflow-hidden rounded-xl border border-border/80 bg-card">
         {([
           ['why', 'Why'],

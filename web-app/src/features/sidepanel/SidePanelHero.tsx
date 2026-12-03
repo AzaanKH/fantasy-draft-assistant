@@ -3,7 +3,7 @@ import { type Player } from '@fantasy-draft/shared/league';
 import * as React from 'react';
 import { GitCompareArrows, Lightbulb } from 'lucide-react';
 import { PlayerHeadshot } from '@/components/PlayerHeadshot';
-import { MotionIdentitySwap } from '@/components/motion';
+import { MotionFade } from '@/components/motion';
 import { Button } from '@/components/ui/button';
 import { PlayerStatusFacts, VerdictChip } from '@/features/draft-room/suggestion-card-parts';
 import { getRecommendationVerdict } from '@/features/draft-room/suggestion-reasons';
@@ -63,7 +63,7 @@ export function RecommendationHero({
         <div className="text-2xs font-bold uppercase tracking-[0.12em] text-muted-foreground">Your best pick</div>
         <VerdictChip verdict={getRecommendationVerdict(recommendation)} />
       </div>
-      <MotionIdentitySwap motionKey={recommendation.playerId}>
+      <MotionFade motionKey={recommendation.playerId}>
         <div className="mt-2 flex items-center gap-2.5">
           <PlayerHeadshot
             playerId={recommendation.playerId}
@@ -80,7 +80,7 @@ export function RecommendationHero({
             </div>
           </div>
         </div>
-      </MotionIdentitySwap>
+      </MotionFade>
       <div className="mt-2 flex flex-wrap gap-x-3 gap-y-0.5 text-xs">
         <HeroStat value={diagnostics ? formatSignedNumber(diagnostics.valueOverReplacement, 0) : 'Not estimated'} label="Over fill-in" muted={!diagnostics} positive />
         <HeroStat value={`Tier ${String(diagnostics?.tier ?? '?')}`} label={diagnostics?.isLastInTier ? 'last in tier' : 'at position'} />

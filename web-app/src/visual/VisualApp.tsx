@@ -21,7 +21,6 @@ import {
   type DraftDataRefreshStatus,
 } from '@fantasy-draft/shared/catalog';
 import { DraftHeader } from '@/components/DraftHeader';
-import { MotionProvider } from '@/components/motion';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { NotificationProvider } from '@/components/notifications';
 import { AssistantPage } from '@/features/assistant/AssistantPage';
@@ -562,7 +561,7 @@ export function VisualApp(): React.ReactElement {
           <WorkspaceProvider workspace={workspace}>
             <PlayerDataFixtureProvider value={route.screen === 'loading' ? VISUAL_LOADING_PLAYER_DATA : playerData}>
               <NotificationProvider>
-                <TooltipProvider><MotionProvider>
+                <TooltipProvider>
                   <LiveDraftSyncProvider>
                     {/* Readiness has no sources until player data loads, so loading screens are also blocked. */}
                     <DraftDecisionProvider readiness={route.screen === 'loading' ? VISUAL_BLOCKED_REPORT : VISUAL_READY_REPORT}>
@@ -573,7 +572,7 @@ export function VisualApp(): React.ReactElement {
                       <VisualReadySignal />
                     </DraftDecisionProvider>
                   </LiveDraftSyncProvider>
-                </MotionProvider></TooltipProvider>
+                </TooltipProvider>
               </NotificationProvider>
             </PlayerDataFixtureProvider>
           </WorkspaceProvider>
