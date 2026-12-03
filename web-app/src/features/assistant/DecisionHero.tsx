@@ -3,6 +3,7 @@ import type { Player, Position, RosterRequirements } from '@fantasy-draft/shared
 import type { DraftProvider } from '@fantasy-draft/shared/sync';
 import { ArrowLeftRight, GitCompareArrows } from 'lucide-react';
 import * as React from 'react';
+import { FADE_KEYFRAMES, MOTION_MS, useChangeAnimation, usePrefersReducedMotion } from '@/components/motion';
 import { PlayerHeadshot } from '@/components/PlayerHeadshot';
 import { Button } from '@/components/ui/button';
 import { SUGGESTION_COUNT } from '@/features/draft-room/DraftSuggestions';
@@ -16,6 +17,9 @@ import { ViewedPlayerAction } from './ViewedPlayerAction';
 import './decision-hero.css';
 
 type HeroOutput = Pick<DraftDecisionOutput, 'rankedFit' | 'bestPick' | 'bestPlayer' | 'decisionDivergenceFactor'>;
+
+/** decision-hero.css's call-in: the new call rises 4px as it fades in. Reduced motion keeps only the fade. */
+const CALL_IN_KEYFRAMES: Keyframe[] = [{ opacity: 0, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }];
 
 /**
  * The call at the top of the Assistant: whose turn it is and when yours comes, the lens, then the selected lens's
@@ -58,7 +62,11 @@ export function DecisionHero({
 }): React.ReactElement {
   const hero = view.preferred;
   const sectionRef = React.useRef<HTMLElement>(null);
-  /** The switch button unmounts with the old call, so focus moves to the lens it selected. */
+  const swapRef = React.useRef<HTMLDivElement>(null);
+  const reducedMotion = usePrefersReducedMotion();
+  // A new pick or lens replays the call's fade on the same element. No remount, so the Draft button keeps focus.
+  useChangeAnimation(swapRef, `${lens}:${hero?.playerId ?? ''}`, reducedMotion ? FADE_KEYFRAMES : CALL_IN_KEYFRAMES, MOTION_MS.content);
+  /** The switch button now offers another lens (or gives way to Compare), so focus moves to the lens it selected. */
   const switchLens = (next: DecisionLens): void => {
     onLensChange(next);
     sectionRef.current?.querySelector<HTMLButtonElement>(`[role="group"] button[data-lens="${next}"]`)?.focus();
@@ -67,8 +75,8 @@ export function DecisionHero({
     <section ref={sectionRef} className="call" aria-label="Decision">
       <HeroTopRow lens={lens} onLensChange={onLensChange} />
       {hero ? (
-        // Keyed on the lens and the pick, so a lens switch replays the call's short fade-in (CSS, reduced-motion aware).
-        <div key={`${lens}:${hero.playerId}`} className="call-swap">
+        // The CSS call-in plays once on mount; later changes replay it in place (useChangeAnimation above).
+        <div ref={swapRef} className="call-swap">
           <HeroCall
             view={view}
             output={output}
@@ -143,7 +151,7 @@ function HeroCall({ view, output, lens, onLensChange, byPosition, availabilityBy
         </div>
         <div className="call-actions">
           <ViewedPlayerAction player={player} playerName={hero.playerName} mode={draft.mode} provider={draft.provider}
-            nextPickLabel={draft.nextPickLabel} draftLabel={`Draft ${short}`} />
+            nextPickLabel={draft.nextPickLabel} draftLabel={`Draft ${short}`} keepsFocus />
           {other ? (
             <Button variant="outline" className="call-secondary" title={`Switch to the ${DECISION_LENS_LABELS[other.lens]} lens`}
               onClick={() => { onLensChange(other.lens); }}>

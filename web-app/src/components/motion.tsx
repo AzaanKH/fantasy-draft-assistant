@@ -54,7 +54,11 @@ export function useSubjectFade(ref: React.RefObject<HTMLElement | null>, subject
   }, [ref, subjectKey]);
 }
 
-function useChangeAnimation(
+/**
+ * Plays `keyframes` on the element that is already there whenever `motionKey` changes, never on mount: no remount, so
+ * focus survives the swap. The caller owns reduced motion: pass opacity-only keyframes then. Visual fixtures skip it.
+ */
+export function useChangeAnimation(
   element: React.RefObject<HTMLElement | null>,
   motionKey: React.Key,
   keyframes: Keyframe[],
@@ -62,7 +66,6 @@ function useChangeAnimation(
 ): void {
   const previousKey = React.useRef(motionKey);
 
-  // The keyframes are opacity-only, so they still run under reduced motion.
   React.useLayoutEffect(() => {
     const changed = !Object.is(previousKey.current, motionKey);
     previousKey.current = motionKey;
@@ -77,7 +80,7 @@ function useChangeAnimation(
   }, [duration, element, keyframes, motionKey]);
 }
 
-const FADE_KEYFRAMES: Keyframe[] = [{ opacity: 0 }, { opacity: 1 }];
+export const FADE_KEYFRAMES: Keyframe[] = [{ opacity: 0 }, { opacity: 1 }];
 
 /** Update in place so focus and actions always belong to the current player. */
 export function MotionFade({ motionKey, children, className }: {
@@ -86,6 +89,7 @@ export function MotionFade({ motionKey, children, className }: {
   readonly className?: string;
 }): React.ReactElement {
   const element = React.useRef<HTMLDivElement>(null);
+  // Opacity only, so it still runs under reduced motion.
   useChangeAnimation(element, motionKey, FADE_KEYFRAMES, MOTION_MS.feedback);
   return <div ref={element} className={className} data-motion="recommendation-fade">{children}</div>;
 }
