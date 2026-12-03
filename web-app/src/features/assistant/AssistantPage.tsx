@@ -8,7 +8,7 @@ import { type AssistantLens } from '@/features/assistant/assistant-navigation';
 import { DraftReadinessBlockedNotice } from '@/features/draft-room/DraftReadinessBlockedNotice';
 import { useLiveDraftSync } from '@/features/draft-room/LiveDraftSyncProvider';
 import { ProviderIdentityBlockedNotice } from '@/features/draft-room/ProviderIdentityBlockedNotice';
-import { DraftSuggestions } from '@/features/draft-room/DraftSuggestions';
+import { DraftSuggestions, SUGGESTION_COUNT } from '@/features/draft-room/DraftSuggestions';
 import { useDraftDecision } from '@/features/recommendations/DraftDecisionContext';
 import { usePlayerDataQuery } from '@/hooks/usePlayerData';
 import { useQueueActions } from '@/hooks/useQueueActions';
@@ -116,6 +116,10 @@ export function AssistantPage({
   const rosteredPlayers = React.useMemo(
     () => POSITIONS.map(position => myRoster[position]).flat().map((id) => playerById.get(id)).filter((player): player is Player => player !== undefined),
     [myRoster, playerById]
+  );
+  const heroRoster = React.useMemo(
+    () => ({ players: rosteredPlayers, requirements: config.rosterRequirements }),
+    [config.rosterRequirements, rosteredPlayers]
   );
   const rosterNames = React.useMemo(() => {
     const names: Partial<Record<Position, string[]>> = {};
@@ -256,6 +260,7 @@ export function AssistantPage({
         availabilityById={availabilityById}
         playerById={playerById}
         needs={needs}
+        roster={heroRoster}
         draft={{ mode, provider: liveSync.connection?.provider ?? null, nextPickLabel }}
         onCompare={openCompare}
       />
@@ -289,7 +294,7 @@ export function AssistantPage({
       ) : (
       <SuggestionsLayout
         main={(<>
-          <LeadHeading cardsShown={!deferredSearch}
+          <LeadHeading cardsShown={!deferredSearch} cardCount={Math.min(overall.recommendations.length, SUGGESTION_COUNT)}
             search={<AssistantSearch ref={searchRef} value={searchQuery} onChange={setSearchQuery} onArrowDown={focusFirstResult} />} />
 
           {/* A search replaces the four cards with its matches, directly under the search box; clearing it brings them back. */}

@@ -274,9 +274,20 @@ export interface TierCliff {
   readonly othersMax: number | null;
 }
 
+/** A drop of at least this many projected points is a cliff on its own. */
+export const CLIFF_MIN_POINTS = 10;
+/** A smaller drop (half the minimum or more) is still the cliff when it is this many times every other position's. */
+export const CLIFF_STANDOUT_RATIO = 2;
+
+/** A drop worth the banner: big on its own, or clearly bigger than the others; never a few points of noise. */
+function isNotableCliff(points: number, othersMax: number | null): boolean {
+  if (points >= CLIFF_MIN_POINTS) return true;
+  return othersMax !== null && points >= CLIFF_MIN_POINTS / 2 && points >= othersMax * CLIFF_STANDOUT_RATIO;
+}
+
 /**
  * The steepest imminent drop on the board: for each position, the points lost when its best remaining tier runs out.
- * Null when no position has a positive drop ahead.
+ * Null when no position has a positive drop ahead, or the steepest is too small to call a cliff (`isNotableCliff`).
  */
 export function findBiggestCliff(columns: readonly Pick<PositionTiers, 'position' | 'activeTier' | 'activeDrop'>[]): TierCliff | null {
   const drops = columns.flatMap((column) => column.activeTier !== null && column.activeDrop !== null && column.activeDrop > 0
@@ -285,5 +296,33 @@ export function findBiggestCliff(columns: readonly Pick<PositionTiers, 'position
   const steepest = drops.reduce<(typeof drops)[number] | undefined>((best, drop) => (!best || drop.points > best.points ? drop : best), undefined);
   if (!steepest) return null;
   const others = drops.filter((drop) => drop !== steepest).map((drop) => drop.points);
-  return { ...steepest, othersMax: others.length > 0 ? Math.max(...others) : null };
+  const othersMax = others.length > 0 ? Math.max(...others) : null;
+  return isNotableCliff(steepest.points, othersMax) ? { ...steepest, othersMax } : null;
+}
+
+/**
+ * "Tiers 1–11", "Tier 3", "Tiers 1–2, 4": drafted-out tiers as runs, so a deep draft reads as one range instead of
+ * eleven numbers.
+ */
+export function formatTierRange(tiers: readonly number[]): string {
+  const sorted = [...new Set(tiers)].sort((first, second) => first - second);
+  const runs: string[] = [];
+  for (let index = 0; index < sorted.length;) {
+    const start = sorted[index] ?? 0;
+    let end = start;
+    while (sorted[index + 1] === end + 1) { end += 1; index += 1; }
+    runs.push(start === end ? String(start) : `${String(start)}–${String(end)}`);
+    index += 1;
+  }
+  return `${sorted.length === 1 ? 'Tier' : 'Tiers'} ${runs.join(', ')}`;
+}
+
+/** Why the tier sheet is empty, in its own words: nothing loaded, a position the rankings don't list, or a search. */
+export function describeNoTierMatches(players: readonly Pick<Player, 'position'>[], filter: Position | 'ALL', query: string): string {
+  if (query.trim() !== '') return 'No matching players. Clear the search or choose another position.';
+  if (players.length === 0) return 'No players loaded yet.';
+  if (filter !== 'ALL' && !players.some((player) => player.position === filter)) {
+    return `No ${filter === 'DEF' ? 'defenses' : `${filter}s`} in these rankings.`;
+  }
+  return 'No available players to show.';
 }

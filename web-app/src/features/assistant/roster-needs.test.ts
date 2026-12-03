@@ -176,4 +176,12 @@ it('abbreviates first names for tight slots, keeping initials, single names and 
   expect(shortName('David Moore')).toBe('D. Moore');
   expect(shortName('Kyren')).toBe('Kyren');
   expect(shortName('Houston Texans', 'DEF')).toBe('Houston Texans');
+  expect(shortName('Kenneth Walker III')).toBe('K. Walker III');
+});
+
+it('shows the full name when two lineup players share a short name', () => {
+  const lineup = ['Javonte Williams', 'Jameson Williams', 'Kenneth Walker III'];
+  expect(shortName('Javonte Williams', 'RB', lineup)).toBe('Javonte Williams');
+  expect(shortName('Jameson Williams', 'WR', lineup)).toBe('Jameson Williams');
+  expect(shortName('Kenneth Walker III', 'RB', lineup)).toBe('K. Walker III');
 });

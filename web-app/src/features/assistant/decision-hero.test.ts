@@ -107,7 +107,15 @@ describe('shortPlayerName', () => {
   it('uses the last name, skipping suffixes, and keeps a defense whole', () => {
     expect(shortPlayerName('Malik Hart')).toBe('Hart');
     expect(shortPlayerName('Marvin Harrison Jr.')).toBe('Harrison');
+    expect(shortPlayerName('Kenneth Walker III')).toBe('Walker');
     expect(shortPlayerName('Houston Texans', 'DEF')).toBe('Houston Texans');
+  });
+
+  it('keeps surname particles and falls back to the full name when the surname is on screen twice', () => {
+    expect(shortPlayerName('Amon-Ra St. Brown')).toBe('St. Brown');
+    expect(shortPlayerName('Amon-Ra St. Brown', 'WR', ['A.J. Brown'])).toBe('St. Brown');
+    expect(shortPlayerName('Amon-Ra St. Brown', 'WR', ['Equanimeous St. Brown'])).toBe('Amon-Ra St. Brown');
+    expect(shortPlayerName('Brian Moore', 'QB', ['DeVonta Moore', 'Tank Moore'])).toBe('Brian Moore');
   });
 });
 
@@ -188,6 +196,27 @@ describe('getHeroReason', () => {
     // A FLEX it can fill still counts; one it cannot does not.
     expect(getHeroReason(withFactors(moved('rosterFit')), 'best-pick', null, need({ flexSlotsFilled: 0 }))).toBe('Fills your open FLEX spot');
     expect(getHeroReason(withFactors(moved('rosterFit')), 'best-pick', null, need({ flexSlotsFilled: 0, isFlexEligible: false }))).toBe('Projects +60 points over a fill-in RB, #47 overall');
+  });
+
+  it('uses depth wording when the pick adds no starter points, so it never contradicts Roster needs', () => {
+    // Every starter filled: Roster needs shows "Bench" for this pick, so no "+60 over a fill-in" line or stat.
+    expect(getHeroReason(withFactors(moved('leagueValue')), 'best-pick', null, need(), 0)).toBe('Adds RB depth: you have 0 of 2 backups');
+    expect(getHeroReason(withFactors(), 'best-pick', null, need(), 0.4)).toBe('Adds RB depth: you have 0 of 2 backups');
+    const stocked = withFactors((factors) => ({ ...factors, depthValue: { ...factors.depthValue, reserveCount: 3, targetReserveCount: 2 } }));
+    expect(getHeroReason(stocked, 'best-pick', null, need(), 0)).toBe('Adds RB depth behind your starters');
+    // A deciding factor that holds either way still leads, and a pick that does start keeps its value line.
+    expect(getHeroReason(withFactors(moved('draftTiming')), 'best-pick', null, need(), 0)).toBe('Waiting until 3.05 costs about 17 points');
+    expect(getHeroReason(withFactors(moved('leagueValue')), 'best-pick', null, need(), 41)).toBe('Projects +60 points over a fill-in RB in your scoring');
+    expect(getHeroStats(withFactors(), { kind: 'unestimated' }, 0).map((stat) => stat.key)).toEqual(['tier']);
+    expect(getHeroStats(withFactors(), { kind: 'unestimated' }, 41).map((stat) => stat.key)).toEqual(['value', 'tier']);
+  });
+
+  it('leaves a negative value over a fill-in out of the line and the stats', () => {
+    const late = rec('a', 'WR', { valueOverReplacement: asVor(-109) });
+    expect(getHeroStats(late, estimate(0.6)).map((stat) => stat.key)).toEqual(['gone', 'tier']);
+    expect(getHeroReason(late, 'best-pick')).toBe("Best Pick's top choice, #1 overall");
+    // Rounds to 0: still a fact worth showing.
+    expect(getHeroStats(rec('a', 'WR', { valueOverReplacement: asVor(-0.4) }), estimate(0.6)).find((stat) => stat.key === 'value')?.value).toBe('0');
   });
 
   it('states the same value over a fill-in as the stat beside it', () => {

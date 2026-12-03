@@ -1,5 +1,6 @@
 import { optimizeLineupUtility } from '@fantasy-draft/shared/draft';
 import { POSITIONS, isFlexEligible, type Player, type Position, type RosterRequirements } from '@fantasy-draft/shared/league';
+import { compactPlayerName } from '@/lib/player-name';
 
 /** The player facts the Roster needs tab reads. `Player` satisfies it. */
 export type RosterPlayer = Pick<Player, 'id' | 'name' | 'position' | 'projectedPoints' | 'ceilingScore' | 'byeWeek'>;
@@ -209,15 +210,11 @@ export function previewByeStrip<P extends RosterPlayer>(preview: CandidatePrevie
 
 /**
  * "Kyren Williams" -> "K. Williams" for tight lineup slots. A first name that is already initials ("A.J. Brown",
- * "DJ Moore", so he never reads like David Moore), a single-word name and a team defense keep their full form.
+ * "DJ Moore", so he never reads like David Moore), a single-word name and a team defense keep their full form, and
+ * so does a name whose short form another lineup name (`among`) shares ("J. Williams" twice).
  */
-export function shortName(name: string, position?: Position): string {
-  const trimmed = name.trim();
-  const space = trimmed.indexOf(' ');
-  if (position === 'DEF' || space <= 0) return trimmed;
-  const first = trimmed.slice(0, space);
-  if (first.includes('.') || /^[A-Z]{2,3}$/.test(first)) return trimmed;
-  return `${first.charAt(0)}. ${trimmed.slice(space + 1).trim()}`;
+export function shortName(name: string, position?: Position, among?: Iterable<string>): string {
+  return compactPlayerName(name, { form: 'initial', position, among });
 }
 
 export function ordinal(rank: number): string {

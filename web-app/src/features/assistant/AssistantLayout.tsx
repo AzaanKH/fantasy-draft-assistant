@@ -279,16 +279,20 @@ function DecisionHeroPlaceholder({ lens }: { readonly lens: DecisionLens }): Rea
 export function LeadHeading({
   search,
   cardsShown = true,
+  cardCount,
 }: {
   /** Player search, beside the cards it replaces while it has a query. */
   readonly search?: React.ReactNode;
   /** False while search results replace the cards: no "Press 1–4" for cards that are not there. */
   readonly cardsShown?: boolean;
+  /** How many cards there are: the hint names only keys that act on one, and hides with none. */
+  readonly cardCount?: number;
 }): React.ReactElement {
+  const shown = cardsShown && cardCount !== 0;
   return (
     <div className="rec-section-heading rec-lead-heading">
       {/* Kept in the layout while hidden, so the row does not shift when a search starts. */}
-      <span className="rec-lead-hint" data-hidden={cardsShown ? undefined : ''} aria-hidden={cardsShown ? undefined : true}><SuggestionShortcutHint /></span>
+      <span className="rec-lead-hint" data-hidden={shown ? undefined : ''} aria-hidden={shown ? undefined : true}><SuggestionShortcutHint count={cardCount} /></span>
       <div className="rec-lead-tools">
         {search}
       </div>

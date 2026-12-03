@@ -1,13 +1,25 @@
-import { DECISION_LENSES, formatSignedNumber, type DecisionDivergenceFactor, type DecisionLens, type DecisionOutput, type PositionNeed, type Recommendation } from '@fantasy-draft/shared/draft';
+import { DECISION_LENSES, formatSignedNumber, type DecisionDivergenceFactor, type DecisionLens, type DecisionOutput, type PositionNeed, type Recommendation, type RecommendationDecisionFactors } from '@fantasy-draft/shared/draft';
 import type { Position } from '@fantasy-draft/shared/league';
 import type { NextPickAvailability } from '@/lib/next-pick-availability';
+import { compactPlayerName } from '@/lib/player-name';
 
 const plural = (count: number, word: string): string => `${String(count)} ${word}${count === 1 ? '' : 's'}`;
 
-/** The player's value over a fill-in starter: the guarded figure every other surface shows, so the two never differ. */
+/**
+ * The player's value over a fill-in starter: the guarded figure every other surface shows, so the two never differ.
+ * Left out below 0: "-109 over fill-in" never argues for the call, and the reason line explains a late pick.
+ */
 function heroValueOverReplacement(recommendation: Recommendation): number | undefined {
   const vor = recommendation.diagnostics?.valueOverReplacement ?? recommendation.decisionFactors?.leagueValue.valueOverReplacement;
-  return typeof vor === 'number' && Number.isFinite(vor) ? vor : undefined;
+  return typeof vor === 'number' && Number.isFinite(vor) && Math.round(vor) >= 0 ? vor : undefined;
+}
+
+/** The depth line for a pick that adds no starter points: the bench role it fills, never value it won't score. */
+function describeDepth(position: Position, depth: RecommendationDecisionFactors['depthValue'] | undefined): string {
+  if (depth && depth.reserveCount < depth.targetReserveCount) {
+    return `Adds ${position} depth: you have ${String(depth.reserveCount)} of ${String(depth.targetReserveCount)} backups`;
+  }
+  return `Adds ${position} depth behind your starters`;
 }
 
 /** Best Pick's factors in the decision bar's order: the divergence factor, then each that moved the pick. */
@@ -45,7 +57,12 @@ export function getHeroReason(
   lens: DecisionLens,
   divergenceFactor: DecisionDivergenceFactor | null = null,
   /** The team's need at the pick's position: a roster-fit reason must name a slot this player can fill. */
-  need?: PositionNeed
+  need?: PositionNeed,
+  /**
+   * Starter points the pick adds to the best lineup (Roster needs' figure). At 0 the pick only adds depth, so the
+   * reason says so instead of a value-over-fill-in line Roster needs would contradict.
+   */
+  starterGain?: number
 ): string {
   const factors = recommendation.decisionFactors;
   const rank = recommendation.diagnostics?.expertRank ?? factors?.playerQuality.ecrRank;
@@ -54,9 +71,12 @@ export function getHeroReason(
   if (lens === 'best-player') return `Highest-ranked player left on the board${overall ? `, ${overall}` : ''}`;
 
   const position = recommendation.position;
-  const vor = heroValueOverReplacement(recommendation);
+  const benchOnly = starterGain !== undefined && Math.round(starterGain) === 0;
+  const vor = benchOnly ? undefined : heroValueOverReplacement(recommendation);
   const value = vor === undefined ? null : `${formatSignedNumber(Math.round(vor))} points over a fill-in ${position}`;
-  const fallback = value ? `Projects ${value}${overall ? `, ${overall}` : ''}` : `Best Pick's top choice${overall ? `, ${overall}` : ''}`;
+  const fallback = benchOnly
+    ? describeDepth(position, factors?.depthValue)
+    : value ? `Projects ${value}${overall ? `, ${overall}` : ''}` : `Best Pick's top choice${overall ? `, ${overall}` : ''}`;
   if (!factors) return fallback;
   if (factors.conservativeBoundary.feasibilityException) {
     return `Keeps your roster fillable with ${plural(factors.rosterFit.selectionsRemaining, 'pick')} left`;
@@ -80,7 +100,7 @@ export function getHeroReason(
         break;
       }
       case 'depth-value':
-        return `Adds ${position} depth: you have ${String(factors.depthValue.reserveCount)} of ${String(factors.depthValue.targetReserveCount)} backups`;
+        return describeDepth(position, factors.depthValue);
       case 'league-value':
         if (value) return `Projects ${value} in your scoring`;
         break;
@@ -118,14 +138,12 @@ export function getDisagreeingLens(
   return null;
 }
 
-const NAME_SUFFIXES = new Set(['jr', 'jr.', 'sr', 'sr.', 'ii', 'iii', 'iv', 'v']);
-
-/** "Draft Harrison" for Marvin Harrison Jr.; a defense keeps its whole name. */
-export function shortPlayerName(name: string, position?: Position): string {
-  if (position === 'DEF') return name;
-  const parts = name.trim().split(/\s+/);
-  while (parts.length > 1 && NAME_SUFFIXES.has((parts[parts.length - 1] ?? '').toLowerCase())) parts.pop();
-  return parts[parts.length - 1] ?? name;
+/**
+ * "Draft Harrison" for Marvin Harrison Jr., "St. Brown" for Amon-Ra St. Brown; a defense and an initials-style name
+ * ("A.J. Brown") stay whole, and so does a surname another name on screen (`among`) shares.
+ */
+export function shortPlayerName(name: string, position?: Position, among?: Iterable<string>): string {
+  return compactPlayerName(name, { form: 'surname', position, among });
 }
 
 export interface HeroStat {
@@ -137,8 +155,11 @@ export interface HeroStat {
   readonly urgent?: boolean;
 }
 
-/** Up to three facts under the call, each from the model's own figures; a fact without data is left out. */
-export function getHeroStats(recommendation: Recommendation, availability: NextPickAvailability): readonly HeroStat[] {
+/**
+ * Up to three facts under the call, each from the model's own figures; a fact without data is left out, and so is
+ * the value over a fill-in when the pick adds no starter points (`starterGain` 0: it would sit on the bench).
+ */
+export function getHeroStats(recommendation: Recommendation, availability: NextPickAvailability, starterGain?: number): readonly HeroStat[] {
   const stats: HeroStat[] = [];
   const diagnostics = recommendation.diagnostics;
   if (availability.kind === 'estimate') {
@@ -152,7 +173,7 @@ export function getHeroStats(recommendation: Recommendation, availability: NextP
       urgent: gone >= 50,
     });
   }
-  const vor = heroValueOverReplacement(recommendation);
+  const vor = starterGain !== undefined && Math.round(starterGain) === 0 ? undefined : heroValueOverReplacement(recommendation);
   if (vor !== undefined) {
     stats.push({
       key: 'value',

@@ -31,6 +31,8 @@ export function getPlayerRisk(player: Pick<Player, 'injuryRiskScore' | 'uncertai
     ? 'high'
     : score >= DISPLAY_ONLY_RISK_THRESHOLDS.elevated ? 'elevated' : 'low';
   const label = level === 'high' ? 'High risk' : level === 'elevated' ? 'Some risk' : 'Low risk';
-  const detail = `${label}: injury risk ${injury.toFixed(1)}/10, projection uncertainty ${uncertainty.toFixed(1)}/10 (${SOURCE_LABELS[player.predictionSource]})`;
+  // The schema accepts any finite score, so the "/10" text clamps to the scale it names.
+  const outOfTen = (value: number): string => Math.min(10, Math.max(0, value)).toFixed(1);
+  const detail = `${label}: injury risk ${outOfTen(injury)}/10, projection uncertainty ${outOfTen(uncertainty)}/10 (${SOURCE_LABELS[player.predictionSource]})`;
   return { level, label, detail };
 }

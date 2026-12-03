@@ -6,7 +6,7 @@ import { getInjuryDetail, InjuryTag, RiskChip, StatusChip } from '@/components/I
 import { Button } from '@/components/ui/button';
 import { PositionLabel } from '@/components/PositionLabel';
 import type { DraftActionStatus } from '@/hooks/useDraftPlayerAction';
-import { formatAdp, formatPositionRank, getInjuryTag, getPlayerAdp } from '@/lib/player-status';
+import { formatAdp, formatBye, formatPositionRank, getInjuryTag, getPlayerAdp } from '@/lib/player-status';
 import { describeMissingAvailability, formatAvailabilityPercent, getNextPickAvailability, type NextPickAvailability } from '@/lib/next-pick-availability';
 import { getPlayerRisk } from '@/lib/player-risk';
 import { cn } from '@/lib/utils';
@@ -134,7 +134,7 @@ export function CardFlagChip({ flag, player }: { readonly flag: CardFlag | null;
 export function SuggestionMeta({ recommendation, player }: Pick<SuggestionCardProps, 'recommendation' | 'player'>): React.ReactElement {
   const rest = [
     player?.team,
-    player ? `Bye ${String(player.byeWeek)}` : null,
+    player ? `Bye ${formatBye(player.byeWeek)}` : null,
     player ? `ADP ${formatAdp(getPlayerAdp(player))}` : null,
   ].filter((part): part is string => Boolean(part));
   return (
@@ -197,7 +197,7 @@ export function PlayerStatusFacts({ player, className }: { readonly player: Play
       <InjuryTag status={player.newsStatus} />
       <RiskChip player={player} />
       <span>ADP {formatAdp(getPlayerAdp(player))}</span>
-      <span>Bye {String(player.byeWeek)}</span>
+      <span>Bye {formatBye(player.byeWeek)}</span>
     </span>
   );
 }
