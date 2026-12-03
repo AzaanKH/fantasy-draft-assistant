@@ -23,7 +23,9 @@ button,input,select {
 .draft-header-controls { justify-self:end; flex-shrink:0; }
 .draft-header-mobile-controls { display:none; }
 .draft-header-desktop-controls { display:flex; }
-.draft-session-status { position:relative; font-size:var(--text-xs); gap:8px; flex-shrink:1; min-width:0; }
+/* The pick, mode and sync wrap onto lines when the column cannot hold them (a large font size), rather than run under
+   the controls beside it; at the default size they share the button's one 32px line. */
+.draft-session-status { position:relative; flex-wrap:wrap; height:auto; min-height:2rem; font-size:var(--text-xs); gap:0 8px; flex-shrink:1; min-width:0; }
 .draft-session-pick { color:var(--color-primary); font-weight:600; }
 .draft-session-mode { border-left:1px solid var(--color-border); padding-left:8px; }
 .draft-session-sync { border-left:1px solid var(--color-border); padding-left:8px; color:var(--color-muted-foreground); font-weight:500; white-space:nowrap; }
@@ -47,8 +49,14 @@ button,input,select {
 @media (max-width:1279px) {
   .draft-header-main { grid-template-columns:minmax(0,1fr) auto; column-gap:8px; row-gap:0; }
   .draft-header-context { grid-column:1 / -1; grid-row:2; justify-content:space-between; flex-wrap:wrap; gap:6px; padding-block:6px; border-top:1px solid var(--color-border); }
-  .draft-header-mobile-controls { display:flex; gap:8px; }
+  /* The secondary controls wrap rather than run past the clipped header edge (a narrow phone, a large font size). */
+  .draft-header-mobile-controls { display:flex; flex-wrap:wrap; gap:8px; min-width:0; max-width:100%; }
   .draft-header-desktop-controls { display:none; }
+}
+/* The narrowest phones fold the secondary control labels to icons, as laptops do; the names stay accessible. */
+@media (max-width:359px) {
+  .draft-header-mobile-controls .draft-header-label { display:none; }
+  .draft-header-mobile-controls [data-slot=button]:has(> .draft-header-label) { width:36px; padding-inline:0; }
 }
 .draft-app-header nav button[aria-current=page] {
   color:var(--color-primary)
@@ -633,6 +641,12 @@ button.suggestion-shortcut-hint:focus-visible { outline: 2px solid var(--color-r
   .suggestion-row .suggestion-signals > .suggestion-reason { flex: 1 1 10rem; }
   .suggestion-row > .suggestion-confidence { flex-flow: row wrap; align-items: baseline; justify-self: start; column-gap: 6px; text-align: left; }
 }
+/* At a large font size a phone's card cannot hold the figure and the actions on one line either, so each takes its
+   own. 18rem is 288px at the default size, under any phone's list, so the default layout never changes. */
+@container suggestion-list (max-width: 18rem) {
+  .suggestion-row, .suggestion-row[data-lead] { grid-template-areas: "head identity identity" "confidence confidence confidence" "actions actions actions" "error error error"; }
+  .suggestion-row > .suggestion-actions { flex-wrap: wrap; }
+}
 
 /* Laptop heights (1280px+ wide, under 1000px tall): tighter chrome around the board and player pool so the
    default layout shows two full board rounds and at least six pool rows at 1366x768. */
@@ -663,12 +677,13 @@ button.suggestion-shortcut-hint:focus-visible { outline: 2px solid var(--color-r
 .command-notice-pending:not([data-slow]) { visibility: hidden; }
 
 /* Pick landed: the drafted pool row fades and folds away while the rows below slide up, and the roster slot it
-   filled flashes once. Transform and opacity only, under 200ms for the pool; nothing under reduced motion. */
+   filled flashes once. Transform and opacity only, under 200ms for the pool. Reduced motion drops the leave and slide
+   but keeps the opacity-only slot flash. */
 @media (prefers-reduced-motion: no-preference) {
-  .draft-pool-rows[data-settling] > [data-index] { transition: transform 180ms var(--motion-ease-out, ease-out); }
-  .draft-pool-row-leaving > .draft-pool-row { transform-origin: top; animation: draft-pool-row-leave 180ms var(--motion-ease-out, ease-out) forwards; }
-  .draft-roster-slot[data-just-filled]::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: var(--color-primary-subtle); pointer-events: none; opacity: 0; animation: draft-roster-filled 200ms ease-out; }
+  .draft-pool-rows[data-settling] > [data-index] { transition: transform var(--motion-duration-content) var(--motion-ease-out); }
+  .draft-pool-row-leaving > .draft-pool-row { transform-origin: top; animation: draft-pool-row-leave var(--motion-duration-content) var(--motion-ease-out) forwards; }
 }
+.draft-roster-slot[data-just-filled]::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: var(--color-primary-subtle); pointer-events: none; opacity: 0; animation: draft-roster-filled var(--motion-duration-layout) var(--motion-ease-out); }
 @keyframes draft-pool-row-leave { to { opacity: 0; transform: scaleY(.5); } }
 @keyframes draft-roster-filled { 15% { opacity: 1; } to { opacity: 0; } }
 .draft-roster-slot { position: relative; }

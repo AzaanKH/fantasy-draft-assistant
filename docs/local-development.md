@@ -55,8 +55,10 @@ The build-output limit includes source maps, fonts, and browser data.
 
 The Motion migration raised the JavaScript limit from 200 to 240 KiB and the
 build-output limit from 5 to 6 MiB. The measured JavaScript total increased from
-about 184 to 227 KiB gzip. Motion's layout engine loads in a separate deferred
-chunk; the larger limits account for that code and its source maps.
+about 184 to 227 KiB gzip. Motion's layout engine loaded in a separate deferred
+chunk; the larger limits accounted for that code and its source maps. The
+`motion` package was removed in December 2026, which cut about 44 KB gzip of
+JavaScript; the limits were left in place.
 
 Metric help adds Radix Tooltip and Popover, with the existing Radix dependencies
 updated together to avoid shipping duplicate versions. This brings JavaScript
@@ -89,11 +91,12 @@ from 28 to 32 KiB.
 The redesign left about 1.5 KB of headroom under the 400 KiB JavaScript gzip
 budget. The JavaScript budget rises to 440 KiB.
 
-Animation wrappers live in `web-app/src/components/motion.tsx`. Motion handles
-measured list movement and keyed content transitions. CSS and the Web Animations
-API retain the simple expansion, metric, and status effects. Every wrapper
-respects reduced-motion preferences and the `data-visual-test` flag used by
-the visual fixtures.
+Animation helpers live in `web-app/src/components/motion.tsx`. The app has no
+animation library: CSS and the Web Animations API handle every effect, and
+changed content fades in place (`MotionFade`, `useSubjectFade`) without
+remounting, so focus stays put. Reduced motion drops movement but keeps opacity
+fades. Every helper honours the `data-visual-test` flag used by the visual
+fixtures, which disables all motion.
 
 Reusable Tooltip and Popover components live in `web-app/src/components/ui/`.
 `features/help/MetricHelp.tsx` combines them for metric labels: hover or keyboard

@@ -15,7 +15,7 @@ import type { AssistantDraftMode } from './assistant-context';
  * trip back to the cards: Draft on your turn in a mock, Record (the Provisional Pick dialog) during live Manual
  * Continuity, and plain guidance otherwise. Both actions respect the workspace's shared pick lock.
  */
-export function ViewedPlayerAction({ player, playerName, mode, provider, nextPickLabel, isQueued = false, quiet = false, draftLabel = 'Draft', onQueue }: {
+export function ViewedPlayerAction({ player, playerName, mode, provider, nextPickLabel, isQueued = false, quiet = false, draftLabel = 'Draft', keepsFocus = false, onQueue }: {
   /** Undefined when the viewed player has been drafted. */
   readonly player: Player | undefined;
   readonly playerName: string;
@@ -27,6 +27,11 @@ export function ViewedPlayerAction({ player, playerName, mode, provider, nextPic
   readonly quiet?: boolean;
   /** The Draft button's text; the decision hero names the player ("Draft Hart"). */
   readonly draftLabel?: string;
+  /**
+   * After a Draft made from the focused button, focus the next enabled Draft button (the next pick's, once it is your
+   * turn again) instead of letting focus fall to the page while the button is disabled or gone. The decision hero.
+   */
+  readonly keepsFocus?: boolean;
   /** Queue toggle beside Draft; omitted for a drafted subject. */
   readonly onQueue?: (playerId: string) => void;
 }): React.ReactElement {
@@ -38,6 +43,17 @@ export function ViewedPlayerAction({ player, playerName, mode, provider, nextPic
   const { canDraft, canDraftPlayer, draftPlayer, draftStatus, isMyTurn, pickInFlight } = useDraftPlayerAction(reportsFor);
   const [recording, setRecording] = React.useState(false);
   const status = player && draftStatus?.playerId === player.id ? draftStatus : null;
+  const draftButtonRef = React.useRef<HTMLElement>(null);
+  const refocusDraft = React.useRef(false);
+  // Every render: the next enabled Draft button may arrive with any of the pick lock, the turn or the player.
+  React.useLayoutEffect(() => {
+    const button = draftButtonRef.current;
+    if (!refocusDraft.current || !(button instanceof HTMLButtonElement) || button.disabled) return;
+    refocusDraft.current = false;
+    // Only when focus fell to the page; never take it back from wherever the user has moved it since.
+    const active = document.activeElement;
+    if (active === null || active === document.body) button.focus({ preventScroll: true });
+  });
 
   let control: React.ReactNode = null;
   let note: string;
@@ -49,12 +65,15 @@ export function ViewedPlayerAction({ player, playerName, mode, provider, nextPic
       // Beside a Draft button the mode needs no sentence; only a pick saving elsewhere does.
       note = pickInFlight && status?.state !== 'pending' ? 'Another pick is saving.' : '';
       control = (
-        <Button size="sm" className="rec-action" variant={status?.state === 'failed' ? 'destructive' : quiet ? 'outline' : 'default'}
+        <Button ref={draftButtonRef} size="sm" className="rec-action" variant={status?.state === 'failed' ? 'destructive' : quiet ? 'outline' : 'default'}
           disabled={pickInFlight} aria-busy={status?.state === 'pending' || undefined}
           // A custom label ("Draft Hart") is its own name: an aria-label must contain the visible text.
           aria-label={status?.state === 'failed' ? `Retry drafting ${player.name}` : draftLabel === 'Draft' ? `Draft ${player.name}` : undefined}
           title="Quick Mock. Picks are made here."
-          onClick={() => { draftPlayer(player); }}>
+          onClick={(event) => {
+            refocusDraft.current = keepsFocus && document.activeElement === event.currentTarget;
+            draftPlayer(player);
+          }}>
           {status?.state === 'pending' ? 'Saving…' : status?.state === 'failed' ? 'Retry draft' : draftLabel}
         </Button>
       );

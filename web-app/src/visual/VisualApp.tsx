@@ -1,4 +1,6 @@
 import { seedLateBoard } from './late-board';
+import { getBreakUiDataset, seedBreakUiData } from './break-ui-fixtures';
+import { BreakUiToggle } from './BreakUiToggle';
 import { asProbability, asRank, asVor } from '@fantasy-draft/shared/units';
 import { WorkspaceProvider } from '@/workspace/WorkspaceProvider';
 import { createWorkspace } from '@/workspace/workspace';
@@ -19,7 +21,6 @@ import {
   type DraftDataRefreshStatus,
 } from '@fantasy-draft/shared/catalog';
 import { DraftHeader } from '@/components/DraftHeader';
-import { MotionProvider } from '@/components/motion';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { NotificationProvider } from '@/components/notifications';
 import { AssistantPage } from '@/features/assistant/AssistantPage';
@@ -107,8 +108,9 @@ export const VISUAL_PLAYERS: readonly Player[] = PLAYER_FIXTURES.map(
     ceilingScore: 276 - index * 7.5,
     floorScore: 198 - index * 6.5,
     upsideScore: 72 - index * 3,
-    uncertaintyScore: 18 + index,
-    injuryRiskScore: 8 + index * 1.5,
+    // The catalog's 1-10 risk scale; every demo player still reads as high risk.
+    uncertaintyScore: Math.min(10, 7 + index * 0.5),
+    injuryRiskScore: Math.min(10, 8 + index * 0.5),
     predictionSource: 'fantasypros',
     newsStatus: 'healthy',
     stackPartnerTeam: fixture.team,
@@ -413,20 +415,24 @@ function DraftWorkspaceFixture(): React.ReactElement {
   );
 }
 
-function AssistantFixture({ lens }: { readonly lens: AssistantLens }): React.ReactElement {
+function AssistantFixture({ lens, selectedPlayerId }: { readonly lens: AssistantLens; readonly selectedPlayerId: string | null }): React.ReactElement {
   return (
     <>
       <Header route="assistant" />
       <AssistantPage
         initialLens={lens}
-        initialSelectedPlayerId={VISUAL_PLAYERS[0]?.id ?? null}
+        initialSelectedPlayerId={selectedPlayerId}
         onReturnToDraft={() => undefined}
       />
     </>
   );
 }
 
-function VisualRouteContent({ route }: { readonly route: VisualRoute }): React.ReactElement {
+/**
+ * The demo fixture opens on its first player. A break-UI dataset replaces the catalog, so it opens on the leader
+ * instead: selecting a demo player it no longer has would show the missing-player notice.
+ */
+function VisualRouteContent({ route, selectedPlayerId }: { readonly route: VisualRoute; readonly selectedPlayerId: string | null }): React.ReactElement {
   switch (route.screen) {
     case 'header':
       return <Header route={route.state} />;
@@ -440,7 +446,7 @@ function VisualRouteContent({ route }: { readonly route: VisualRoute }): React.R
       return <><Header route="draft" /><DraftWorkspace onOpenAssistant={() => undefined} /></>;
     case 'assistant':
     case 'mobile-assistant':
-      return <AssistantFixture lens={route.state} />;
+      return <AssistantFixture lens={route.state} selectedPlayerId={selectedPlayerId} />;
     case 'mobile-draft':
       return <DraftWorkspaceFixture />;
     case 'draft':
@@ -505,16 +511,25 @@ function VisualReadySignal(): null {
   return null;
 }
 
+/** The Assistant fixtures, where `?data=` picks a break-UI dataset; other screens ignore it. */
+function isBreakUiScreen(pathname: string): boolean {
+  return pathname === '/__visual/assistant' || pathname === '/__visual/mobile/assistant';
+}
+
 export function VisualApp(): React.ReactElement {
-  const [{ draftStore, playerData }] = React.useState(() => {
+  const [{ draftStore, playerData, breakUi }] = React.useState(() => {
     const draftStore = createVisualDraftStore(getVisualLeague(window.location.search));
     // `?lens=best-player` opens the fixture on another Decision Lens, for render checks of the decision hero.
     const lens = new URLSearchParams(window.location.search).get('lens');
     if (lens === 'best-pick' || lens === 'best-player' || lens === 'ranked-fit') draftStore.setState({ decisionLens: lens });
+    // `?data=worst|empty|one|huge` swaps the Assistant fixture's catalog and draft for a break-UI dataset.
+    const breakUi = isBreakUiScreen(window.location.pathname) ? getBreakUiDataset(window.location.search) : null;
     const playerData = window.location.pathname === '/__visual/board-late'
       ? { ...VISUAL_PLAYER_DATA, players: seedLateBoard(draftStore, VISUAL_PLAYERS, VISUAL_NOW) }
-      : VISUAL_PLAYER_DATA;
-    return { draftStore, playerData };
+      : breakUi && breakUi !== 'demo'
+        ? { ...VISUAL_PLAYER_DATA, players: seedBreakUiData(breakUi, draftStore, VISUAL_PLAYERS, VISUAL_NOW) }
+        : VISUAL_PLAYER_DATA;
+    return { draftStore, playerData, breakUi };
   });
   const [workspace] = React.useState(() => createWorkspace({ draftStore }));
   const route = React.useMemo(
@@ -546,17 +561,18 @@ export function VisualApp(): React.ReactElement {
           <WorkspaceProvider workspace={workspace}>
             <PlayerDataFixtureProvider value={route.screen === 'loading' ? VISUAL_LOADING_PLAYER_DATA : playerData}>
               <NotificationProvider>
-                <TooltipProvider><MotionProvider>
+                <TooltipProvider>
                   <LiveDraftSyncProvider>
                     {/* Readiness has no sources until player data loads, so loading screens are also blocked. */}
                     <DraftDecisionProvider readiness={route.screen === 'loading' ? VISUAL_BLOCKED_REPORT : VISUAL_READY_REPORT}>
                       <div className="min-h-screen bg-background text-foreground" data-visual-screen={route.screen}>
-                        <VisualRouteContent route={route} />
+                        <VisualRouteContent route={route} selectedPlayerId={breakUi && breakUi !== 'demo' ? null : VISUAL_PLAYERS[0]?.id ?? null} />
                       </div>
+                      {breakUi ? <BreakUiToggle current={breakUi} /> : null}
                       <VisualReadySignal />
                     </DraftDecisionProvider>
                   </LiveDraftSyncProvider>
-                </MotionProvider></TooltipProvider>
+                </TooltipProvider>
               </NotificationProvider>
             </PlayerDataFixtureProvider>
           </WorkspaceProvider>

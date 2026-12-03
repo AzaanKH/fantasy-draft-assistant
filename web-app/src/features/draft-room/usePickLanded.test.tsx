@@ -63,13 +63,13 @@ it('marks the slot that just filled and the pool row that was drafted, then clea
   expect(seen.added).toBeNull();
 });
 
-it('does not animate a row that left because of a filter, or anything under reduced motion', () => {
+it('does not animate a row that left because of a filter, and under reduced motion flashes the slot but moves no row', () => {
   render([], ['a', 'b', 'c']);
   render([], ['a', 'c']);
   expect(seen.leaving).toBeNull();
   reduce = true;
   render(['b'], ['a'], ['c']);
-  expect(seen).toMatchObject({ added: null, leaving: null });
+  expect(seen).toMatchObject({ added: 'b', leaving: null });
 });
 
 it('animates nothing on a switch to another saved draft, then flashes only a single pick landing in it', () => {

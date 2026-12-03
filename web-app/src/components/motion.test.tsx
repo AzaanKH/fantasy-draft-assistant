@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
-import { act } from 'react';
+import { act, useRef, type ReactElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { DecisionSwap, MotionFade, MotionProvider } from './motion';
+import { MotionFade, useSubjectFade } from './motion';
 
 let container: HTMLDivElement;
 let root: Root;
@@ -24,53 +24,6 @@ afterEach(() => {
   act(() => { root.unmount(); });
   container.remove();
   vi.unstubAllGlobals();
-});
-
-async function until(predicate: () => boolean): Promise<void> {
-  for (let attempt = 0; attempt < 100 && !predicate(); attempt++) {
-    await act(async () => { await new Promise<void>((resolve) => { setTimeout(resolve, 5); }); });
-  }
-  expect(predicate()).toBe(true);
-}
-
-function renderSwap(player: string): void {
-  act(() => {
-    root.render(
-      <MotionProvider>
-        <DecisionSwap motionKey={player}>
-          <button type="button">Draft {player}</button>
-        </DecisionSwap>
-      </MotionProvider>
-    );
-  });
-}
-
-function swapContentFor(player: string): HTMLElement | null {
-  const button = [...container.querySelectorAll('button')]
-    .find((candidate) => candidate.textContent === `Draft ${player}`);
-  return button?.closest<HTMLElement>('[data-motion="content-swap"]') ?? null;
-}
-
-it('hides and disables outgoing decision content until the incoming player replaces it', async () => {
-  renderSwap('Bijan');
-  // Let the lazily loaded motion features arrive so the swap runs its exit animation.
-  await act(async () => { await new Promise<void>((resolve) => { setTimeout(resolve, 20); }); });
-
-  const current = swapContentFor('Bijan');
-  expect(current?.inert).toBeFalsy();
-  expect(current?.getAttribute('aria-hidden')).toBeNull();
-
-  renderSwap('Chase');
-
-  const outgoing = swapContentFor('Bijan');
-  expect(outgoing).not.toBeNull();
-  expect(outgoing?.inert).toBe(true);
-  expect(outgoing?.getAttribute('aria-hidden')).toBe('true');
-
-  await until(() => swapContentFor('Bijan') === null && swapContentFor('Chase') !== null);
-  const incoming = swapContentFor('Chase');
-  expect(incoming?.inert).toBeFalsy();
-  expect(incoming?.getAttribute('aria-hidden')).toBeNull();
 });
 
 function renderFade(player: string): void {
@@ -122,6 +75,25 @@ it('runs no fade in visual fixtures', () => {
     expect(animate).not.toHaveBeenCalled();
   } finally {
     document.documentElement.removeAttribute('data-visual-test');
+    removeAnimate();
+  }
+});
+
+function SubjectFade({ subject }: { readonly subject: string }): ReactElement {
+  const ref = useRef<HTMLDivElement>(null);
+  useSubjectFade(ref, subject);
+  return <div ref={ref}>{subject}</div>;
+}
+
+it('keeps the analysis subject fade under reduced motion', () => {
+  stubReducedMotion();
+  const animate = stubAnimate();
+  try {
+    act(() => { root.render(<SubjectFade subject="Bijan" />); });
+    act(() => { root.render(<SubjectFade subject="Chase" />); });
+    expect(animate).toHaveBeenCalledTimes(1);
+    expect(animate.mock.calls[0]?.[0]).toEqual([{ opacity: 0.25 }, { opacity: 1 }]);
+  } finally {
     removeAnimate();
   }
 });

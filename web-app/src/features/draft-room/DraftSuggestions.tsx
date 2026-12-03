@@ -177,6 +177,10 @@ function SuggestionList({
   React.useEffect(() => { setMounted(!loading); }, [loading]);
   // Readiness reads as blocked until player data arrives, which turns the decision's own loading flag off.
   if (loading) return <SuggestionListPlaceholder variant={variant} />;
+  // The Assistant names why there are no cards, instead of an empty list under the toolbar.
+  if (variant === 'assistant' && suggestions.length === 0) {
+    return <p className="rec-empty" role="status" data-suggestions-empty="">{playerById.size === 0 ? 'No players loaded yet.' : 'No available player fits your roster.'}</p>;
+  }
 
   // Keys 1-4 act on the matching card with Enter's rules (Draft, Record, or add to queue). From the list or a card
   // itself they always work, whatever the shortcut preference; never from a control inside a card (Full reasoning,

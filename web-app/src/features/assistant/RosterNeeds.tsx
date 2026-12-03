@@ -7,25 +7,34 @@ import { useDraftState } from '@/workspace/WorkspaceProvider';
 import { useDraftView } from '@/workspace/useDraftView';
 import {
   byeWindow,
+  CANDIDATE_COUNT,
   computeLeagueRanks,
+  formatStarterGain,
   ordinal,
   previewByeStrip,
   previewCandidate,
   rankOffset,
   shortName,
+  startsInLineup,
   type CandidatePreview,
   type LeagueRanks,
   type LineupSlot,
 } from './roster-needs';
 import './roster-needs.css';
 
-const CANDIDATE_COUNT = 5;
 const NO_PLAYERS: readonly Player[] = [];
 const POINTS_HELP = 'Projected season points of your best starting lineup in your league’s scoring.';
 
 const formatPoints = (points: number): string => Math.round(points).toLocaleString('en-US');
+/** Above this many teams a narrow ladder keeps only its end ticks (roster-needs.css), or they run together. */
+const DENSE_LADDER_TEAMS = 12;
 
-function Slot({ slot, isNew }: { readonly slot: LineupSlot<Player>; readonly isNew: boolean }): React.ReactElement {
+function Slot({ slot, isNew, lineupNames }: {
+  readonly slot: LineupSlot<Player>;
+  readonly isNew: boolean;
+  /** Every name in the lineup and bench: a short name two of them share ("J. Williams") shows in full. */
+  readonly lineupNames: readonly string[];
+}): React.ReactElement {
   return (
     <li
       className={cn('roster-slot', !slot.player && 'roster-slot-empty', isNew && 'roster-slot-new')}
@@ -39,7 +48,7 @@ function Slot({ slot, isNew }: { readonly slot: LineupSlot<Player>; readonly isN
         <span className="roster-slot-name">
           {isNew ? <span aria-hidden="true">+ </span> : null}
           <span className="roster-slot-full" aria-hidden="true">{slot.player.name}</span>
-          <span className="roster-slot-short" aria-hidden="true">{shortName(slot.player.name, slot.player.position)}</span>
+          <span className="roster-slot-short" aria-hidden="true">{shortName(slot.player.name, slot.player.position, lineupNames)}</span>
           <span className="sr-only">{slot.player.name}</span>
         </span>
       ) : <span className="roster-slot-name">Open</span>}
@@ -49,20 +58,31 @@ function Slot({ slot, isNew }: { readonly slot: LineupSlot<Player>; readonly isN
   );
 }
 
+/** A starter shows the points he adds; one adding none (a 0-point fill-in) still starts, and a bench pick says so. */
+function CandidateGain({ preview }: { readonly preview: CandidatePreview<Player> }): React.ReactElement {
+  const gain = formatStarterGain(preview);
+  if (gain !== null) return <><em>{gain}</em><span className="sr-only"> starter points</span></>;
+  return startsInLineup(preview) ? <>Starts<span className="sr-only">, no added starter points</span></> : <>Bench<span className="sr-only">, no starter points</span></>;
+}
+
 function Lineup({ preview, candidateId }: { readonly preview: CandidatePreview<Player>; readonly candidateId: string }): React.ReactElement {
   const benchIsNew = preview.slotKey === null;
+  const lineupNames = React.useMemo(
+    () => [...preview.after.slots.flatMap((slot) => (slot.player ? [slot.player.name] : [])), ...preview.after.bench.map((player) => player.name)],
+    [preview]
+  );
   return (
     <section className="roster-block" aria-labelledby="roster-lineup-title">
       <h3 id="roster-lineup-title" className="roster-block-title">Lineup</h3>
       <ul className="roster-slots">
-        {preview.after.slots.map((slot) => <Slot key={slot.key} slot={slot} isNew={slot.key === preview.slotKey} />)}
+        {preview.after.slots.map((slot) => <Slot key={slot.key} slot={slot} isNew={slot.key === preview.slotKey} lineupNames={lineupNames} />)}
       </ul>
       {preview.after.bench.length > 0 ? (
         <>
           <h4 className="roster-bench-title">Bench</h4>
           <ul className="roster-slots">
             {preview.after.bench.map((player) => (
-              <Slot key={player.id} slot={{ key: `BN-${player.id}`, label: 'BN', group: player.position, player }} isNew={benchIsNew && player.id === candidateId} />
+              <Slot key={player.id} slot={{ key: `BN-${player.id}`, label: 'BN', group: player.position, player }} isNew={benchIsNew && player.id === candidateId} lineupNames={lineupNames} />
             ))}
           </ul>
         </>
@@ -99,7 +119,7 @@ function Ladders({ ranks, candidateName, teamNames }: { readonly ranks: LeagueRa
   const { teamCount } = ranks;
   return (
     <>
-      <ul className="roster-ladders">
+      <ul className="roster-ladders" data-dense={teamCount > DENSE_LADDER_TEAMS ? '' : undefined}>
         {ranks.ladders.map(({ position, now, after }) => {
           const start = rankOffset(Math.min(now, after), teamCount);
           const span = rankOffset(Math.max(now, after), teamCount) - start;
@@ -108,11 +128,12 @@ function Ladders({ ranks, candidateName, teamNames }: { readonly ranks: LeagueRa
               <PositionTag position={position} />
               <span className="roster-track" aria-hidden="true">
                 {Array.from({ length: teamCount }, (_, index) => (
-                  <span key={index} className="roster-tick" style={{ left: `${String(rankOffset(index + 1, teamCount))}%` }} />
+                  <span key={index} className="roster-tick" data-interior={index > 0 && index < teamCount - 1 ? '' : undefined}
+                    style={{ left: `${String(rankOffset(index + 1, teamCount))}%` }} />
                 ))}
                 <span className="roster-gain" style={{ transform: `translateX(${String(start)}%) scaleX(${String(span / 100)})` }} />
-                <span className="roster-dot-rail" data-dot="now" data-hidden={now === after ? '' : undefined} style={{ transform: `translateX(${String(rankOffset(now, teamCount))}%)` }}><span className="roster-dot roster-dot-now" /></span>
-                <span className="roster-dot-rail" data-dot="after" style={{ transform: `translateX(${String(rankOffset(after, teamCount))}%)` }}><span className="roster-dot roster-dot-after" /></span>
+                <span className="roster-dot-rail" data-dot="now" data-hidden={now === after ? '' : undefined} style={{ transform: `translateX(${String(rankOffset(now, teamCount))}cqi)` }}><span className="roster-dot roster-dot-now" /></span>
+                <span className="roster-dot-rail" data-dot="after" style={{ transform: `translateX(${String(rankOffset(after, teamCount))}cqi)` }}><span className="roster-dot roster-dot-after" /></span>
               </span>
               <span className="roster-rank" aria-hidden="true"><RankChange now={now} after={after} /></span>
             </li>
@@ -134,7 +155,8 @@ function Ladders({ ranks, candidateName, teamNames }: { readonly ranks: LeagueRa
             <tbody>
               {ranks.teams.map((team) => (
                 <tr key={team.teamIndex} data-mine={team.isMine ? '' : undefined}>
-                  <th scope="row">{teamLabel(team.teamIndex, team.isMine, teamNames)}</th>
+                  {/* The cell ellipsizes a long team name at 120px; the title keeps it readable. */}
+                  <th scope="row" title={teamLabel(team.teamIndex, team.isMine, teamNames)}>{teamLabel(team.teamIndex, team.isMine, teamNames)}</th>
                   {ranks.ladders.map(({ position }) => {
                     const now = team.points[position] ?? 0;
                     const after = team.isMine ? ranks.myPointsAfter[position] ?? now : now;
@@ -161,7 +183,7 @@ function ByeStripView({ preview, candidate, range }: {
 }): React.ReactElement {
   const strip = previewByeStrip(preview, candidate, range);
   return (
-    <section className="roster-block" aria-labelledby="roster-bye-title">
+    <section className="roster-block roster-bye-block" aria-labelledby="roster-bye-title">
       <h3 id="roster-bye-title" className="roster-block-title">Byes</h3>
       <ol className="roster-byes" style={{ '--bye-weeks': String(strip.weeks.length) } as React.CSSProperties}>
         {strip.weeks.map(({ week, out }) => (
@@ -225,7 +247,7 @@ export function RosterNeeds({ subject, decision, playerById, onViewPlayer, note 
   const candidates = React.useMemo(
     () => decision.recommendations.slice(0, CANDIDATE_COUNT).flatMap((item) => {
       const player = playerById.get(item.playerId);
-      return player ? [{ player, gain: previewCandidate(myRoster, player, requirements).gain }] : [];
+      return player ? [{ player, preview: previewCandidate(myRoster, player, requirements) }] : [];
     }),
     [decision.recommendations, myRoster, playerById, requirements]
   );
@@ -245,12 +267,15 @@ export function RosterNeeds({ subject, decision, playerById, onViewPlayer, note 
       <div className="roster-head">
         <div className="roster-total" title={POINTS_HELP}>
           <span className="roster-total-label">Starter pts</span>
+          {/* A pick that lands on the bench leaves the total as it is: one number, not "2,106 → 2,106". */}
           <span className="roster-total-value" data-starter-points="">
-            {formatPoints(preview.before.points)} <span aria-hidden="true">→</span><span className="sr-only">to</span> <b>{formatPoints(preview.after.points)}</b>
+            {formatPoints(preview.before.points) === formatPoints(preview.after.points)
+              ? formatPoints(preview.before.points)
+              : <>{formatPoints(preview.before.points)} <span aria-hidden="true">→</span><span className="sr-only">to</span> <b>{formatPoints(preview.after.points)}</b></>}
           </span>
         </div>
         <div className="roster-candidates" role="group" aria-label="Candidates">
-          {candidates.map(({ player, gain }) => (
+          {candidates.map(({ player, preview: option }) => (
             <button
               key={player.id}
               type="button"
@@ -259,8 +284,8 @@ export function RosterNeeds({ subject, decision, playerById, onViewPlayer, note 
               data-candidate={player.id}
               onClick={() => { onViewPlayer(player.id); }}
             >
-              <b>{player.name}</b>
-              <span>{player.position} · <em>+{formatPoints(gain)}</em><span className="sr-only"> starter points</span></span>
+              <b title={player.name}>{player.name}</b>
+              <span>{player.position} · <CandidateGain preview={option} /></span>
             </button>
           ))}
         </div>

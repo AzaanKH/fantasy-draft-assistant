@@ -1,19 +1,25 @@
 import { DECISION_LENS_LABELS, type DecisionLens, type DraftDecisionOutput, type DraftDecisionView, type PositionNeed } from '@fantasy-draft/shared/draft';
-import type { Player, Position } from '@fantasy-draft/shared/league';
+import type { Player, Position, RosterRequirements } from '@fantasy-draft/shared/league';
 import type { DraftProvider } from '@fantasy-draft/shared/sync';
 import { ArrowLeftRight, GitCompareArrows } from 'lucide-react';
 import * as React from 'react';
+import { FADE_KEYFRAMES, MOTION_MS, useChangeAnimation, usePrefersReducedMotion } from '@/components/motion';
 import { PlayerHeadshot } from '@/components/PlayerHeadshot';
 import { Button } from '@/components/ui/button';
+import { SUGGESTION_COUNT } from '@/features/draft-room/DraftSuggestions';
 import { useTurnStatus } from '@/features/draft-room/DraftTurnBanner';
 import { getNextPickAvailability, type NextPickAvailability } from '@/lib/next-pick-availability';
 import type { AssistantDraftMode } from './assistant-context';
 import { HeroTopRow } from './AssistantLayout';
 import { getDisagreeingLens, getHeroReason, getHeroStats, getSkipRow, getSkipRowLabel, shortPlayerName } from './decision-hero';
+import { previewCandidate, startsInLineup, visiblePlayerNames } from './roster-needs';
 import { ViewedPlayerAction } from './ViewedPlayerAction';
 import './decision-hero.css';
 
 type HeroOutput = Pick<DraftDecisionOutput, 'rankedFit' | 'bestPick' | 'bestPlayer' | 'decisionDivergenceFactor'>;
+
+/** decision-hero.css's call-in: the new call rises 4px as it fades in. Reduced motion keeps only the fade. */
+const CALL_IN_KEYFRAMES: Keyframe[] = [{ opacity: 0, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }];
 
 /**
  * The call at the top of the Assistant: whose turn it is and when yours comes, the lens, then the selected lens's
@@ -29,7 +35,9 @@ export function DecisionHero({
   availabilityById,
   playerById,
   needs,
+  roster,
   draft,
+  previewName,
   onCompare,
 }: {
   /** The selected lens's order. */
@@ -44,13 +52,21 @@ export function DecisionHero({
   readonly playerById: ReadonlyMap<string, Player>;
   /** The team's needs by position: a roster-fit reason must name a slot the pick can fill. */
   readonly needs: readonly PositionNeed[];
+  /** My drafted players and the league's lineup: the call's starter gain, and the names its short labels must not echo. */
+  readonly roster: { readonly players: readonly Player[]; readonly requirements: RosterRequirements };
   readonly draft: { readonly mode: AssistantDraftMode; readonly provider: DraftProvider | null; readonly nextPickLabel: string | null };
+  /** The player Roster needs previews: on screen too, so the call's short name must not echo his. */
+  readonly previewName?: string;
   /** Opens Compare on the call, when every lens agrees. */
   readonly onCompare: (playerId: string, origin: HTMLElement) => void;
 }): React.ReactElement {
   const hero = view.preferred;
   const sectionRef = React.useRef<HTMLElement>(null);
-  /** The switch button unmounts with the old call, so focus moves to the lens it selected. */
+  const swapRef = React.useRef<HTMLDivElement>(null);
+  const reducedMotion = usePrefersReducedMotion();
+  // A new pick or lens replays the call's fade on the same element. No remount, so the Draft button keeps focus.
+  useChangeAnimation(swapRef, `${lens}:${hero?.playerId ?? ''}`, reducedMotion ? FADE_KEYFRAMES : CALL_IN_KEYFRAMES, MOTION_MS.content);
+  /** The switch button now offers another lens (or gives way to Compare), so focus moves to the lens it selected. */
   const switchLens = (next: DecisionLens): void => {
     onLensChange(next);
     sectionRef.current?.querySelector<HTMLButtonElement>(`[role="group"] button[data-lens="${next}"]`)?.focus();
@@ -59,8 +75,8 @@ export function DecisionHero({
     <section ref={sectionRef} className="call" aria-label="Decision">
       <HeroTopRow lens={lens} onLensChange={onLensChange} />
       {hero ? (
-        // Keyed on the lens and the pick, so a lens switch replays the call's short fade-in (CSS, reduced-motion aware).
-        <div key={`${lens}:${hero.playerId}`} className="call-swap">
+        // The CSS call-in plays once on mount; later changes replay it in place (useChangeAnimation above).
+        <div ref={swapRef} className="call-swap">
           <HeroCall
             view={view}
             output={output}
@@ -70,7 +86,9 @@ export function DecisionHero({
             availabilityById={availabilityById}
             player={playerById.get(hero.playerId)}
             need={needs.find((item) => item.position === hero.position)}
+            roster={roster}
             draft={draft}
+            previewName={previewName}
             onCompare={onCompare}
           />
         </div>
@@ -79,7 +97,7 @@ export function DecisionHero({
   );
 }
 
-function HeroCall({ view, output, lens, onLensChange, byPosition, availabilityById, player, need, draft, onCompare }: {
+function HeroCall({ view, output, lens, onLensChange, byPosition, availabilityById, player, need, roster, draft, previewName, onCompare }: {
   readonly view: DraftDecisionView;
   readonly output: HeroOutput;
   readonly lens: DecisionLens;
@@ -88,22 +106,37 @@ function HeroCall({ view, output, lens, onLensChange, byPosition, availabilityBy
   readonly availabilityById: ReadonlyMap<string, NextPickAvailability>;
   readonly player: Player | undefined;
   readonly need: PositionNeed | undefined;
+  readonly roster: { readonly players: readonly Player[]; readonly requirements: RosterRequirements };
   readonly draft: { readonly mode: AssistantDraftMode; readonly provider: DraftProvider | null; readonly nextPickLabel: string | null };
+  readonly previewName: string | undefined;
   readonly onCompare: (playerId: string, origin: HTMLElement) => void;
 }): React.ReactElement | null {
   // Keeper-aware: a reserved keeper at your slot is not a pick you can skip anything with.
   const onClock = useTurnStatus()?.kind === 'on-clock';
+  // Roster needs' own test, so the call never claims value the lineup preview shows on the bench.
+  const starts = React.useMemo(
+    () => player ? startsInLineup(previewCandidate(roster.players, player, roster.requirements)) : undefined,
+    [player, roster.players, roster.requirements]
+  );
   const hero = view.preferred;
   if (!hero) return null;
-  const reason = getHeroReason(hero, lens, output.decisionDivergenceFactor, need);
+  const reason = getHeroReason(hero, lens, output.decisionDivergenceFactor, need, starts);
   const availability = availabilityById.get(hero.playerId) ?? getNextPickAvailability(hero.diagnostics);
-  const stats = getHeroStats(hero, availability);
+  const stats = getHeroStats(hero, availability, starts);
   const positionOrder: Partial<Record<Position, DraftDecisionView['recommendations']>> = {};
   (Object.keys(byPosition) as Position[]).forEach((position) => { positionOrder[position] = byPosition[position].recommendations; });
   const skip = getSkipRow({ hero, ranked: view.recommendations, byPosition: positionOrder, availabilityById });
   const skipAt = availability.kind === 'estimate' ? availability.pickLabel ?? draft.nextPickLabel : draft.nextPickLabel;
   const other = getDisagreeingLens(output, lens);
-  const short = shortPlayerName(hero.playerName, hero.position);
+  // Names on screen beside the call: the cards, Roster needs' candidates and preview, the other lens's pick, the skip
+  // row and my roster.
+  const onScreen = [
+    ...visiblePlayerNames(view.recommendations, SUGGESTION_COUNT, previewName),
+    ...(other ? [other.recommendation.playerName] : []),
+    ...(skip?.players.map((item) => item.playerName) ?? []),
+    ...roster.players.map((item) => item.name),
+  ];
+  const short = shortPlayerName(hero.playerName, hero.position, onScreen);
 
   return (
     <>
@@ -113,17 +146,17 @@ function HeroCall({ view, output, lens, onLensChange, byPosition, availabilityBy
           {player?.team ? <span className="call-team">{player.team}</span> : null}
         </span>
         <div className="call-copy">
-          <h1 className="call-name"><span className="call-verb">Draft</span> {hero.playerName}</h1>
-          <p className="call-why"><span className="position-text" data-position={hero.position}>{hero.position}</span> · {reason}</p>
+          <h1 className="call-name" title={`Draft ${hero.playerName}`}><span className="call-verb">Draft</span> {hero.playerName}</h1>
+          <p className="call-why" title={`${hero.position} · ${reason}`}><span className="position-text" data-position={hero.position}>{hero.position}</span> · {reason}</p>
         </div>
         <div className="call-actions">
           <ViewedPlayerAction player={player} playerName={hero.playerName} mode={draft.mode} provider={draft.provider}
-            nextPickLabel={draft.nextPickLabel} draftLabel={`Draft ${short}`} />
+            nextPickLabel={draft.nextPickLabel} draftLabel={`Draft ${short}`} keepsFocus />
           {other ? (
             <Button variant="outline" className="call-secondary" title={`Switch to the ${DECISION_LENS_LABELS[other.lens]} lens`}
               onClick={() => { onLensChange(other.lens); }}>
               <ArrowLeftRight className="size-4" aria-hidden="true" />
-              {DECISION_LENS_LABELS[other.lens]} picks {shortPlayerName(other.recommendation.playerName, other.recommendation.position)}
+              {DECISION_LENS_LABELS[other.lens]} picks {shortPlayerName(other.recommendation.playerName, other.recommendation.position, [hero.playerName, ...onScreen])}
             </Button>
           ) : (
             <Button variant="outline" className="call-secondary" onClick={(event) => { onCompare(hero.playerId, event.currentTarget); }}>
