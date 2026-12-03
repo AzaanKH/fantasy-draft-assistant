@@ -1,13 +1,18 @@
-import { Schema } from 'effect';
+import { Effect, Schema, SchemaIssue } from 'effect';
 import { decodeDraftSyncSnapshot, decodeEspnDraftSnapshot, playerNameSchema, teamNameSchema } from '@fantasy-draft/shared/catalog';
 
 function openStruct<const Fields extends Schema.Struct.Fields>(fields: Fields) {
   return Schema.StructWithRest(Schema.Struct(fields), [Schema.Record(Schema.String, Schema.Unknown)]);
 }
 
-function boundarySchema<A>(decode: (value: unknown) => A): Schema.declare<A> {
-  return Schema.declare((value): value is A => {
-    try { decode(value); return true; } catch { return false; }
+/**
+ * Embeds a shared decoder and keeps what it returns, so its transforms (such as name clamping)
+ * reach the decoded message instead of only validating the raw input.
+ */
+function boundarySchema<A>(decode: (value: unknown) => A) {
+  return Schema.declareConstructor<A>()([], () => (input, ast, options) => {
+    try { return Effect.succeed(decode(input)); }
+    catch { return Effect.fail(new SchemaIssue.InvalidType(ast, input, options)); }
   });
 }
 

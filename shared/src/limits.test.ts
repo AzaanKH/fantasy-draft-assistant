@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   clampName,
   isBoundedInteger,
+  isClampedName,
   isDraftSize,
   MAX_DRAFT_ROUNDS,
   MAX_DRAFT_TEAMS,
@@ -69,8 +70,24 @@ describe('name limits', () => {
     expect(clampName('é'.repeat(6), 10)).toBe(`${'é'.repeat(4)}${ellipsis}`);
   });
 
-  it('keeps whole code points when one grapheme exceeds the limit', () => {
-    expect(clampName(`a${'́'.repeat(50)}`, 10)).toBe(`a${'́'.repeat(8)}${ellipsis}`);
+  it('returns only the ellipsis when the first grapheme alone exceeds the limit', () => {
+    // A ZWJ chain is one grapheme; cutting it by code point would leave a dangling joiner.
+    expect(clampName(`${'\u{1F468}\u200D'.repeat(40)}\u{1F468}`, MAX_PLAYER_NAME_LENGTH)).toBe(ellipsis);
+    // A letter under many combining marks is one grapheme too; no mark may be orphaned.
+    expect(clampName(`a${'\u0301'.repeat(50)}`, 10)).toBe(ellipsis);
+  });
+
+  it('keeps whole ZWJ and combining-mark graphemes that fit and drops the one that does not', () => {
+    const family = '\u{1F468}\u200D\u{1F469}\u200D\u{1F467}';
+    expect(clampName(`${family}${family}`, 12)).toBe(`${family}${ellipsis}`);
+    const accented = `e${'\u0301'.repeat(3)}`;
+    expect(clampName(`${accented}${accented}${accented}`, 10)).toBe(`${accented}${accented}${ellipsis}`);
+    expect(clampName(`${accented}${'b'.repeat(4)}${accented}`, 10)).toBe(`${accented}${'b'.repeat(4)}${ellipsis}`);
+  });
+
+  it('flags clamped names so name joins can refuse them', () => {
+    expect(isClampedName(clampName('x'.repeat(MAX_PLAYER_NAME_LENGTH + 1), MAX_PLAYER_NAME_LENGTH))).toBe(true);
+    expect(isClampedName('Amon-Ra St. Brown')).toBe(false);
   });
 
   it('leaves short whitespace alone and reduces oversized whitespace to an ellipsis', () => {

@@ -1,7 +1,8 @@
 import { POSITION_FEATURES } from './model/position-residual-model.js';
 import { readFile } from 'node:fs/promises';
 import { describe, expect, it } from 'vitest';
-import { decodeHistoricalSnapshotReport, decodeModelReport, decodeSourceMap, decodeLeagueHistory, decodeReadinessEvidence, decodeRehearsalEvidence, decodeOperationalEvidence, decodeTeamStatRows, decodeDemoPredictions, decodeHistoricalDraft, decodeHistoricalValidationRows, decodeHistoricalCoverageRows, decodeBacktestTrainingRows, decodeDemoByeWeekRows, decodeDemoComponentRows, decodePredictionOutputRows, decodeDuckDbTableCounts, decodeProfileCoverageRows, decodeProfilePositionRows, decodeResidualTrainingRows } from './script-file-schemas.js';
+import { decodeHistoricalSnapshotReport, decodeModelReport, decodeSourceMap, decodeLeagueHistory, decodeReadinessEvidence, decodeRehearsalEvidence, decodeOperationalEvidence, decodeTeamStatRows, decodeDemoPredictions, decodeHistoricalDraft, decodeHistoricalValidationRows, decodeHistoricalCoverageRows, decodeBacktestTrainingRows, decodeDemoByeWeekRows, decodeDemoComponentRows, decodePredictionOutputRows, decodeDuckDbTableCounts, decodeProfileCoverageRows, decodeProfilePositionRows, decodeResidualTrainingRows, decodeSurvivalHistory, decodeBacktestLeagueHistory } from './script-file-schemas.js';
+import { clampName, isClampedName, MAX_PLAYER_NAME_LENGTH, MAX_TEAM_NAME_LENGTH } from '@fantasy-draft/shared/units';
 
 describe('generated script file readers', () => {
   it('rejects malformed team statistics before ranking environments', () => {
@@ -98,5 +99,26 @@ describe('DuckDB producer boundaries', () => {
 
   it('rejects incomplete backtest rows before simulation', () => {
     expect(() => decodeBacktestTrainingRows([{ season: 2026, player_name: 'Player', position: 'WR' }])).toThrow();
+  });
+});
+
+describe('historical name bounds', () => {
+  const huge = 'n'.repeat(10_000);
+  const pick = { pickNo: 1, round: 1, playerName: huge, position: 'WR', isKeeper: false };
+
+  it('clamps player names in league histories that feed the draft-prep report', () => {
+    const history = decodeLeagueHistory({ leagueName: 'L', seasons: [{ season: 2025, userSlot: 1, picks: [pick], userPicks: [pick] }] });
+    expect(history.seasons[0]?.picks[0]?.playerName).toBe(clampName(huge, MAX_PLAYER_NAME_LENGTH));
+    const backtest = decodeBacktestLeagueHistory({ leagueName: 'L', seasons: [{ season: 2025, rosterPositions: [], rosterIdToOwner: {},
+      picks: [{ ...pick, rosterId: 1, playerId: '1', isUserPick: false }] }] });
+    expect(backtest.seasons[0]?.picks[0]?.playerName).toHaveLength(MAX_PLAYER_NAME_LENGTH);
+  });
+
+  it('clamps manager display names, which the survival model then refuses as grouping keys', () => {
+    const survival = decodeSurvivalHistory({ leagueName: 'L', seasons: [{ season: 2025, leagueName: 'L',
+      picks: [{ pickNo: 1, draftSlot: 1, pickedByDisplayName: huge, position: 'WR' }] }] });
+    const name = survival.seasons[0]?.picks[0]?.pickedByDisplayName ?? '';
+    expect(name).toHaveLength(MAX_TEAM_NAME_LENGTH);
+    expect(isClampedName(name)).toBe(true);
   });
 });

@@ -11,7 +11,7 @@ import {
   type RosterRequirements,
 } from '@fantasy-draft/shared/league';
 import { applyPositionTiers, getRecommendations } from '@fantasy-draft/shared/draft';
-import { asProbability, asRank, asVor } from '@fantasy-draft/shared/units';
+import { asProbability, asRank, asVor, isClampedName } from '@fantasy-draft/shared/units';
 import {
   calculateStarterPoints,
   createOffensiveRoster,
@@ -324,15 +324,17 @@ function buildFantasyProsMap(inputs: SeasonReviewInputs, info: ReadonlyMap<strin
   for (const player of inputs.identity?.players ?? []) {
     if (player.fantasyProsId && player.sleeperId) map.set(player.fantasyProsId, player.sleeperId);
   }
+  // A clamped name may belong to several players, so it never joins by name.
   const byName = new Map<string, string[]>();
   for (const [playerId, player] of info) {
+    if (isClampedName(player.name)) continue;
     const key = `${normalizeName(player.name)}|${player.position}`;
     byName.set(key, [...(byName.get(key) ?? []), playerId]);
   }
   const snapshots = [inputs.predraftFantasyPros, inputs.currentFantasyPros].flatMap((snapshot) => snapshot ? [snapshot] : []);
   for (const snapshot of snapshots) {
     for (const row of [...snapshot.rankings, ...snapshot.adp, ...snapshot.projections]) {
-      if (map.has(row.fantasyProsId)) continue;
+      if (map.has(row.fantasyProsId) || isClampedName(row.name)) continue;
       const candidates = byName.get(`${normalizeName(row.name)}|${normalizePosition(row.position)}`) ?? [];
       const sameTeam = candidates.filter((id) => info.get(id)?.team === row.team);
       const chosen = sameTeam.length === 1 ? sameTeam[0] : candidates.length === 1 ? candidates[0] : undefined;
@@ -693,6 +695,7 @@ export function buildSeasonReview(inputs: SeasonReviewInputs): SeasonReview {
   const contractYear = new Set((inputs.contracts?.players ?? []).filter((player) => player.isContractYear).map((player) => player.playerId));
   const sportsbookByName = new Map<string, { market: string; line: number }[]>();
   for (const row of inputs.sportsbook?.overUnder ?? []) {
+    if (isClampedName(row.playerName)) continue;
     const key = normalizeName(row.playerName);
     sportsbookByName.set(key, [...(sportsbookByName.get(key) ?? []), { market: row.market, line: row.line }]);
   }
@@ -732,7 +735,7 @@ export function buildSeasonReview(inputs: SeasonReviewInputs): SeasonReview {
     const predraftStarter = draftTeam ? predraftStarterByTeam.get(draftTeam) : undefined;
     const predraftStarterGsis = predraftStarter ? info.get(predraftStarter)?.gsisId : undefined;
     const sleeperPre = predraftSleeper.get(pick.player_id);
-    const book = pre ? sportsbookProjectionGap(sportsbookByName.get(normalizeName(pre.name)) ?? [], pre.projectionStats, scoring) : null;
+    const book = pre ? sportsbookProjectionGap((isClampedName(pre.name) ? undefined : sportsbookByName.get(normalizeName(pre.name))) ?? [], pre.projectionStats, scoring) : null;
     const isKeeper = pick.is_keeper === true;
     return {
       pickNo: pick.pick_no,

@@ -6,6 +6,7 @@ export {
   MAX_PLAYER_NAME_LENGTH,
   MAX_TEAM_NAME_LENGTH,
   clampName,
+  isClampedName,
   isBoundedInteger,
   isDraftSize,
 } from '../limits.js';

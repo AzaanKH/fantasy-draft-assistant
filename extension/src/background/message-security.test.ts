@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { decodeAuthorizedExtensionMessage, receiveExtensionMessage } from './message-security';
-import { MAX_PLAYER_NAME_LENGTH, MAX_TEAM_NAME_LENGTH } from '@fantasy-draft/shared/units';
+import { clampName, MAX_PLAYER_NAME_LENGTH, MAX_TEAM_NAME_LENGTH } from '@fantasy-draft/shared/units';
 
 function acceptsAuthorizedMessage(value: unknown, sender: chrome.runtime.MessageSender, extensionId: string): boolean {
   try { decodeAuthorizedExtensionMessage(value, sender, extensionId); return true; } catch { return false; }
@@ -90,6 +90,18 @@ describe('single-page navigation in a provider tab', () => {
     const message = decodeAuthorizedExtensionMessage(long, at(draft, leagues), id);
     expect(message.type === 'PICK_DETECTED' && [message.data.playerName.length, message.data.teamName.length])
       .toEqual([MAX_PLAYER_NAME_LENGTH, MAX_TEAM_NAME_LENGTH]);
+  });
+
+  it('delivers clamped names from ESPN snapshots, keeping the upload under the server body cap', () => {
+    const huge = 'n'.repeat(300 * 1024);
+    const espnPick = { draftId: '4242', pickNumber: 1, round: 1, rosterId: null, draftSlot: 1, teamIndex: 0,
+      playerId: '15847', playerName: huge, position: 'WR', nflTeam: 'CIN', isKeeper: false,
+      source: 'espn-extension', confidence: 'confirmed', observedAt: 1 };
+    const message = decodeAuthorizedExtensionMessage(
+      { ...snapshot, data: { ...snapshot.data, picks: [espnPick] } }, sender, id);
+    if (message.type !== 'ESPN_DRAFT_SNAPSHOT') throw new Error('Expected an ESPN snapshot');
+    expect(message.data.picks[0]?.playerName).toBe(clampName(huge, MAX_PLAYER_NAME_LENGTH));
+    expect(new TextEncoder().encode(JSON.stringify(message.data)).byteLength).toBeLessThan(4 * 1024);
   });
 
   it('accepts draft exit after navigating out of a directly opened draft room', () => {

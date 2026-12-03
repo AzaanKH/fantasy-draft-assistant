@@ -11,6 +11,7 @@ import { applyDynamicValueOverReplacement, estimatePlayerPrediction } from './pr
 import { applyPositionTiers } from './tiers.js';
 import { calculateValueScore } from './value.js';
 import { determineHighlightLevel } from './highlight.js';
+import { isClampedName } from '../../limits.js';
 
 export type { SleeperADPPlayer, PlayerIdentityData } from '../../catalog/decoders.js';
 import type { SleeperADPPlayer, PlayerIdentityData } from '../../catalog/decoders.js';
@@ -68,6 +69,7 @@ function buildUniqueNamePositionMap<T extends { name: string; position: Position
   const duplicateKeys = new Set<string>();
 
   for (const player of players) {
+    if (isClampedName(player.name)) continue;
     const key = createPlayerNamePositionKey(player.name, player.position);
     if (uniquePlayers.has(key)) {
       duplicateKeys.add(key);
@@ -82,11 +84,26 @@ function buildUniqueNamePositionMap<T extends { name: string; position: Position
   return uniquePlayers;
 }
 
-function resolvePlayerMatch<T extends { name: string; position: Position; team: NFLTeam }>(
+/**
+ * Indexes rows by normalized name and team. A clamped name never keys a row: once the text that
+ * told two long names apart is cut off, only IDs can join them.
+ */
+function buildNameTeamMap<T extends { name: string; team: NFLTeam | null }>(
+  rows: readonly T[]
+): Map<string, T> {
+  const map = new Map<string, T>();
+  for (const row of rows) {
+    if (row.team !== null && !isClampedName(row.name)) map.set(createPlayerKey(row.name, row.team), row);
+  }
+  return map;
+}
+
+function resolvePlayerMatch<T extends { name: string; position: Position; team: NFLTeam | null }>(
   player: { name: string; position: Position; team: NFLTeam },
   exactMap: ReadonlyMap<string, T>,
   fallbackMap: ReadonlyMap<string, T>
 ): T | undefined {
+  if (isClampedName(player.name)) return undefined;
   const exactKey = createPlayerKey(player.name, player.team);
   const exactMatch = exactMap.get(exactKey);
   if (exactMatch) {
@@ -153,11 +170,7 @@ export function mergePlayerData(
   const totalTeams = leagueContext.totalTeams ?? 10;
 
   // Build lookup maps for the Sleeper platform proxy and contracts
-  const sleeperMap = new Map<string, SleeperADPPlayer>();
-  for (const player of sleeperPlayers) {
-    const key = createPlayerKey(player.name, player.team);
-    sleeperMap.set(key, player);
-  }
+  const sleeperMap = buildNameTeamMap(sleeperPlayers);
   const sleeperFallbackMap = buildUniqueNamePositionMap(sleeperPlayers);
   const sleeperIdMap = new Map(sleeperPlayers.map((player) => [player.playerId, player]));
   const identityByFantasyProsId = new Map(
@@ -171,59 +184,39 @@ export function mergePlayerData(
       player.fantasyProsId ? [[player.fantasyProsId, player] as const] : []
     )
   );
-  const adpMap = new Map<string, FantasyProsAdpPlayer>();
-  for (const player of fantasyProsAdp) adpMap.set(createPlayerKey(player.name, player.team), player);
+  const adpMap = buildNameTeamMap(fantasyProsAdp);
   const adpFallbackMap = buildUniqueNamePositionMap(fantasyProsAdp);
 
-  const marketAdpMap = new Map<string, MarketAdpPlayer>();
-  for (const player of leagueContext.marketAdp ?? []) {
-    if (player.team) marketAdpMap.set(createPlayerKey(player.name, player.team), player);
-  }
+  const marketAdpMap = buildNameTeamMap(leagueContext.marketAdp ?? []);
   const marketAdpFallbackMap = buildUniqueNamePositionMap(
     leagueContext.marketAdp ?? []
   );
 
-  const contractMap = new Map<string, ContractPlayerData>();
-  for (const player of contractPlayers) {
-    const key = createPlayerKey(player.name, player.team);
-    contractMap.set(key, player);
-  }
+  const contractMap = buildNameTeamMap(contractPlayers);
   const contractFallbackMap = buildUniqueNamePositionMap(contractPlayers);
 
-  const projectionMap = new Map<string, FantasyProsProjection>();
-  for (const projection of fantasyProsProjections) {
-    const key = createPlayerKey(projection.name, projection.team);
-    projectionMap.set(key, projection);
-  }
+  const projectionMap = buildNameTeamMap(fantasyProsProjections);
   const projectionFallbackMap = buildUniqueNamePositionMap(fantasyProsProjections);
 
-  const newsMap = new Map<string, FantasyProsNewsItem>();
-  for (const newsItem of fantasyProsNews) {
-    const key = createPlayerKey(newsItem.name, newsItem.team);
-    newsMap.set(key, newsItem);
-  }
+  const newsMap = buildNameTeamMap(fantasyProsNews);
   const newsFallbackMap = buildUniqueNamePositionMap(fantasyProsNews);
 
   const predictionIdMap = new Map<string, PlayerPrediction>();
-  const predictionMap = new Map<string, PlayerPrediction>();
   for (const prediction of modelPredictions) {
     if (prediction.playerId) {
       predictionIdMap.set(prediction.playerId, prediction);
     }
-    const key = createPlayerKey(prediction.name, prediction.team);
-    predictionMap.set(key, prediction);
   }
+  const predictionMap = buildNameTeamMap(modelPredictions);
   const predictionFallbackMap = buildUniqueNamePositionMap(modelPredictions);
 
   const riskPredictionIdMap = new Map<string, PlayerPrediction>();
-  const riskPredictionMap = new Map<string, PlayerPrediction>();
   for (const prediction of informationalRiskPredictions) {
     if (prediction.playerId) {
       riskPredictionIdMap.set(prediction.playerId, prediction);
     }
-    const key = createPlayerKey(prediction.name, prediction.team);
-    riskPredictionMap.set(key, prediction);
   }
+  const riskPredictionMap = buildNameTeamMap(informationalRiskPredictions);
   const riskPredictionFallbackMap = buildUniqueNamePositionMap(
     informationalRiskPredictions
   );
@@ -251,13 +244,7 @@ export function mergePlayerData(
     const adp =
       (ecr.fantasyProsId ? adpIdMap.get(ecr.fantasyProsId) : undefined) ??
       resolvePlayerMatch(canonicalPlayer, adpMap, adpFallbackMap);
-    const observedMarketAdp =
-      (canonicalPlayer.team
-        ? marketAdpMap.get(createPlayerKey(canonicalPlayer.name, canonicalPlayer.team))
-        : undefined) ??
-      marketAdpFallbackMap.get(
-        createPlayerNamePositionKey(canonicalPlayer.name, canonicalPlayer.position)
-      );
+    const observedMarketAdp = resolvePlayerMatch(canonicalPlayer, marketAdpMap, marketAdpFallbackMap);
     const consensusAdp = observedMarketAdp?.adp ?? adp?.rank ?? sleeperSearchRank;
 
     if (!sleeper) {
@@ -404,17 +391,21 @@ export function filterDrafted(
     readonly position: Position;
   }[] = []
 ): Player[] {
+  // Clamped names cannot tell two players apart, so only their IDs mark them drafted.
   const draftedIdentityKeys = new Set(
-    draftedPlayers.map(
-      (player) => `${normalizePlayerName(player.playerName)}|${player.position}`
+    draftedPlayers.flatMap((player) =>
+      isClampedName(player.playerName)
+        ? []
+        : [`${normalizePlayerName(player.playerName)}|${player.position}`]
     )
   );
 
   return players.filter(
     (player) =>
       !draftedIds.has(player.id) &&
-      !draftedIdentityKeys.has(
-        `${normalizePlayerName(player.name)}|${player.position}`
-      )
+      (isClampedName(player.name) ||
+        !draftedIdentityKeys.has(
+          `${normalizePlayerName(player.name)}|${player.position}`
+        ))
   );
 }

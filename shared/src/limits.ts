@@ -25,8 +25,9 @@ let graphemes: Intl.Segmenter | undefined;
 
 /**
  * Returns a name that fits `maximum`. Names within the bound are returned unchanged; longer ones are
- * cut on a grapheme boundary, lose trailing whitespace, and end with an ellipsis. Clamping is
- * idempotent, so clamped names still compare equal after another pass through a boundary.
+ * cut on a grapheme boundary, lose trailing whitespace, and end with an ellipsis. When not even the
+ * first grapheme fits, the result is the ellipsis alone. Clamping is idempotent, so clamped names
+ * still compare equal after another pass through a boundary.
  */
 export function clampName(value: string, maximum: number): string {
   if (value.length <= maximum) return value;
@@ -37,10 +38,14 @@ export function clampName(value: string, maximum: number): string {
     if (kept.length + segment.length > budget) break;
     kept += segment;
   }
-  // A single oversized grapheme (such as a letter under many combining marks) still keeps whole code points.
-  if (kept === '') for (const codePoint of value) {
-    if (kept.length + codePoint.length > budget) break;
-    kept += codePoint;
-  }
   return `${kept.trimEnd()}${ELLIPSIS}`;
+}
+
+/**
+ * True when `clampName` may have cut this name. A clamped name no longer identifies one player:
+ * `"x".repeat(79) + " Alice"` and `"x".repeat(79) + " Bob"` clamp to the same text. Name-based joins
+ * therefore never use a clamped name as a key; only provider or canonical IDs can resolve it.
+ */
+export function isClampedName(name: string): boolean {
+  return name.endsWith(ELLIPSIS);
 }

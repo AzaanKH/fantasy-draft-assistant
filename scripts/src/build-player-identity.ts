@@ -6,6 +6,7 @@ import type {
   Position,
 } from '@fantasy-draft/shared/league';
 import { READINESS_MINIMUMS, decodeFantasyProsSnapshot, decodeSleeperDataFile } from '@fantasy-draft/shared/catalog';
+import { isClampedName } from '@fantasy-draft/shared/units';
 import type {
   ECRPlayer,
   FantasyProsAdpPlayer,
@@ -60,10 +61,17 @@ function namePositionKey(player: { name: string; position: Position }): string {
   return `${normalizeName(player.name)}|${player.position}`;
 }
 
+// A clamped name no longer tells two long names apart, so it never keys a name join: those players
+// match only through IDs or stay unmatched.
+function exactNameTeamMap(players: readonly SleeperPlayer[]): Map<string, SleeperPlayer> {
+  return new Map(players.flatMap((player) => isClampedName(player.name) ? [] : [[exactKey(player), player] as const]));
+}
+
 function uniqueNamePositionMap(players: readonly SleeperPlayer[]): Map<string, SleeperPlayer> {
   const result = new Map<string, SleeperPlayer>();
   const duplicates = new Set<string>();
   for (const player of players) {
+    if (isClampedName(player.name)) continue;
     const key = namePositionKey(player);
     if (result.has(key)) {
       result.delete(key);
@@ -81,6 +89,9 @@ function dedupeFantasyProsPlayers(snapshot: FantasyProsSnapshot): FantasyProsPla
   for (const player of [...snapshot.rankings, ...snapshot.adp]) {
     if (player.fantasyProsId) {
       if (!byId.has(player.fantasyProsId)) byId.set(player.fantasyProsId, player);
+    } else if (isClampedName(player.name)) {
+      // Without an ID or a whole name, this row cannot be told apart from another one.
+      console.warn(`Skipping FantasyPros row without an ID whose name was clamped: ${player.name} (${player.position}).`);
     } else {
       const key = `${exactKey(player)}|${player.position}`;
       if (!withoutId.has(key)) withoutId.set(key, player);
@@ -97,7 +108,7 @@ async function main(): Promise<void> {
   const fantasyPros = decodeFantasyProsSnapshot(JSON.parse(fantasyProsRaw));
   const sleeper = decodeSleeperDataFile(JSON.parse(sleeperRaw), { onWarning: console.warn });
   const fantasyProsPlayers = dedupeFantasyProsPlayers(fantasyPros);
-  const sleeperExact = new Map(sleeper.players.map((player) => [exactKey(player), player]));
+  const sleeperExact = exactNameTeamMap(sleeper.players);
   const sleeperNamePosition = uniqueNamePositionMap(sleeper.players);
   const matchedSleeperIds = new Set<string>();
   const records: IdentityRecord[] = [];
@@ -108,13 +119,14 @@ async function main(): Promise<void> {
           (candidate) => candidate.position === 'DEF' && candidate.team === player.team
         )
       : undefined;
+    const nameJoinable = !isClampedName(player.name);
     const sleeperPlayer =
       defense ??
-      sleeperExact.get(exactKey(player)) ??
-      sleeperNamePosition.get(namePositionKey(player));
+      (nameJoinable ? sleeperExact.get(exactKey(player)) : undefined) ??
+      (nameJoinable ? sleeperNamePosition.get(namePositionKey(player)) : undefined);
     const matchMethod: MatchMethod = defense
       ? 'team-defense'
-      : sleeperExact.has(exactKey(player))
+      : nameJoinable && sleeperExact.has(exactKey(player))
         ? 'exact-name-team'
         : sleeperPlayer
           ? 'unique-name-position'

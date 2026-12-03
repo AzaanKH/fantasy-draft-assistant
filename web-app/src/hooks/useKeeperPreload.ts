@@ -8,6 +8,7 @@ import { normalizePlayerName, canonicalizeKeeperSupply, isKeeperSupplyComplete, 
 import { IS_DEMO } from '@/lib/demo-mode';
 import { type PreloadedKeeper } from '@/stores/draftStore';
 import { decodeKeeperFile, type KeeperFile } from '@fantasy-draft/shared/catalog';
+import { isClampedName } from '@fantasy-draft/shared/units';
 
 export type { KeeperPreloadStatus } from '@fantasy-draft/shared/draft';
 
@@ -20,6 +21,27 @@ async function fetchCurrentKeepers(): Promise<KeeperFile> {
 
 function getKeeperKey(name: string, position: Position): string {
   return `${normalizePlayerName(name)}:${position}`;
+}
+
+/**
+ * Keepers without a player ID resolve by name and position only when exactly one player carries
+ * that key. A clamped name never keys a player: the text that told two long names apart is gone.
+ */
+function indexPlayersByUniqueKeeperKey(players: readonly Player[]): ReadonlyMap<string, Player> {
+  const unique = new Map<string, Player>();
+  const ambiguous = new Set<string>();
+  for (const player of players) {
+    if (isClampedName(player.name)) continue;
+    const key = getKeeperKey(player.name, player.position);
+    if (ambiguous.has(key)) continue;
+    if (unique.has(key)) {
+      unique.delete(key);
+      ambiguous.add(key);
+    } else {
+      unique.set(key, player);
+    }
+  }
+  return unique;
 }
 
 function getKeeperSupplySignature(keepers: readonly PreloadedKeeper[]): string {
@@ -71,9 +93,7 @@ export function useKeeperPreload(
     }
 
     const playersById = new Map(players.map((player) => [player.id, player]));
-    const playersByKey = new Map(
-      players.map((player) => [getKeeperKey(player.name, player.position), player])
-    );
+    const playersByKey = indexPlayersByUniqueKeeperKey(players);
     const resolved: PreloadedKeeper[] = [];
     const unresolvedNames: string[] = [];
     const resolvedPlayerIds = new Set<string>();
@@ -81,7 +101,9 @@ export function useKeeperPreload(
 
     for (const keeper of query.data.keepers) {
       const player = (keeper.playerId ? playersById.get(keeper.playerId) : undefined) ??
-        playersByKey.get(getKeeperKey(keeper.playerName, keeper.position));
+        (isClampedName(keeper.playerName)
+          ? undefined
+          : playersByKey.get(getKeeperKey(keeper.playerName, keeper.position)));
       if (!player || player.position !== keeper.position) {
         unresolvedNames.push(keeper.playerName);
         continue;

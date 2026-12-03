@@ -4,7 +4,9 @@ import {
   decodeDraftRoomStatus,
   decodeExtensionMessage,
   decodeExtensionState,
+  decodeExtensionStateResponse,
 } from './boundary-decoders';
+import { clampName, MAX_PLAYER_NAME_LENGTH } from '@fantasy-draft/shared/units';
 
 const snapshot = {
   provider: 'sleeper',
@@ -68,5 +70,27 @@ describe('extension boundary acceptance', () => {
     for (const type of ['GET_DRAFT_STATUS', 'OPEN_SIDE_PANEL']) {
       expect(decodeExtensionMessage({ type, extra: 'kept' })).toEqual({ type, extra: 'kept' });
     }
+  });
+});
+
+describe('nested sync snapshot decoding', () => {
+  const huge = 'n'.repeat(300 * 1024);
+  const pick = {
+    draftId: 'draft-123', pickNumber: 1, round: 1, rosterId: 1, draftSlot: 1, teamIndex: 0,
+    playerId: '4046', playerName: huge, position: 'QB', nflTeam: 'KC', isKeeper: false,
+    source: 'sleeper-api', confidence: 'confirmed', observedAt: 1000,
+  };
+  const state = {
+    picks: [],
+    status: { isInDraftRoom: true, provider: 'sleeper', draftId: 'draft-123' },
+    snapshot: { ...snapshot, picks: [pick] },
+  };
+
+  it('returns the clamped snapshot through extension state, messages and responses', () => {
+    const clamped = clampName(huge, MAX_PLAYER_NAME_LENGTH);
+    expect(decodeExtensionState(state).snapshot?.picks[0]?.playerName).toBe(clamped);
+    const message = decodeExtensionMessage({ type: 'SYNC_STATE', data: state });
+    expect(message.type === 'SYNC_STATE' && message.data.snapshot?.picks[0]?.playerName).toBe(clamped);
+    expect(decodeExtensionStateResponse({ success: true, data: state }).data.snapshot?.picks[0]?.playerName).toBe(clamped);
   });
 });
