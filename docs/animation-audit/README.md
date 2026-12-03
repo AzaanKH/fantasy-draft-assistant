@@ -42,7 +42,7 @@ Vetted against the cited code. Ordered by leverage (impact ÷ effort).
 
 - `transform-origin: center` on `.dialog-content`: modals are exempt.
 - Press feedback is missing on non-`Button` pressables (`.rec-icon-button`, `.depth-count-button`, `.draft-position-filter`). These are hit tens of times a draft in a crisp tool. Adding scale there works against restraint, so it is not a finding.
-- `DecisionSwap` keeps `AnimatePresence mode="wait"` (80ms exit, then a 150ms fade). The outgoing content is inert and `aria-hidden` (tested in `components/motion.test.tsx`), and the delay is under the swap budget.
+- ~~`DecisionSwap` keeps `AnimatePresence mode="wait"` (80ms exit, then a 150ms fade).~~ Reversed 2026-12-02: the `motion` library was removed, and both side panel swaps now use the in-place `MotionFade` (opacity 0 → 1, 150ms, no exit phase, no remount). The wait-mode exit delayed every new pick by 100ms and the library cost about 44 KB gzip of JavaScript.
 - The board's smooth auto-scroll (`DraftBoard.tsx:480-484`) already falls back to `auto` under reduced motion and only moves when the active slot leaves view.
 - The new-pick highlight (`index.css:181-194`) fades opacity on a pseudo-element: composite-only, 250ms, `ease-out` keyword (covered by plan 007).
 - No file contained instructions aimed at agents.
@@ -75,8 +75,8 @@ Recommended order: 001 → 008 → 003 → 002 → 004 → 006 → 005 → 007. 
 | Dialog overlay/content, sheet (`index.css:41-95`) | CSS keyframes | `opacity`, `transform` | open/close | Composite-only |
 | Button press (`index.css:171-175`, `ui/button.tsx:8`) | CSS transition | `transform` (+ color, border, focus `box-shadow`) | press | Composite-only; `transition-all` was removed in pass 1 |
 | Best Pick fade (`DraftDecisionBar.tsx:61`, `motion.tsx:85-96`) | WAAPI | `opacity` | after a pick (busy) | Accelerated |
-| Side panel swaps (`motion.tsx:98-158`) | Motion `m.div` | `opacity` | after a pick (busy) | Opacity only; no `x`/`y` shorthands remain |
-| Queue row movement (`motion.tsx:179-196`) | Motion `layout="position"` | transform (projection, main thread) | queue change | Short list; needs a device recording |
+| Side panel swaps (`MotionFade`, since 2026-12-02) | WAAPI | `opacity` | after a pick (busy) | Accelerated; was Motion `m.div` before the library was removed |
+| Queue row movement | none (since 2026-12-02) | — | queue change | Rows snap; Motion `layout="position"` was removed with the library |
 | Dock/disclosure expand (`index.css:97-121`) | CSS transition | `grid-template-rows` (layout), `opacity`, `transform` | toggle | Layout-tier; plan 004 (measure first) |
 | Turn ring (`DraftBoard.tsx:491-501`) | WAAPI | `box-shadow` (paint, main thread) | your turn starts (busy) | Paint-tier on one small chip; plan 005 |
 | New-pick highlight (`index.css:181-194`) | CSS keyframes | `opacity` on `::after` | each pick | Composite-only |

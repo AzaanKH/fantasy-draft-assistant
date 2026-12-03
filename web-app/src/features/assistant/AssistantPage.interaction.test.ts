@@ -811,7 +811,7 @@ describe('Assistant decision hero', () => {
     expect(hero().querySelector('[role="group"][aria-label="Decision lens"]')).not.toBeNull();
   });
 
-  it('moves focus to the selected lens when the switch button replaces the call', () => {
+  it('moves focus to the selected lens when the switch button changes the call', () => {
     try {
       renderPage('mock');
       // The mock's Ranked Fit has no leader, so Best Pick's top pick differs and the hero offers the switch.
@@ -820,8 +820,7 @@ describe('Assistant decision hero', () => {
       act(() => { switchButton.focus(); });
       click(switchButton);
       expect(draftStore.getState().decisionLens).toBe('best-pick');
-      // The switch unmounted with the old call; focus is on the lens it selected, now pressed.
-      expect(switchButton.isConnected).toBe(false);
+      // The switch now names another lens (or gives way to Compare); focus is on the lens it selected, now pressed.
       expect(document.activeElement?.getAttribute('data-lens')).toBe('best-pick');
       expect(document.activeElement?.getAttribute('aria-pressed')).toBe('true');
       expect(hero().querySelector('[role="group"]')?.contains(document.activeElement)).toBe(true);

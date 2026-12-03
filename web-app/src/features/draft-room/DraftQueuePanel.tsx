@@ -6,7 +6,6 @@ import { PlayerHeadshot } from '@/components/PlayerHeadshot';
 import { PositionLabel } from '@/components/PositionLabel';
 import { SkeletonBlock } from '@/components/skeletons';
 import { PlayerLinesPlaceholder } from './DraftPlayerPool';
-import { MotionReorderItem, MotionReorderList } from '@/components/motion';
 import { Button } from '@/components/ui/button';
 import { useDraftPlayerAction } from '@/hooks/useDraftPlayerAction';
 import { usePlayerDataQuery } from '@/hooks/usePlayerData';
@@ -61,12 +60,9 @@ export function DraftQueuePanel(): React.ReactElement {
   }
 
   return (
-    <MotionReorderList className="draft-queue-list">
+    <div className="draft-queue-list">
       {queuedPlayers.map((player, index) => (
-        <MotionReorderItem
-          key={player.id}
-          className="draft-queue-row"
-        >
+        <div key={player.id} className="draft-queue-row">
           <span className="draft-queue-index">
             {String(index + 1)}
           </span>
@@ -108,8 +104,8 @@ export function DraftQueuePanel(): React.ReactElement {
           >
             <Trash className="size-4" />
           </Button>
-        </MotionReorderItem>
+        </div>
       ))}
-    </MotionReorderList>
+    </div>
   );
 }

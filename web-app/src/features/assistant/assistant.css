@@ -438,7 +438,8 @@
 .rec-tiers-analysis { --rec-tiers-close-height: 36px; position: sticky; top: calc(var(--draft-header-height, 0px) + 16px); display: flex; flex-direction: column; height: min(calc(var(--rec-analysis-max) + var(--rec-tiers-close-height)), max(var(--rec-analysis-min), var(--rec-side-available))); min-width: 0; overflow: hidden; }
 .rec-tiers-analysis > .rec-analysis { flex: 1 1 0; min-height: 0; border: 0; padding: 0; background: transparent; }
 .rec-tiers-analysis { padding: 12px 12px 14px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-card); }
-@media (prefers-reduced-motion: no-preference) { .rec-tiers-analysis { animation: rec-drawer-in var(--motion-duration-content) var(--motion-ease-drawer); } }
+.rec-tiers-analysis { animation: rec-drawer-in var(--motion-duration-content) var(--motion-ease-drawer); }
+@media (prefers-reduced-motion: reduce) { .rec-tiers-analysis { animation-name: dialog-fade-in; } }
 @keyframes rec-drawer-in { from { opacity: 0; transform: translateX(16px); } to { opacity: 1; transform: none; } }
 .rec-tiers-analysis .rec-analysis .rec-tabs { gap: 10px; }
 .rec-tiers-analysis-close { flex: none; height: 32px; margin: -4px 0 8px auto; display: flex; }

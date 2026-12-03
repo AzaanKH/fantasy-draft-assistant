@@ -1,7 +1,6 @@
 import { StrictMode, type ReactElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { MotionProvider } from './components/motion';
 import { TooltipProvider } from './components/ui/tooltip';
 import { NotificationProvider } from './components/notifications';
 import { ThemeProvider } from './features/theme/ThemeProvider';
@@ -42,7 +41,7 @@ function renderNormalApp(app: ReactElement, opened: import('./workspace/workspac
           <WorkspaceProvider workspace={workspace}>
             <LivePlayerDataProvider>
               <NotificationProvider>
-                <TooltipProvider><MotionProvider><CommandNotice /><PickFailureNotice />{app}</MotionProvider></TooltipProvider>
+                <TooltipProvider><CommandNotice /><PickFailureNotice />{app}</TooltipProvider>
               </NotificationProvider>
             </LivePlayerDataProvider>
           </WorkspaceProvider>

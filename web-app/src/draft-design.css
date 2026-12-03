@@ -677,12 +677,13 @@ button.suggestion-shortcut-hint:focus-visible { outline: 2px solid var(--color-r
 .command-notice-pending:not([data-slow]) { visibility: hidden; }
 
 /* Pick landed: the drafted pool row fades and folds away while the rows below slide up, and the roster slot it
-   filled flashes once. Transform and opacity only, under 200ms for the pool; nothing under reduced motion. */
+   filled flashes once. Transform and opacity only, under 200ms for the pool. Reduced motion drops the leave and slide
+   but keeps the opacity-only slot flash. */
 @media (prefers-reduced-motion: no-preference) {
-  .draft-pool-rows[data-settling] > [data-index] { transition: transform 180ms var(--motion-ease-out, ease-out); }
-  .draft-pool-row-leaving > .draft-pool-row { transform-origin: top; animation: draft-pool-row-leave 180ms var(--motion-ease-out, ease-out) forwards; }
-  .draft-roster-slot[data-just-filled]::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: var(--color-primary-subtle); pointer-events: none; opacity: 0; animation: draft-roster-filled 200ms ease-out; }
+  .draft-pool-rows[data-settling] > [data-index] { transition: transform var(--motion-duration-content) var(--motion-ease-out); }
+  .draft-pool-row-leaving > .draft-pool-row { transform-origin: top; animation: draft-pool-row-leave var(--motion-duration-content) var(--motion-ease-out) forwards; }
 }
+.draft-roster-slot[data-just-filled]::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: var(--color-primary-subtle); pointer-events: none; opacity: 0; animation: draft-roster-filled var(--motion-duration-layout) var(--motion-ease-out); }
 @keyframes draft-pool-row-leave { to { opacity: 0; transform: scaleY(.5); } }
 @keyframes draft-roster-filled { 15% { opacity: 1; } to { opacity: 0; } }
 .draft-roster-slot { position: relative; }
