@@ -1,4 +1,6 @@
 import { seedLateBoard } from './late-board';
+import { getBreakUiDataset, seedBreakUiData } from './break-ui-fixtures';
+import { BreakUiToggle } from './BreakUiToggle';
 import { asProbability, asRank, asVor } from '@fantasy-draft/shared/units';
 import { WorkspaceProvider } from '@/workspace/WorkspaceProvider';
 import { createWorkspace } from '@/workspace/workspace';
@@ -505,16 +507,25 @@ function VisualReadySignal(): null {
   return null;
 }
 
+/** The Assistant fixtures, where `?data=` picks a break-UI dataset; other screens ignore it. */
+function isBreakUiScreen(pathname: string): boolean {
+  return pathname === '/__visual/assistant' || pathname === '/__visual/mobile/assistant';
+}
+
 export function VisualApp(): React.ReactElement {
-  const [{ draftStore, playerData }] = React.useState(() => {
+  const [{ draftStore, playerData, breakUi }] = React.useState(() => {
     const draftStore = createVisualDraftStore(getVisualLeague(window.location.search));
     // `?lens=best-player` opens the fixture on another Decision Lens, for render checks of the decision hero.
     const lens = new URLSearchParams(window.location.search).get('lens');
     if (lens === 'best-pick' || lens === 'best-player' || lens === 'ranked-fit') draftStore.setState({ decisionLens: lens });
+    // `?data=worst|empty|one|huge` swaps the Assistant fixture's catalog and draft for a break-UI dataset.
+    const breakUi = isBreakUiScreen(window.location.pathname) ? getBreakUiDataset(window.location.search) : null;
     const playerData = window.location.pathname === '/__visual/board-late'
       ? { ...VISUAL_PLAYER_DATA, players: seedLateBoard(draftStore, VISUAL_PLAYERS, VISUAL_NOW) }
-      : VISUAL_PLAYER_DATA;
-    return { draftStore, playerData };
+      : breakUi && breakUi !== 'demo'
+        ? { ...VISUAL_PLAYER_DATA, players: seedBreakUiData(breakUi, draftStore, VISUAL_PLAYERS, VISUAL_NOW) }
+        : VISUAL_PLAYER_DATA;
+    return { draftStore, playerData, breakUi };
   });
   const [workspace] = React.useState(() => createWorkspace({ draftStore }));
   const route = React.useMemo(
@@ -553,6 +564,7 @@ export function VisualApp(): React.ReactElement {
                       <div className="min-h-screen bg-background text-foreground" data-visual-screen={route.screen}>
                         <VisualRouteContent route={route} />
                       </div>
+                      {breakUi ? <BreakUiToggle current={breakUi} /> : null}
                       <VisualReadySignal />
                     </DraftDecisionProvider>
                   </LiveDraftSyncProvider>
