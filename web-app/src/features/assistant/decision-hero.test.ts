@@ -236,13 +236,20 @@ describe('getHeroReason', () => {
   });
 
   it('treats a 0-point or negative pick filling an open slot as a starter, as the lineup seats him', () => {
-    const qb = { ...withFactors(moved('leagueValue')), position: 'QB' as const };
-    for (const projectedPoints of [0, -3]) {
+    // The recommendation carries the same projection and value as the lineup player, so the hero's numbers are checked too.
+    // Zero value is stated as 0; a negative one is left out and the line falls through: never a positive claim, never depth wording.
+    for (const [projectedPoints, vor, shownValue, shownReason] of [
+      [0, 0, '0', 'Projects 0 points over a fill-in QB in your scoring'],
+      [-3, -3, undefined, "Best Pick's top choice, #47 overall"],
+    ] as const) {
       const preview = previewCandidate([], { id: 'qb', name: 'qb', position: 'QB', projectedPoints, ceilingScore: 0, byeWeek: 7 }, DEFAULT_ROSTER_REQUIREMENTS);
       expect(preview.slotKey).toBe('QB-0');
       expect(startsInLineup(preview)).toBe(true);
-      expect(getHeroReason(qb, 'best-pick', null, need({ position: 'QB' }), startsInLineup(preview))).toBe('Projects +60 points over a fill-in QB in your scoring');
-      expect(getHeroStats(qb, { kind: 'unestimated' }, startsInLineup(preview)).map((stat) => stat.key)).toEqual(['value', 'tier']);
+      const base = withFactors(moved('leagueValue'));
+      if (!base.diagnostics) throw new Error('the fixture always carries diagnostics');
+      const qb = { ...base, position: 'QB' as const, diagnostics: { ...base.diagnostics, projectedPoints, valueOverReplacement: asVor(vor) } };
+      expect(getHeroReason(qb, 'best-pick', null, need({ position: 'QB' }), startsInLineup(preview))).toBe(shownReason);
+      expect(getHeroStats(qb, { kind: 'unestimated' }, startsInLineup(preview)).find((stat) => stat.key === 'value')?.value).toBe(shownValue);
     }
   });
 
