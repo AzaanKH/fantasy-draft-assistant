@@ -235,6 +235,17 @@ describe('getHeroReason', () => {
     expect(startsInLineup(previewCandidate([player('candidate', 300.6)], player('incumbent', 300.3), DEFAULT_ROSTER_REQUIREMENTS))).toBe(false);
   });
 
+  it('treats a 0-point or negative pick filling an open slot as a starter, as the lineup seats him', () => {
+    const qb = { ...withFactors(moved('leagueValue')), position: 'QB' as const };
+    for (const projectedPoints of [0, -3]) {
+      const preview = previewCandidate([], { id: 'qb', name: 'qb', position: 'QB', projectedPoints, ceilingScore: 0, byeWeek: 7 }, DEFAULT_ROSTER_REQUIREMENTS);
+      expect(preview.slotKey).toBe('QB-0');
+      expect(startsInLineup(preview)).toBe(true);
+      expect(getHeroReason(qb, 'best-pick', null, need({ position: 'QB' }), startsInLineup(preview))).toBe('Projects +60 points over a fill-in QB in your scoring');
+      expect(getHeroStats(qb, { kind: 'unestimated' }, startsInLineup(preview)).map((stat) => stat.key)).toEqual(['value', 'tier']);
+    }
+  });
+
   it('leaves a negative value over a fill-in out of the line and the stats', () => {
     const late = rec('a', 'WR', { valueOverReplacement: asVor(-109) });
     expect(getHeroStats(late, estimate(0.6)).map((stat) => stat.key)).toEqual(['gone', 'tier']);

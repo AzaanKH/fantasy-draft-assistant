@@ -9,6 +9,7 @@ import {
   byeWindow,
   CANDIDATE_COUNT,
   computeLeagueRanks,
+  formatStarterGain,
   ordinal,
   previewByeStrip,
   previewCandidate,
@@ -25,8 +26,6 @@ const NO_PLAYERS: readonly Player[] = [];
 const POINTS_HELP = 'Projected season points of your best starting lineup in your league’s scoring.';
 
 const formatPoints = (points: number): string => Math.round(points).toLocaleString('en-US');
-/** A starter's gain: under half a point is still a gain, never "+0". */
-const formatGain = (points: number): string => (points < 0.5 ? '<1' : formatPoints(points));
 /** Above this many teams a narrow ladder keeps only its end ticks (roster-needs.css), or they run together. */
 const DENSE_LADDER_TEAMS = 12;
 
@@ -57,6 +56,13 @@ function Slot({ slot, isNew, lineupNames }: {
       {isNew ? <span className="sr-only"> (this pick)</span> : null}
     </li>
   );
+}
+
+/** A starter shows the points he adds; one adding none (a 0-point fill-in) still starts, and a bench pick says so. */
+function CandidateGain({ preview }: { readonly preview: CandidatePreview<Player> }): React.ReactElement {
+  const gain = formatStarterGain(preview);
+  if (gain !== null) return <><em>{gain}</em><span className="sr-only"> starter points</span></>;
+  return startsInLineup(preview) ? <>Starts<span className="sr-only">, no added starter points</span></> : <>Bench<span className="sr-only">, no starter points</span></>;
 }
 
 function Lineup({ preview, candidateId }: { readonly preview: CandidatePreview<Player>; readonly candidateId: string }): React.ReactElement {
@@ -126,8 +132,8 @@ function Ladders({ ranks, candidateName, teamNames }: { readonly ranks: LeagueRa
                     style={{ left: `${String(rankOffset(index + 1, teamCount))}%` }} />
                 ))}
                 <span className="roster-gain" style={{ transform: `translateX(${String(start)}%) scaleX(${String(span / 100)})` }} />
-                <span className="roster-dot-rail" data-dot="now" data-hidden={now === after ? '' : undefined} style={{ transform: `translateX(${String(rankOffset(now, teamCount))}%)` }}><span className="roster-dot roster-dot-now" /></span>
-                <span className="roster-dot-rail" data-dot="after" style={{ transform: `translateX(${String(rankOffset(after, teamCount))}%)` }}><span className="roster-dot roster-dot-after" /></span>
+                <span className="roster-dot-rail" data-dot="now" data-hidden={now === after ? '' : undefined} style={{ transform: `translateX(${String(rankOffset(now, teamCount))}cqi)` }}><span className="roster-dot roster-dot-now" /></span>
+                <span className="roster-dot-rail" data-dot="after" style={{ transform: `translateX(${String(rankOffset(after, teamCount))}cqi)` }}><span className="roster-dot roster-dot-after" /></span>
               </span>
               <span className="roster-rank" aria-hidden="true"><RankChange now={now} after={after} /></span>
             </li>
@@ -177,7 +183,7 @@ function ByeStripView({ preview, candidate, range }: {
 }): React.ReactElement {
   const strip = previewByeStrip(preview, candidate, range);
   return (
-    <section className="roster-block" aria-labelledby="roster-bye-title">
+    <section className="roster-block roster-bye-block" aria-labelledby="roster-bye-title">
       <h3 id="roster-bye-title" className="roster-block-title">Byes</h3>
       <ol className="roster-byes" style={{ '--bye-weeks': String(strip.weeks.length) } as React.CSSProperties}>
         {strip.weeks.map(({ week, out }) => (
@@ -279,9 +285,7 @@ export function RosterNeeds({ subject, decision, playerById, onViewPlayer, note 
               onClick={() => { onViewPlayer(player.id); }}
             >
               <b title={player.name}>{player.name}</b>
-              <span>{player.position} · {startsInLineup(option)
-                ? <><em>+{formatGain(option.gain)}</em><span className="sr-only"> starter points</span></>
-                : <>Bench<span className="sr-only">, no starter points</span></>}</span>
+              <span>{player.position} · <CandidateGain preview={option} /></span>
             </button>
           ))}
         </div>

@@ -73,7 +73,7 @@ export interface CandidatePreview<P extends RosterPlayer = RosterPlayer> {
   readonly after: Lineup<P>;
   /** The slot the candidate takes, or null when he lands on the bench. */
   readonly slotKey: string | null;
-  /** Projected starter points added (never negative: the optimizer only seats him when he helps). */
+  /** Projected starter points added. Zero or negative when he fills an open slot with a 0 or negative projection. */
   readonly gain: number;
 }
 
@@ -85,11 +85,17 @@ export function previewCandidate<P extends RosterPlayer>(roster: readonly P[], c
 }
 
 /**
- * Whether the pick starts: the lineup seats him and its starters score more. Never from a rounded gain, so a
- * 0.3-point upgrade at QB still starts (and still shows its value), while a bench pick never claims one.
+ * Whether the pick starts: the lineup seats him. Slot membership alone, so a 0-point QB filling an open slot still
+ * starts, and a 0.3-point upgrade at QB starts too; a bench pick never does.
  */
-export function startsInLineup(preview: Pick<CandidatePreview, 'slotKey' | 'gain'>): boolean {
-  return preview.slotKey !== null && preview.gain > 0;
+export function startsInLineup(preview: Pick<CandidatePreview, 'slotKey'>): boolean {
+  return preview.slotKey !== null;
+}
+
+/** The starter points a pick adds, as shown: "+12", "+<1" under half a point, or null when he adds none. */
+export function formatStarterGain(preview: Pick<CandidatePreview, 'slotKey' | 'gain'>): string | null {
+  if (!startsInLineup(preview) || preview.gain <= 0) return null;
+  return preview.gain < 0.5 ? '+<1' : `+${Math.round(preview.gain).toLocaleString('en-US')}`;
 }
 
 /** How many of the lens's leaders Roster needs offers as candidates. */

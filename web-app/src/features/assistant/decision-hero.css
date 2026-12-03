@@ -5,7 +5,7 @@
 
 .call-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; min-height: 56px; padding: 8px var(--call-pad); border-bottom: 1px solid var(--color-border); }
 .call-turn { display: contents; }
-.call-turn .draft-turn-banner[data-variant=compact] { min-height: 32px; padding-block: 4px; }
+.call-turn .draft-turn-banner[data-variant=compact] { flex-shrink: 1; max-width: 100%; min-height: 32px; padding-block: 4px; }
 /* Waiting: the context line counts the picks; the banner stays only for its screen-reader announcement. */
 .call-turn .draft-turn-banner[data-state=waiting] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .call-context { color: var(--color-muted-foreground); font-size: var(--text-sm); line-height: calc(20 / 14); font-variant-numeric: tabular-nums; }

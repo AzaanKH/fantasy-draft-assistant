@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_ROSTER_REQUIREMENTS, FLEX_GROUPS, type Position, type RosterRequirements } from '@fantasy-draft/shared/league';
 import { optimizeLineupUtility } from '@fantasy-draft/shared/draft';
-import { buildByeStrip, buildLineup, byeWindow, computeLeagueRanks, ordinal, previewByeStrip, previewCandidate, rankOffset, rankedPositions, shortName, type RosterPlayer } from './roster-needs';
+import { buildByeStrip, buildLineup, byeWindow, computeLeagueRanks, formatStarterGain, ordinal, previewByeStrip, previewCandidate, startsInLineup, rankOffset, rankedPositions, shortName, type RosterPlayer } from './roster-needs';
 
 const LEAGUE: RosterRequirements = {
   ...DEFAULT_ROSTER_REQUIREMENTS,
@@ -55,6 +55,29 @@ describe('previewCandidate', () => {
     const preview = previewCandidate([p('TE', 150)], p('TE', 100), { ...LEAGUE, FLEX: { starters: 0, eligiblePositions: [] } });
     expect(preview.slotKey).toBeNull();
     expect(preview.gain).toBe(0);
+    expect(startsInLineup(preview)).toBe(false);
+    expect(formatStarterGain(preview)).toBeNull();
+  });
+
+  it('starts a 0-point player who fills an open slot, with no gain figure', () => {
+    const preview = previewCandidate([], p('QB', 0), LEAGUE);
+    expect(preview.slotKey).toBe('QB-0');
+    expect(preview.gain).toBe(0);
+    expect(startsInLineup(preview)).toBe(true);
+    expect(formatStarterGain(preview)).toBeNull();
+  });
+
+  it('starts a negative-projection player who fills an open slot, never as "+<1"', () => {
+    const preview = previewCandidate([], p('QB', -3), LEAGUE);
+    expect(preview.slotKey).toBe('QB-0');
+    expect(preview.gain).toBeLessThanOrEqual(0);
+    expect(startsInLineup(preview)).toBe(true);
+    expect(formatStarterGain(preview)).toBeNull();
+  });
+
+  it('shows a sub-point gain as "+<1" and a larger one rounded', () => {
+    expect(formatStarterGain(previewCandidate([p('QB', 300.3)], p('QB', 300.6), LEAGUE))).toBe('+<1');
+    expect(formatStarterGain(previewCandidate([p('WR', 200)], p('WR', 1180.4), LEAGUE))).toBe('+1,180');
   });
 });
 
