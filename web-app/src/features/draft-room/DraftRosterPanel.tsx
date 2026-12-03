@@ -5,6 +5,7 @@ import * as React from 'react';
 import { PlayerHeadshot } from '@/components/PlayerHeadshot';
 import { SkeletonText } from '@/components/skeletons';
 import { usePlayerDataQuery } from '@/hooks/usePlayerData';
+import { formatBye } from '@/lib/player-status';
 import { getRosterSlots } from './roster-slots';
 import { useDraftSessionKey, useJustAdded, useLandedPick } from './usePickLanded';
 
@@ -67,7 +68,7 @@ export function DraftRosterPanel(): React.ReactElement {
               const pick = slot.playerId ? pickByPlayerId.get(slot.playerId) : undefined;
               const name = player?.name ?? pick?.playerName;
               const position = player?.position ?? pick?.position;
-              const details = player ? `${player.team} · Bye ${String(player.byeWeek)}` : null;
+              const details = player ? `${player.team} · Bye ${formatBye(player.byeWeek)}` : null;
               return (
                 <li key={`${slot.label}-${String(index)}`} className="draft-roster-slot" data-just-filled={slot.playerId && slot.playerId === justFilledId ? '' : undefined}>
                   <span className="draft-slot-badge" data-slot-label={slot.label}>{slot.label}</span>

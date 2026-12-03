@@ -2,7 +2,7 @@ import { asRank } from '@fantasy-draft/shared/units';
 import { describe, expect, it } from 'vitest';
 
 import {
-  buildOverallBands, buildPositionTiers, countAvailableByTier, findBiggestCliff, findNextPickMark, formatTierScarcity, formatTierStatus,
+  buildOverallBands, buildPositionTiers, CLIFF_MIN_POINTS, CLIFF_STANDOUT_RATIO, countAvailableByTier, describeNoTierMatches, findBiggestCliff, findNextPickMark, formatTierRange, formatTierScarcity, formatTierStatus,
   getTierStatus, isTierDepleted, tierDropPoints, tierKey, type SurvivalLookup, type TierPlayer,
 } from './assistant-tiers';
 
@@ -170,6 +170,45 @@ describe('findBiggestCliff', () => {
 
   it('is null with no positive drop ahead, and has no comparison when one position has a drop', () => {
     expect(findBiggestCliff([{ position: 'QB', activeTier: 1, activeDrop: 0 }, { position: 'RB', activeTier: null, activeDrop: null }])).toBeNull();
-    expect(findBiggestCliff([{ position: 'QB', activeTier: 1, activeDrop: 5 }])).toEqual({ position: 'QB', tier: 1, points: 5, othersMax: null });
+    expect(findBiggestCliff([{ position: 'QB', activeTier: 1, activeDrop: 14 }])).toEqual({ position: 'QB', tier: 1, points: 14, othersMax: null });
+    expect(findBiggestCliff([{ position: 'QB', activeTier: 1, activeDrop: 0 }, { position: 'RB', activeTier: 2, activeDrop: 0 }])).toBeNull();
+  });
+
+  it('counts a flat position as one a smaller drop stands out against', () => {
+    const board = (qb: number, rb: number) => findBiggestCliff([{ position: 'QB', activeTier: 3, activeDrop: qb }, { position: 'RB', activeTier: 2, activeDrop: rb }]);
+    expect(board(5, 0)).toEqual({ position: 'QB', tier: 3, points: 5, othersMax: 0 });
+    expect(board(4, 0)).toBeNull();
+    // With no other position to compare against, only a drop big on its own is a cliff.
+    expect(findBiggestCliff([{ position: 'QB', activeTier: 3, activeDrop: 5 }, { position: 'RB', activeTier: null, activeDrop: null }])).toBeNull();
+    expect(findBiggestCliff([{ position: 'QB', activeTier: 3, activeDrop: CLIFF_MIN_POINTS }])).toMatchObject({ points: CLIFF_MIN_POINTS, othersMax: null });
+  });
+
+  it(`shows a drop of ${String(CLIFF_MIN_POINTS)}+ points, or one ${String(CLIFF_STANDOUT_RATIO)}x the others, never noise`, () => {
+    const board = (qb: number, rb: number) => findBiggestCliff([{ position: 'QB', activeTier: 3, activeDrop: qb }, { position: 'RB', activeTier: 2, activeDrop: rb }]);
+    // Worst-case board: every drop is a few points, so there is no cliff to call.
+    expect(board(3, 3)).toBeNull();
+    expect(board(4, 1)).toBeNull();
+    expect(findBiggestCliff([{ position: 'QB', activeTier: 1, activeDrop: 5 }])).toBeNull();
+    expect(board(CLIFF_MIN_POINTS, CLIFF_MIN_POINTS - 1)).toMatchObject({ position: 'QB', points: CLIFF_MIN_POINTS });
+    expect(board(8, 4)).toMatchObject({ position: 'QB', points: 8, othersMax: 4 });
+    expect(board(8, 5)).toBeNull();
+  });
+});
+
+describe('formatTierRange', () => {
+  it('collapses drafted-out tiers into runs, with a plural for more than one', () => {
+    expect(formatTierRange([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11])).toBe('Tiers 1–11');
+    expect(formatTierRange([3])).toBe('Tier 3');
+    expect(formatTierRange([4, 1, 2])).toBe('Tiers 1–2, 4');
+    expect(formatTierRange([1, 3])).toBe('Tiers 1, 3');
+  });
+});
+
+describe('describeNoTierMatches', () => {
+  it('names why the sheet is empty instead of asking to clear a search that is not there', () => {
+    expect(describeNoTierMatches([], 'ALL', '')).toBe('No players loaded yet.');
+    expect(describeNoTierMatches([{ position: 'WR' }], 'K', '')).toBe('No Ks in these rankings.');
+    expect(describeNoTierMatches([{ position: 'WR' }], 'DEF', '')).toBe('No defenses in these rankings.');
+    expect(describeNoTierMatches([{ position: 'WR' }], 'WR', 'zz')).toBe('No matching players. Clear the search or choose another position.');
   });
 });

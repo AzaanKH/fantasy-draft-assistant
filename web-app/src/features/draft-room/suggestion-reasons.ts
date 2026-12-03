@@ -12,7 +12,7 @@ import {
   type TakeOrWaitDecision,
 } from '@fantasy-draft/shared/draft';
 import type { StatusTone } from '@/components/InjuryTag';
-import { getPlayerAdp } from '@/lib/player-status';
+import { getPlayerAdp, isKnownBye } from '@/lib/player-status';
 import { formatGapToTop, GAP_BASIS, type GapToTop } from './suggestion-separation';
 
 /** ADP minus expert rank beyond which the market is meaningfully out of line (matches the pool's vs ADP colors). */
@@ -73,7 +73,8 @@ export function getSuggestionReasonChips({ recommendation, player, needs, roster
     if (gap >= MARKET_GAP) chips.push({ key: 'value', label: `Value +${String(gap)}`, tone: 'ok', detail: `Drafters take this player ${String(gap)} spots later than experts rank them.` });
     else if (gap <= -MARKET_GAP) chips.push({ key: 'reach', label: `Reach ${String(gap)}`, tone: 'neutral', detail: `Drafters take this player ${String(-gap)} spots earlier than experts rank them.` });
   }
-  if (player) {
+  // Two unknown byes (0) are not a clash.
+  if (player && isKnownBye(player.byeWeek)) {
     const clash = rosteredPlayers.find((rostered) => rostered.id !== player.id && rostered.position === player.position && rostered.byeWeek === player.byeWeek);
     if (clash) chips.push({ key: 'bye-conflict', label: 'Bye conflict', tone: 'warn', detail: `Shares bye week ${String(player.byeWeek)} with ${clash.name}.` });
   }

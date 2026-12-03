@@ -1,9 +1,10 @@
 import { asProbability, asRank, asVor } from '@fantasy-draft/shared/units';
 import type { PositionNeed, Recommendation, RecommendationDecisionFactors } from '@fantasy-draft/shared/draft';
-import type { Position } from '@fantasy-draft/shared/league';
+import { DEFAULT_ROSTER_REQUIREMENTS, type Position } from '@fantasy-draft/shared/league';
 import { describe, expect, it } from 'vitest';
 import type { NextPickAvailability } from '@/lib/next-pick-availability';
 import { getDisagreeingLens, getHeroReason, getHeroStats, getSkipRow, getSkipRowLabel, shortPlayerName } from './decision-hero';
+import { previewCandidate, startsInLineup, visiblePlayerNames, type RosterPlayer } from './roster-needs';
 
 function rec(playerId: string, position: Position = 'WR', diagnostics: Partial<NonNullable<Recommendation['diagnostics']>> = {}): Recommendation {
   return {
@@ -107,7 +108,25 @@ describe('shortPlayerName', () => {
   it('uses the last name, skipping suffixes, and keeps a defense whole', () => {
     expect(shortPlayerName('Malik Hart')).toBe('Hart');
     expect(shortPlayerName('Marvin Harrison Jr.')).toBe('Harrison');
+    expect(shortPlayerName('Kenneth Walker III')).toBe('Walker');
     expect(shortPlayerName('Houston Texans', 'DEF')).toBe('Houston Texans');
+  });
+
+  it('keeps surname particles and falls back to the full name when the surname is on screen twice', () => {
+    expect(shortPlayerName('Amon-Ra St. Brown')).toBe('St. Brown');
+    expect(shortPlayerName('Amon-Ra St. Brown', 'WR', ['A.J. Brown'])).toBe('St. Brown');
+    expect(shortPlayerName('Amon-Ra St. Brown', 'WR', ['Equanimeous St. Brown'])).toBe('Amon-Ra St. Brown');
+    expect(shortPlayerName('Brian Moore', 'QB', ['DeVonta Moore', 'Tank Moore'])).toBe('Brian Moore');
+  });
+
+  it('checks every name Roster needs shows, not just the four cards', () => {
+    const board = ['Kyren Williams', 'B', 'C', 'D', 'Javonte Williams', 'F'].map((playerName) => ({ playerName }));
+    // The fifth candidate shares the leader's surname: the call keeps the full name.
+    expect(shortPlayerName('Kyren Williams', 'RB', visiblePlayerNames(board, 4))).toBe('Kyren Williams');
+    // So does a player Roster needs previews from outside the candidates.
+    const leaders = ['Kyren Williams', 'B', 'C', 'D', 'E'].map((playerName) => ({ playerName }));
+    expect(shortPlayerName('Kyren Williams', 'RB', visiblePlayerNames(leaders, 4))).toBe('Williams');
+    expect(shortPlayerName('Kyren Williams', 'RB', visiblePlayerNames(leaders, 4, 'Jameson Williams'))).toBe('Kyren Williams');
   });
 });
 
@@ -188,6 +207,58 @@ describe('getHeroReason', () => {
     // A FLEX it can fill still counts; one it cannot does not.
     expect(getHeroReason(withFactors(moved('rosterFit')), 'best-pick', null, need({ flexSlotsFilled: 0 }))).toBe('Fills your open FLEX spot');
     expect(getHeroReason(withFactors(moved('rosterFit')), 'best-pick', null, need({ flexSlotsFilled: 0, isFlexEligible: false }))).toBe('Projects +60 points over a fill-in RB, #47 overall');
+  });
+
+  it('uses depth wording when the pick sits on the bench, so it never contradicts Roster needs', () => {
+    // Every starter filled: Roster needs shows "Bench" for this pick, so no "+60 over a fill-in" line or stat.
+    expect(getHeroReason(withFactors(moved('leagueValue')), 'best-pick', null, need(), false)).toBe('Adds RB depth: you have 0 of 2 backups');
+    const stocked = withFactors((factors) => ({ ...factors, depthValue: { ...factors.depthValue, reserveCount: 3, targetReserveCount: 2 } }));
+    expect(getHeroReason(stocked, 'best-pick', null, need(), false)).toBe('Adds RB depth behind your starters');
+    // A deciding factor that holds either way still leads, and a pick that does start keeps its value line.
+    expect(getHeroReason(withFactors(moved('draftTiming')), 'best-pick', null, need(), false)).toBe('Waiting until 3.05 costs about 17 points');
+    expect(getHeroReason(withFactors(moved('leagueValue')), 'best-pick', null, need(), true)).toBe('Projects +60 points over a fill-in RB in your scoring');
+    expect(getHeroStats(withFactors(), { kind: 'unestimated' }, false).map((stat) => stat.key)).toEqual(['tier']);
+    expect(getHeroStats(withFactors(), { kind: 'unestimated' }, true).map((stat) => stat.key)).toEqual(['value', 'tier']);
+  });
+
+  it('treats a sub-point upgrade that takes a starting slot as a starter, not a bench pick', () => {
+    // 300.3 → 300.6 at QB: the candidate takes QB-0 and the total reads 300 → 301, though the gain rounds to 0.
+    const player = (id: string, projectedPoints: number): RosterPlayer => ({ id, name: id, position: 'QB', projectedPoints, ceilingScore: 0, byeWeek: 7 });
+    const preview = previewCandidate([player('incumbent', 300.3)], player('candidate', 300.6), DEFAULT_ROSTER_REQUIREMENTS);
+    expect(preview.slotKey).toBe('QB-0');
+    expect(Math.round(preview.gain)).toBe(0);
+    expect(startsInLineup(preview)).toBe(true);
+    const qb = { ...withFactors(moved('leagueValue')), position: 'QB' as const };
+    expect(getHeroReason(qb, 'best-pick', null, need({ position: 'QB' }), startsInLineup(preview))).toBe('Projects +60 points over a fill-in QB in your scoring');
+    expect(getHeroStats(qb, { kind: 'unestimated' }, startsInLineup(preview)).map((stat) => stat.key)).toEqual(['value', 'tier']);
+    // The incumbent he displaces is the bench pick: no slot, no gain.
+    expect(startsInLineup(previewCandidate([player('candidate', 300.6)], player('incumbent', 300.3), DEFAULT_ROSTER_REQUIREMENTS))).toBe(false);
+  });
+
+  it('treats a 0-point or negative pick filling an open slot as a starter, as the lineup seats him', () => {
+    // The recommendation carries the same projection and value as the lineup player, so the hero's numbers are checked too.
+    // Zero value is stated as 0; a negative one is left out and the line falls through: never a positive claim, never depth wording.
+    for (const [projectedPoints, vor, shownValue, shownReason] of [
+      [0, 0, '0', 'Projects 0 points over a fill-in QB in your scoring'],
+      [-3, -3, undefined, "Best Pick's top choice, #47 overall"],
+    ] as const) {
+      const preview = previewCandidate([], { id: 'qb', name: 'qb', position: 'QB', projectedPoints, ceilingScore: 0, byeWeek: 7 }, DEFAULT_ROSTER_REQUIREMENTS);
+      expect(preview.slotKey).toBe('QB-0');
+      expect(startsInLineup(preview)).toBe(true);
+      const base = withFactors(moved('leagueValue'));
+      if (!base.diagnostics) throw new Error('the fixture always carries diagnostics');
+      const qb = { ...base, position: 'QB' as const, diagnostics: { ...base.diagnostics, projectedPoints, valueOverReplacement: asVor(vor) } };
+      expect(getHeroReason(qb, 'best-pick', null, need({ position: 'QB' }), startsInLineup(preview))).toBe(shownReason);
+      expect(getHeroStats(qb, { kind: 'unestimated' }, startsInLineup(preview)).find((stat) => stat.key === 'value')?.value).toBe(shownValue);
+    }
+  });
+
+  it('leaves a negative value over a fill-in out of the line and the stats', () => {
+    const late = rec('a', 'WR', { valueOverReplacement: asVor(-109) });
+    expect(getHeroStats(late, estimate(0.6)).map((stat) => stat.key)).toEqual(['gone', 'tier']);
+    expect(getHeroReason(late, 'best-pick')).toBe("Best Pick's top choice, #1 overall");
+    // Rounds to 0: still a fact worth showing.
+    expect(getHeroStats(rec('a', 'WR', { valueOverReplacement: asVor(-0.4) }), estimate(0.6)).find((stat) => stat.key === 'value')?.value).toBe('0');
   });
 
   it('states the same value over a fill-in as the stat beside it', () => {

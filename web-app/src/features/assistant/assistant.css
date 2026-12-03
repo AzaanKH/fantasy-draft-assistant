@@ -16,12 +16,14 @@
   /* Tier rows: rank, name, flag, %, queue. The rank always shows (a cheat sheet is read by number) and the name never
      drops below 120px. A column's floor is the row's own minimum (four 3px gaps, 3px padding a side), so rows never
      overflow it; Overall adds its 24px position tag and a 4px gap. */
-  --tier-name-min: 120px; --tier-rank-width: 20px; --tier-flag-width: 18px; --tier-value-width: 28px; --tier-queue-width: 18px;
+  /* The % cell holds "63%" at the user's font size: 28px at the default, wider when text is enlarged (rem, not px). */
+  --tier-name-min: 120px; --tier-rank-width: 20px; --tier-flag-width: 18px; --tier-value-width: max(28px, 1.75rem); --tier-queue-width: 18px;
   --tier-cell-gap: 3px; --tier-row-pad: 3px; --tier-sheet-gap: 4px;
   --tier-column-min: calc(var(--tier-rank-width) + var(--tier-name-min) + var(--tier-flag-width) + var(--tier-value-width) + var(--tier-queue-width) + 4 * var(--tier-cell-gap) + 2 * var(--tier-row-pad));
   --tier-overall-column-min: calc(var(--tier-column-min) + 28px);
   /* The tier analysis: narrower on laptops so four whole columns stay beside it (1280-1440), 360px above. */
-  --rec-tier-drawer-width: clamp(320px, 25vw, 360px); display: grid; gap: 12px; color: var(--color-foreground); }
+  /* One shrinkable track: no child's min-content (a long label at a large font size) can widen the page. */
+  --rec-tier-drawer-width: clamp(320px, 25vw, 360px); display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; color: var(--color-foreground); }
 .rec-muted { color: var(--color-muted-foreground); font-size: var(--text-xs); line-height: 18px; }
 .rec-accent { color: var(--color-primary); font-weight: 600; }
 .rec-attention { color: var(--color-warning); }
@@ -40,7 +42,7 @@
 
 /* The bar under the decision hero: the view tabs and sync status. The tabs' underline sits on the bar's own bottom edge. */
 .rec-context { display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px; min-height: 52px; padding: 0 12px 0 16px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-card); }
-.rec-context > .rec-view-tabs { align-self: stretch; margin-bottom: -1px; border-bottom: 0; }
+.rec-context > .rec-view-tabs { align-self: stretch; min-width: 0; max-width: 100%; margin-bottom: -1px; border-bottom: 0; }
 .rec-context > .rec-view-tabs button { min-height: 50px; font-size: var(--text-base); }
 .rec-context-status { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-left: auto; }
 .rec-sync { display: inline-flex; align-items: center; gap: 8px; font-size: var(--text-sm); }
@@ -49,13 +51,15 @@
 .rec-sync[data-sync=warn] .rec-sync-dot { background: var(--color-warning); }
 .rec-sync[data-sync=lost] { color: var(--color-danger); font-weight: 600; }
 .rec-sync[data-sync=lost] .rec-sync-dot { background: var(--color-danger); }
-.rec-lens { display: inline-flex; padding: 2px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface-inset); }
+/* Wraps only when its three labels cannot share a row (a large font size on a phone). */
+.rec-lens { display: inline-flex; flex-wrap: wrap; max-width: 100%; padding: 2px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface-inset); }
 .rec-lens button { min-height: 34px; padding: 0 12px; border-radius: var(--radius-xs); color: var(--color-muted-foreground); font-size: var(--text-sm); font-weight: 600; }
 .rec-lens button[aria-pressed=true] { background: var(--color-surface-raised); color: var(--color-foreground); }
 
-.rec-layout { display: grid; gap: 16px; align-items: start; }
+.rec-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
 /* Components inside size to the main column, which the side column narrows, rather than to the viewport. */
-.rec-main { display: grid; gap: 12px; align-content: start; min-width: 0; container: rec-main / inline-size; }
+/* One shrinkable track, so no child's one-line minimum (a large font size) widens the cards and list past it. */
+.rec-main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-content: start; min-width: 0; container: rec-main / inline-size; }
 .rec-side { display: grid; gap: 16px; align-content: start; align-items: start; min-width: 0; }
 .rec-side-summary { display: none; }
 @media (min-width: 1100px) {
@@ -76,7 +80,7 @@
      line names a third team only when it fits), so nothing is cut off or hidden behind a hover. */
   .rec-side-summary { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: 18px 16px; align-content: center; column-gap: 8px; height: var(--rec-side-summary-height); padding: 0 6px 0 12px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-card); font-size: var(--text-xs); }
   .rec-side-summary:not([data-has-needs]) { grid-template-rows: 18px; }
-  .rec-side-summary-line { grid-column: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 18px; }
+  .rec-side-summary-line { position: relative; grid-column: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 18px; }
   /* The needs take the strip's whole first line; the note shares the second with the button. */
   .rec-side-summary-needs { grid-column: 1 / -1; grid-row: 1; color: var(--color-foreground); }
   .rec-side-summary-note { grid-row: 2; line-height: 16px; }
@@ -264,6 +268,8 @@
 .rec-filters button[aria-pressed=true] { border-color: var(--color-foreground); background: var(--color-foreground); color: var(--color-background); }
 .rec-sort { display: flex; align-items: center; gap: 8px; margin-left: auto; }
 .rec-pool-more { display: flex; justify-content: center; margin-top: 12px; }
+/* "Show 36 more players" wraps at a large font size rather than holding the pool (and the page) to its one line. */
+.rec-pool-more > [data-slot=button] { max-width: 100%; height: auto; min-height: 2rem; white-space: normal; }
 
 @media (max-width: 520px) {
   .rec-candidate-head, .rec-candidate { grid-template-columns: 24px minmax(0, 1fr) 44px 64px 36px; gap: 6px; }
@@ -302,7 +308,7 @@
 .rec-tier-nextpick { display: flex; align-items: center; gap: 6px; padding: 3px 8px; border-block: 1px solid var(--color-primary); background: var(--color-primary-subtle); color: var(--color-primary); font-size: var(--text-2xs); line-height: 16px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; }
 .rec-tier-nextpick[data-standalone] { margin-bottom: 8px; border: 1px solid var(--color-primary); border-radius: var(--radius-sm); }
 /* Inside a tier the first likely row draws the marker as its own first grid row; the row's text already says it. */
-.rec-tier-row[data-next-pick] { height: auto; grid-template-rows: auto 30px; }
+.rec-tier-row[data-next-pick] { grid-template-rows: auto minmax(30px, auto); }
 .rec-tier-row[data-next-pick]::before { content: attr(data-next-pick); content: attr(data-next-pick) / ""; grid-column: 1 / -1; margin-inline: calc(-1 * var(--tier-row-pad)); padding: 3px 8px; border-block: 1px solid var(--color-primary); background: var(--color-primary-subtle); color: var(--color-primary); font-size: var(--text-2xs); line-height: 16px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; }
 .rec-tier-nextpick svg { flex: none; width: 12px; height: 12px; }
 /* Names the row number's source (ECR), aligned over the rows' own rank and availability cells. */
@@ -319,7 +325,7 @@
 /* Compact cheat-sheet rows (30px): rank, name and team on one line, flags, availability, queue. */
 .rec-tier-column { --tier-identity-min: var(--tier-name-min); }
 .rec-tier-column[data-key=OVERALL] { --tier-identity-min: calc(var(--tier-name-min) + 28px); }
-.rec-tier-row { display: grid; grid-template-columns: var(--tier-rank-width) minmax(var(--tier-identity-min), 1fr) var(--tier-flag-width) var(--tier-value-width) var(--tier-queue-width); align-items: center; gap: var(--tier-cell-gap); height: 30px; padding: 0 var(--tier-row-pad); border-bottom: 1px solid color-mix(in srgb, var(--color-border) 60%, transparent); font-size: var(--text-xs); transition: background-color var(--motion-duration-feedback) ease; }
+.rec-tier-row { display: grid; grid-template-columns: var(--tier-rank-width) minmax(var(--tier-identity-min), 1fr) var(--tier-flag-width) var(--tier-value-width) var(--tier-queue-width); align-items: center; gap: var(--tier-cell-gap); min-height: 30px; padding: 0 var(--tier-row-pad); border-bottom: 1px solid color-mix(in srgb, var(--color-border) 60%, transparent); font-size: var(--text-xs); transition: background-color var(--motion-duration-feedback) ease; }
 @media (hover: hover) and (pointer: fine) { .rec-tier-row:not([data-drafted=true]):hover { background: color-mix(in srgb, var(--tier-color, var(--color-muted-foreground)) 12%, transparent); } }
 .rec-tier-identity { display: flex; min-width: 0; align-items: center; gap: 4px; height: 100%; text-align: left; border-radius: var(--radius-xs); }
 .rec-tier-identity .rec-candidate-name { flex: 0 1 auto; min-width: var(--tier-name-min); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-xs); }
@@ -328,7 +334,8 @@
    position tag, so their thresholds sit 30px higher. */
 .rec-tier-identity > .rec-tier-team, .rec-tier-identity > .rec-accent { flex-shrink: 1; min-width: 0; overflow: hidden; }
 .rec-tier-column { container: rec-tier-column / inline-size; }
-.rec-tier-flags .status-chip { min-width: 16px; max-width: var(--tier-flag-width); padding-inline: 2px; overflow: hidden; }
+/* The chip is as wide as its label: "LIM" (about 20px) runs into the 3px gap before the 18px slot, never clipped. */
+.rec-tier-flags .status-chip { flex-shrink: 0; min-width: 16px; padding-inline: 1px; }
 @container rec-tier-column (max-width: 299px) {
   .rec-tier-column:not([data-key=OVERALL]) .rec-tier-identity > .rec-accent { display: none; }
   .rec-tier-column:not([data-key=OVERALL]) .rec-tier-row[data-best] .rec-candidate-name { color: var(--color-primary); }

@@ -10,7 +10,7 @@ import { SkeletonBlock, SkeletonText } from '@/components/skeletons';
 import { Button } from '@/components/ui/button';
 import { formatTierScarcity, SCARCE_TIER_REMAINING } from '@/features/assistant/assistant-tiers';
 import type { DraftActionStatus } from '@/hooks/useDraftPlayerAction';
-import { formatAdp, formatPositionRank, getPlayerAdp } from '@/lib/player-status';
+import { formatAdp, formatBye, formatPositionRank, getPlayerAdp } from '@/lib/player-status';
 import { getPlayerRisk } from '@/lib/player-risk';
 import { cn } from '@/lib/utils';
 import { POOL_ACTIVE_HINT_ID, poolCellId, poolRowId } from './usePoolKeyboard';
@@ -108,7 +108,7 @@ export const DraftPlayerPoolRow = React.memo(function DraftPlayerPoolRow({
             <RiskChip player={player} minimum="elevated" />
           </div>
           <div className="draft-pool-meta">
-            <PositionLabel position={player.position} /> · {player.team}<span className="draft-pool-meta-bye"> · Bye {String(player.byeWeek)}</span>
+            <PositionLabel position={player.position} /> · {player.team}<span className="draft-pool-meta-bye"> · Bye {formatBye(player.byeWeek)}</span>
             {tierRemaining !== undefined && player.tier > 0 ? (
               <> · <span className="draft-pool-scarcity" data-scarce={tierRemaining <= SCARCE_TIER_REMAINING || undefined}>
                 {formatTierScarcity(player.position, player.tier, tierRemaining)}
@@ -119,7 +119,7 @@ export const DraftPlayerPoolRow = React.memo(function DraftPlayerPoolRow({
       </div>
       <div role="gridcell" data-col="pos" className="draft-pool-extra draft-pool-number">{formatPositionRank(player)}</div>
       <div role="gridcell" data-col="adp" className="draft-pool-extra draft-pool-number">{formatAdp(adp)}</div>
-      <div role="gridcell" data-col="bye" className="draft-pool-extra draft-pool-number">{String(player.byeWeek)}</div>
+      <div role="gridcell" data-col="bye" className="draft-pool-extra draft-pool-number">{formatBye(player.byeWeek)}</div>
       <div role="gridcell" data-col="inj" className="draft-pool-extra draft-pool-status"><InjuryTag status={player.newsStatus} placeholder="—" /></div>
       <div role="gridcell" data-col="vsadp" className={cn('draft-pool-extra draft-pool-number', player.valueScore >= 5 ? 'is-value' : player.valueScore <= -5 ? 'is-reach' : undefined)}>
         {adp === null ? '—' : formatSignedNumber(player.valueScore, 0)}

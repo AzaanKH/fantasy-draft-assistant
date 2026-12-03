@@ -12,7 +12,7 @@ import { describeMissingAvailability, formatAvailabilityPercent, getNextPickAvai
 import { useAssistantData } from './AssistantDataContext';
 import { useSearchShortcut } from './useSearchShortcut';
 import {
-  buildOverallBands, buildPositionTiers, countLikelyAvailable, findBiggestCliff, findNextPickMark, formatTierStatus, getTierStatus, isTierDepleted,
+  buildOverallBands, buildPositionTiers, countLikelyAvailable, findBiggestCliff, describeNoTierMatches, findNextPickMark, formatTierRange, formatTierStatus, getTierStatus, isTierDepleted,
   type NextPickMark, type OverallBand, type PositionTierGroup, type SurvivalLookup, type TierCliff, type TierGroup, type TierPlayer,
 } from './assistant-tiers';
 
@@ -91,7 +91,7 @@ function CliffBanner({ cliff }: { readonly cliff: TierCliff }): React.ReactEleme
       <span>
         <b>Biggest cliff: {cliff.position} after Tier {String(cliff.tier)}</b>
         <span className="sr-only">, {String(cliff.points)} projected points</span>
-        {cliff.othersMax !== null ? <span className="rec-muted"> · Other positions drop {String(cliff.othersMax)} pts or less</span> : null}
+        {cliff.othersMax !== null ? <span className="rec-muted"> · {cliff.othersMax === 0 ? 'Other positions stay flat' : `Other positions drop ${String(cliff.othersMax)} pts or less`}</span> : null}
       </span>
     </div>
   );
@@ -230,7 +230,8 @@ function getTierFlag(detail: Player | undefined, drafted: boolean): TierFlagInfo
   const elevatedRisk = risk && risk.level !== 'low' ? risk : null;
   if (!injury && !elevatedRisk) return null;
   return {
-    label: `${injury ? injury.abbreviation : '!'}${injury && elevatedRisk ? '+' : ''}`,
+    // One mark in the 18px slot: injury wins; combined risk stays in the detail (its tooltip and description).
+    label: injury ? injury.abbreviation : '!',
     tone: injury ? injury.tone : elevatedRisk?.level === 'high' ? 'bad' : 'warn',
     detail: [injury?.label, elevatedRisk?.detail].filter(Boolean).join('. '),
   };
@@ -495,8 +496,9 @@ export function PositionTiersView({
               >
                 <span>{position === 'ALL' ? 'All' : position}</span>
                 {position === 'ALL' ? <span className="sr-only"> (QB, RB, WR and TE)</span> : null}
-                {need ? <small aria-hidden="true">{String(need.startersFilled)}/{String(need.startersNeeded)}</small> : null}
-                {position === 'ALL' ? null : <span className="sr-only">, {String(need?.startersFilled ?? 0)} of {String(need?.startersNeeded ?? 0)} starters filled</span>}
+                {/* A position the league doesn't start (DEF in many leagues) has no count: "0/0" says nothing. */}
+                {need && need.startersNeeded > 0 ? <small aria-hidden="true">{String(need.startersFilled)}/{String(need.startersNeeded)}</small> : null}
+                {position === 'ALL' || !need || need.startersNeeded === 0 ? null : <span className="sr-only">, {String(need.startersFilled)} of {String(need.startersNeeded)} starters filled</span>}
               </button>
             );
           })}
@@ -546,7 +548,7 @@ export function PositionTiersView({
                     {column.activeTier === null
                       ? column.position ? 'All tiers are drafted.' : 'All ranked players are drafted.'
                       : column.position
-                        ? `Tier ${column.exhaustedTiers.join(', ')} drafted. Showing Tier ${String(column.activeTier)} onward.`
+                        ? `${formatTierRange(column.exhaustedTiers)} drafted. Showing Tier ${String(column.activeTier)} onward.`
                         : `${String(column.exhaustedTiers.length)} ${column.exhaustedTiers.length === 1 ? 'band' : 'bands'} drafted.`}
                   </p>
                 ) : null}
@@ -556,7 +558,7 @@ export function PositionTiersView({
                   <div className="rec-tier-more">
                     {hidden > 0 ? (
                       <button type="button" className="rec-text-button" onClick={() => { setPages(column.key, pages + 1); }}>
-                        Show {String(Math.min(hidden, TIER_PAGE_SIZE))} more{hidden > TIER_PAGE_SIZE ? ` of ${String(hidden)}` : ''}
+                        Show {String(Math.min(hidden, TIER_PAGE_SIZE))} more{hidden > TIER_PAGE_SIZE ? ` of ${hidden.toLocaleString('en-US')}` : ''}
                       </button>
                     ) : null}
                     {pages > 0 ? (
@@ -582,7 +584,7 @@ export function PositionTiersView({
             <button type="button" className="rec-text-button" onClick={() => { setShowDrafted(true); }}>Show drafted</button>
           </p>
         ) : (
-          <p className="rec-empty" role="status">No matching players. Clear the search or choose another position.</p>
+          <p className="rec-empty" role="status">{describeNoTierMatches(players, filter, deferredQuery)}</p>
         )
       )}
     </section>
