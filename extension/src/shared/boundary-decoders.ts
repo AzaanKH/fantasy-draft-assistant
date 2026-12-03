@@ -1,5 +1,5 @@
 import { Schema } from 'effect';
-import { decodeDraftSyncSnapshot, decodeEspnDraftSnapshot } from '@fantasy-draft/shared/catalog';
+import { decodeDraftSyncSnapshot, decodeEspnDraftSnapshot, playerNameSchema, teamNameSchema } from '@fantasy-draft/shared/catalog';
 
 function openStruct<const Fields extends Schema.Struct.Fields>(fields: Fields) {
   return Schema.StructWithRest(Schema.Struct(fields), [Schema.Record(Schema.String, Schema.Unknown)]);
@@ -12,8 +12,8 @@ function boundarySchema<A>(decode: (value: unknown) => A): Schema.declare<A> {
 }
 
 const detectedPick = openStruct({
-  playerName: Schema.String,
-  teamName: Schema.String,
+  playerName: playerNameSchema,
+  teamName: teamNameSchema,
   position: Schema.optional(Schema.String),
   /** Pick number in round.pick format, such as 1.5 for round 1, pick 5. */
   pickNumber: Schema.optional(Schema.String),

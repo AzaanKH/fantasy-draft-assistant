@@ -3,6 +3,9 @@ export {
   MAX_DRAFT_ROUNDS,
   MAX_DRAFT_PICKS,
   MAX_ROSTER_SPOTS,
+  MAX_PLAYER_NAME_LENGTH,
+  MAX_TEAM_NAME_LENGTH,
+  clampName,
   isBoundedInteger,
   isDraftSize,
 } from '../limits.js';

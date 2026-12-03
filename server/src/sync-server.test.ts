@@ -1,5 +1,6 @@
 import { fixtureFetchJson, type FixtureFetchJson } from './__fixtures__/fetch-json.js';
 import { decodeDraftSyncSnapshot, decodeDraftSyncUpdate } from '@fantasy-draft/shared/catalog';
+import { MAX_PLAYER_NAME_LENGTH } from '@fantasy-draft/shared/units';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Effect, ManagedRuntime } from 'effect';
 import { TestClock } from 'effect/testing';
@@ -178,25 +179,38 @@ describe('createSyncServer', () => {
     expect(settingsRequests).toBe(2);
   });
 
-  it.each([
-    ['sleeper', 'name'], ['sleeper', 'id'], ['yahoo', 'name'], ['yahoo', 'id'],
-  ] as const)('rejects oversized normalized %s player %s before publication', async (provider, field) => {
-    let invalid = provider === 'yahoo' && field === 'name';
+  it.each(['sleeper', 'yahoo'] as const)('clamps an oversized %s player name instead of failing the sync', async (provider) => {
+    const fixtureFetch = provider === 'sleeper' ? createMockFetchJson() : createYahooMockFetchJson();
+    const server = createSyncServer({ pollIntervalMs: 60_000, fetchJson: async (url, signal, init) => {
+      if (provider === 'sleeper' && url.endsWith('/picks')) {
+        return picksFixture.map((pick, index) => index ? pick : { ...pick, metadata: pick.metadata && { ...pick.metadata, first_name: 'x'.repeat(257) } });
+      }
+      if (provider === 'yahoo' && url.includes('/players/')) {
+        return { service: { player_list: yahooPlayersFixture.service.player_list.map((player, index) => index ? player : { ...player, fname: 'x'.repeat(257) }) } };
+      }
+      return fixtureFetch(url, signal, init);
+    } });
+    const path = provider === 'sleeper' ? 'drafts/fixture-draft' : 'yahoo/drafts/7428778';
+    const accepted = decodeDraftSyncSnapshot(await (await fetch(`${await listen(server)}/api/sync/${path}`, {
+      headers: { Origin: 'http://localhost:3000', 'X-Sync-Token': TOKEN },
+    })).json());
+    expect(accepted.status).toBe('synced');
+    expect(accepted.picks.map(pick => pick.playerName)).toContain(`${'x'.repeat(MAX_PLAYER_NAME_LENGTH - 1)}\u2026`);
+    expect(accepted.picks.every(pick => pick.playerName.length <= MAX_PLAYER_NAME_LENGTH)).toBe(true);
+  });
+
+  it.each(['sleeper', 'yahoo'] as const)('rejects an oversized normalized %s player id before publication', async (provider) => {
+    let invalid = false;
     const fixtureFetch = provider === 'sleeper' ? createMockFetchJson() : createYahooMockFetchJson();
     const warning = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const server = createSyncServer({ pollIntervalMs: 60_000, fetchJson: async (url, signal, init) => {
       if (invalid && provider === 'sleeper' && url.endsWith('/picks')) {
-        return picksFixture.map((pick, index) => index ? pick : {
-          ...pick, ...(field === 'id' ? { player_id: 'x'.repeat(129) } : {}),
-          metadata: pick.metadata && { ...pick.metadata, ...(field === 'name' ? { first_name: 'x'.repeat(257) } : {}) },
-        });
+        return picksFixture.map((pick, index) => index ? pick : { ...pick, player_id: 'x'.repeat(129) });
       }
       if (invalid && provider === 'yahoo' && url.includes('/players/')) {
-        return { service: { player_list: yahooPlayersFixture.service.player_list.map((player, index) => index ? player : {
-          ...player, ...(field === 'name' ? { fname: 'x'.repeat(257) } : { player_key: 'x'.repeat(129) }),
-        }) } };
+        return { service: { player_list: yahooPlayersFixture.service.player_list.map((player, index) => index ? player : { ...player, player_key: 'x'.repeat(129) }) } };
       }
-      if (invalid && provider === 'yahoo' && field === 'id' && url.includes('/draftresults')) {
+      if (invalid && provider === 'yahoo' && url.includes('/draftresults')) {
         return { draft_result: { pick: '1', round: '1', team_key: '999.l.7428778.t.1', player_key: 'x'.repeat(129) } };
       }
       return fixtureFetch(url, signal, init);
@@ -206,12 +220,6 @@ describe('createSyncServer', () => {
     const headers = { Origin: 'http://localhost:3000', 'X-Sync-Token': TOKEN };
     try {
       const accepted = decodeDraftSyncSnapshot(await (await fetch(url, { headers })).json());
-      if (invalid) {
-        expect(accepted.status).toBe('error');
-        expect(accepted.picks).toEqual([]);
-        expect(warning).toHaveBeenCalledWith('[sync-server] Provider sync rejected', expect.any(String));
-        return;
-      }
       expect(accepted.status).toBe('synced');
       invalid = true;
       const rejected = decodeDraftSyncSnapshot(await (await fetch(`${url}/refresh`, { method: 'POST', headers })).json());

@@ -11,3 +11,36 @@ export function isBoundedInteger(value: unknown, minimum: number, maximum: numbe
 export function isDraftSize(teams: unknown, rounds: unknown): boolean {
   return isBoundedInteger(teams, 2, MAX_DRAFT_TEAMS) && isBoundedInteger(rounds, 1, MAX_DRAFT_ROUNDS);
 }
+
+/**
+ * Name bounds, in UTF-16 code units: what `String#length` and an input's `maxLength` count.
+ * Real player names stay under 30 and provider team names under 35, so these leave ample headroom
+ * while keeping absurd provider or stored text out of client state and the UI.
+ */
+export const MAX_PLAYER_NAME_LENGTH = 80;
+export const MAX_TEAM_NAME_LENGTH = 100;
+
+const ELLIPSIS = '…';
+let graphemes: Intl.Segmenter | undefined;
+
+/**
+ * Returns a name that fits `maximum`. Names within the bound are returned unchanged; longer ones are
+ * cut on a grapheme boundary, lose trailing whitespace, and end with an ellipsis. Clamping is
+ * idempotent, so clamped names still compare equal after another pass through a boundary.
+ */
+export function clampName(value: string, maximum: number): string {
+  if (value.length <= maximum) return value;
+  const budget = maximum - ELLIPSIS.length;
+  graphemes ??= new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+  let kept = '';
+  for (const { segment } of graphemes.segment(value)) {
+    if (kept.length + segment.length > budget) break;
+    kept += segment;
+  }
+  // A single oversized grapheme (such as a letter under many combining marks) still keeps whole code points.
+  if (kept === '') for (const codePoint of value) {
+    if (kept.length + codePoint.length > budget) break;
+    kept += codePoint;
+  }
+  return `${kept.trimEnd()}${ELLIPSIS}`;
+}

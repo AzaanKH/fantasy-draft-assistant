@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
+  clampName,
   isBoundedInteger,
   isDraftSize,
   MAX_DRAFT_ROUNDS,
   MAX_DRAFT_TEAMS,
+  MAX_PLAYER_NAME_LENGTH,
+  MAX_TEAM_NAME_LENGTH,
 } from './limits.js';
 
 describe('resource limits', () => {
@@ -36,3 +39,43 @@ describe('resource limits', () => {
   });
 });
 
+
+describe('name limits', () => {
+  const ellipsis = '…';
+
+  it('keeps names at the limit unchanged and ellipsizes one code unit over', () => {
+    expect(clampName('x'.repeat(MAX_PLAYER_NAME_LENGTH), MAX_PLAYER_NAME_LENGTH)).toBe('x'.repeat(MAX_PLAYER_NAME_LENGTH));
+    const clamped = clampName('x'.repeat(MAX_PLAYER_NAME_LENGTH + 1), MAX_PLAYER_NAME_LENGTH);
+    expect(clamped).toBe(`${'x'.repeat(MAX_PLAYER_NAME_LENGTH - 1)}${ellipsis}`);
+    expect(clamped).toHaveLength(MAX_PLAYER_NAME_LENGTH);
+    expect(clampName('y'.repeat(MAX_TEAM_NAME_LENGTH + 1), MAX_TEAM_NAME_LENGTH)).toHaveLength(MAX_TEAM_NAME_LENGTH);
+  });
+
+  it('is idempotent so clamped names compare equal across boundaries', () => {
+    const once = clampName('Team '.repeat(40), MAX_TEAM_NAME_LENGTH);
+    expect(clampName(once, MAX_TEAM_NAME_LENGTH)).toBe(once);
+  });
+
+  it('never splits a surrogate pair or an emoji grapheme', () => {
+    const family = '\u{1F468}‍\u{1F469}‍\u{1F467}‍\u{1F466}';
+    const clamped = clampName(`${'a'.repeat(7)}${family}tail`, 10);
+    expect(clamped).toBe(`${'a'.repeat(7)}${ellipsis}`);
+    expect(clampName('\u{1F3C8}'.repeat(10), 10)).toBe(`${'\u{1F3C8}'.repeat(4)}${ellipsis}`);
+    expect(clampName('\u{1F3C8}'.repeat(5), 10)).toBe('\u{1F3C8}'.repeat(5));
+  });
+
+  it('counts UTF-16 code units, like an input maxLength', () => {
+    expect(clampName('é'.repeat(10), 10)).toBe('é'.repeat(10));
+    expect(clampName('é'.repeat(6), 10)).toBe(`${'é'.repeat(4)}${ellipsis}`);
+  });
+
+  it('keeps whole code points when one grapheme exceeds the limit', () => {
+    expect(clampName(`a${'́'.repeat(50)}`, 10)).toBe(`a${'́'.repeat(8)}${ellipsis}`);
+  });
+
+  it('leaves short whitespace alone and reduces oversized whitespace to an ellipsis', () => {
+    expect(clampName('   ', MAX_PLAYER_NAME_LENGTH)).toBe('   ');
+    expect(clampName(' '.repeat(MAX_PLAYER_NAME_LENGTH + 1), MAX_PLAYER_NAME_LENGTH)).toBe(ellipsis);
+    expect(clampName(`${'x'.repeat(5)}${' '.repeat(20)}`, 10)).toBe(`${'x'.repeat(5)}${ellipsis}`);
+  });
+});

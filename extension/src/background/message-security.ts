@@ -43,7 +43,8 @@ export function decodeAuthorizedExtensionMessage(
           (message.data.myDraftSlot === undefined || message.data.myDraftSlot <= MAX_DRAFT_TEAMS)) return message;
       break;
     case 'PICK_DETECTED':
-      if (route.isInDraftRoom && message.data.playerName.length <= 256 && message.data.teamName.length <= 256 &&
+      // Decoding already clamped playerName and teamName to the shared name bounds.
+      if (route.isInDraftRoom &&
           (message.data.position === undefined || message.data.position.length <= 10) &&
           (message.data.pickNumber === undefined || message.data.pickNumber.length <= 10) &&
           Number.isSafeInteger(message.data.timestamp)) return message;

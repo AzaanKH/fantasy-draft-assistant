@@ -33,7 +33,8 @@ const DRAFT_TEAM_ALIASES: Readonly<Record<string, string>> = {
 };
 
 // Rejections are persisted as `unresolvedProviderPicks`, whose stored text
-// fields must be non-empty and at most 512 characters.
+// fields must be non-empty and at most 512 characters; decoding then clamps
+// names to MAX_PLAYER_NAME_LENGTH.
 const MAX_STORED_TEXT_LENGTH = 512;
 
 function toStoredText(value: string, fallback: string): string {

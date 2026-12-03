@@ -8,6 +8,7 @@ import { createSlotSequence } from '../draft-order.js';
 import { MAX_DRAFT_PICKS, MAX_DRAFT_ROUNDS, MAX_DRAFT_TEAMS, isDraftSize } from '../limits.js';
 import { POSITIONS } from '../player.js';
 import { DRAFT_DATA_REFRESH_STEPS } from '../draft-data-refresh.js';
+import { nonEmptyPlayerName as playerName, nonEmptyTeamName as teamName } from './names.js';
 
 function object<const F extends Schema.Struct.Fields>(fields: F) {
   return /* @__PURE__ */ Schema.StructWithRest(/* @__PURE__ */ Schema.Struct(fields), [/* @__PURE__ */ Schema.Record(Schema.String, Schema.Unknown)]);
@@ -45,15 +46,15 @@ const configFields = { totalTeams: /* @__PURE__ */ integer(2, MAX_DRAFT_TEAMS), 
   myPickPosition: /* @__PURE__ */ integer(1, MAX_DRAFT_TEAMS), rosterRequirements, draftType,
 };
 const config = /* @__PURE__ */ object(configFields).check(/* @__PURE__ */ Schema.makeFilter(value => isDraftSize(value.totalTeams, value.totalRounds) && value.myPickPosition <= value.totalTeams));
-const recordedPick = /* @__PURE__ */ object({ pickNumber: /* @__PURE__ */ integer(1, MAX_DRAFT_PICKS), playerId: text, playerName: text, position,
-  teamIndex: /* @__PURE__ */ integer(0, MAX_DRAFT_TEAMS - 1), teamName: text, timestamp,
+const recordedPick = /* @__PURE__ */ object({ pickNumber: /* @__PURE__ */ integer(1, MAX_DRAFT_PICKS), playerId: text, playerName, position,
+  teamIndex: /* @__PURE__ */ integer(0, MAX_DRAFT_TEAMS - 1), teamName, timestamp,
   source: /* @__PURE__ */ Schema.Literals(['sync', 'manual', 'provisional', 'keeper']),
   shortlistIndex: /* @__PURE__ */ Schema.optional(/* @__PURE__ */ integer(0, MAX_DRAFT_PICKS)), provisionalRevision: /* @__PURE__ */ Schema.optional(/* @__PURE__ */ integer(0, Number.MAX_SAFE_INTEGER)),
   provisionalUpdatedAt: /* @__PURE__ */ Schema.optional(timestamp),
 });
-const keeper = /* @__PURE__ */ object({ playerId: text, playerName: text, position, teamIndex: /* @__PURE__ */ integer(0, MAX_DRAFT_TEAMS - 1),
+const keeper = /* @__PURE__ */ object({ playerId: text, playerName, position, teamIndex: /* @__PURE__ */ integer(0, MAX_DRAFT_TEAMS - 1),
   round: /* @__PURE__ */ integer(1, MAX_DRAFT_ROUNDS), isMyKeeper: Schema.Boolean });
-const unresolvedPick = /* @__PURE__ */ object({ pickNumber: /* @__PURE__ */ integer(1, MAX_DRAFT_PICKS), playerId: text, playerName: text, nflTeam: /* @__PURE__ */ Schema.NullOr(text) });
+const unresolvedPick = /* @__PURE__ */ object({ pickNumber: /* @__PURE__ */ integer(1, MAX_DRAFT_PICKS), playerId: text, playerName, nflTeam: /* @__PURE__ */ Schema.NullOr(text) });
 const playerIds = /* @__PURE__ */ Schema.Array(text).check(/* @__PURE__ */ Schema.makeFilter(value => value.length <= MAX_DRAFT_PICKS));
 const history = /* @__PURE__ */ Schema.Array(recordedPick).check(/* @__PURE__ */ Schema.makeFilter(value => value.length <= MAX_DRAFT_PICKS));
 const keepers = /* @__PURE__ */ Schema.Array(keeper).check(/* @__PURE__ */ Schema.makeFilter(value => value.length <= MAX_DRAFT_PICKS));

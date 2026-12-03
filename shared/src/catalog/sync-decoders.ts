@@ -3,6 +3,7 @@ import { Schema } from 'effect';
 import { isLeagueSettings } from '../league-settings.js';
 import { MAX_DRAFT_PICKS, MAX_DRAFT_ROUNDS, MAX_DRAFT_TEAMS } from '../limits.js';
 import { POSITIONS } from '../player.js';
+import { playerName } from './names.js';
 
 function openStruct<const Fields extends Schema.Struct.Fields>(fields: Fields) {
   return /* @__PURE__ */ Schema.StructWithRest(/* @__PURE__ */ Schema.Struct(fields), [/* @__PURE__ */ Schema.Record(Schema.String, Schema.Unknown)]);
@@ -80,7 +81,7 @@ const draftPickEventFields = {
   draftId, pickNumber: /* @__PURE__ */ integer(1, MAX_DRAFT_PICKS), round: rounds,
   rosterId: /* @__PURE__ */ Schema.NullOr(Schema.Finite), draftSlot: /* @__PURE__ */ integer(1, MAX_DRAFT_TEAMS),
   teamIndex: /* @__PURE__ */ integer(0, MAX_DRAFT_TEAMS - 1), playerId: draftId,
-  playerName: /* @__PURE__ */ boundedString(256), position: /* @__PURE__ */ Schema.NullOr(/* @__PURE__ */ Schema.Literals(POSITIONS)),
+  playerName, position: /* @__PURE__ */ Schema.NullOr(/* @__PURE__ */ Schema.Literals(POSITIONS)),
   nflTeam: /* @__PURE__ */ Schema.NullOr(Schema.String), isKeeper: Schema.Boolean,
   source: /* @__PURE__ */ Schema.Literals(['sleeper-api', 'yahoo-public', 'espn-extension', 'extension-dom', 'manual']),
   confidence: /* @__PURE__ */ Schema.Literals(['confirmed', 'probable']), observedAt: Schema.Finite,
