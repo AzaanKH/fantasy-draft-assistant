@@ -13,7 +13,7 @@ import { checkAppearanceThenFullBoard, checkBoardFollowsLiveOnResize, checkBoard
 import { LAPTOP_VIEWPORTS, PHONE, PHONE_MOCK_WIDTHS, POOL_WIDTHS, SIDE_PANEL_WIDTHS, THEMES } from './config.js';
 import { checkChipContrast, checkFocusRingContrast } from './contrast.js';
 import { checkChecklistPool, checkDraftFlow, checkLaptopDraftRoom, checkPhoneMock, checkPhoneWorkspace, checkPoolColumns, checkRouteFailure } from './draft-room.js';
-import { checkReducedMotion } from './motion.js';
+import { checkReducedMotionMovement } from './motion.js';
 import { checkFinalPickLabels, checkSidePanelBanner } from './side-panel.js';
 import { checkTierSheet } from './tiers.js';
 import { VISUAL_CHECKS, checkVisualRoute } from './visual.js';
@@ -48,7 +48,7 @@ export function gateChecks(): readonly GateCheck[] {
   add('key 1 with the dock on Roster', checkDockRosterHotkeys);
   add('appearance choice then Full board @ 1280x800', checkAppearanceThenFullBoard);
   add('final-pick labels in the side panel and cards', checkFinalPickLabels);
-  add('reduced motion switches off pulse, pick-landed, crossfade and chevron', checkReducedMotion);
+  add('reduced motion stops all movement and keeps only short opacity fades', checkReducedMotionMovement);
   add('assistant suggestions and single analysis @ 1280x800', checkAssistantSuggestions);
   add('assistant cold load with Sleeper late never warns @ 1280x800', checkAssistantColdLoadSleeperLate);
   for (const viewport of LAPTOP_VIEWPORTS) {
