@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   clampName,
+  indexByUniqueName,
   isBoundedInteger,
   isClampedName,
   isDraftSize,
@@ -94,5 +95,14 @@ describe('name limits', () => {
     expect(clampName('   ', MAX_PLAYER_NAME_LENGTH)).toBe('   ');
     expect(clampName(' '.repeat(MAX_PLAYER_NAME_LENGTH + 1), MAX_PLAYER_NAME_LENGTH)).toBe(ellipsis);
     expect(clampName(`${'x'.repeat(5)}${' '.repeat(20)}`, 10)).toBe(`${'x'.repeat(5)}${ellipsis}`);
+  });
+});
+
+describe('indexByUniqueName', () => {
+  it('keeps keys one item carries, drops shared keys, and never keys a clamped name', () => {
+    const clamped = clampName(`${'x'.repeat(79)} Bob`, MAX_PLAYER_NAME_LENGTH);
+    const items = [{ id: 'a', name: 'Solo' }, { id: 'b', name: 'Twin' }, { id: 'c', name: 'Twin' }, { id: 'd', name: 'Twin' }, { id: 'e', name: clamped }];
+    const index = indexByUniqueName(items, (item) => item.name, (item) => item.name.toLowerCase());
+    expect([...index].map(([key, item]) => [key, item.id])).toEqual([['solo', 'a']]);
   });
 });

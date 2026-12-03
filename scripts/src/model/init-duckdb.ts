@@ -15,9 +15,7 @@ import {
   sqlString,
 } from './duckdb.js';
 import { io, runMain } from '../effect-runtime.js';
-
-const normalizeNameSql = (column: string): string =>
-  `regexp_replace(lower(${column}), '[^a-z0-9]', '', 'g')`;
+import { currentPlayerJoinSql, normalizeNameSql } from './current-player-join-sql.js';
 
 /**
  * Builds a FantasyPros table from the snapshot, or an empty table with the same
@@ -156,6 +154,7 @@ const program = Effect.gen(function* () {
       hasContracts
         ? `create or replace table model.contracts_current as
             select
+              c.playerId::varchar as sleeper_player_id,
               c.name::varchar as player_name,
               ${normalizeNameSql('c.name')} as normalized_name,
               c.position::varchar as position,
@@ -167,6 +166,7 @@ const program = Effect.gen(function* () {
               from read_json_auto(${sqlString(MODEL_PATHS.contractsJson)})
             )`
         : `create or replace table model.contracts_current (
+            sleeper_player_id varchar,
             player_name varchar,
             normalized_name varchar,
             position varchar,
@@ -175,64 +175,15 @@ const program = Effect.gen(function* () {
             is_contract_year boolean
           )`,
       `create or replace table model.current_player_join as
-        select
-          s.sleeper_player_id,
-          coalesce(s.player_name, r.player_name, p.player_name) as player_name,
-          coalesce(s.position, r.position, p.position) as position,
-          coalesce(s.team, r.team, p.team) as team,
-          s.sleeper_adp,
-          a.consensus_adp,
-          s.age,
-          s.years_experience,
-          s.status,
-          r.ecr_rank,
-          r.positional_rank,
-          r.best_rank,
-          r.worst_rank,
-          r.avg_rank,
-          p.projected_points,
-          p.floor_points,
-          p.ceiling_points,
-          n.news_status,
-          n.headline,
-          c.contract_end_year,
-          coalesce(c.is_contract_year, false) as is_contract_year,
-          te.offense_score,
-          te.pass_volume,
-          te.rush_volume,
-          te.points_rank,
-          te.pass_attempts_rank,
-          te.rush_attempts_rank,
-          te.coaching_stability,
-          case
-            when s.years_experience is null then 'source_gap'
-            when s.years_experience = 0 then 'rookie'
-            when s.years_experience <= 2 then 'limited_experience'
-            else null
-          end as missing_history_reason
-        from model.sleeper_adp_current s
-        left join model.fantasypros_rankings_current r
-          on s.normalized_name = r.normalized_name
-          and s.position = r.position
-          and s.team = r.team
-        left join model.fantasypros_adp_current a
-          on s.normalized_name = a.normalized_name
-          and s.position = a.position
-          and s.team = a.team
-        left join model.fantasypros_projections_current p
-          on s.normalized_name = p.normalized_name
-          and s.position = p.position
-          and s.team = p.team
-        left join model.fantasypros_news_current n
-          on s.normalized_name = n.normalized_name
-          and s.position = n.position
-          and s.team = n.team
-        left join model.contracts_current c
-          on s.normalized_name = c.normalized_name
-          and s.position = c.position
-          and s.team = c.team
-        left join model.team_environment_current te
-          on s.team = te.team`,
+        ${currentPlayerJoinSql({
+          sleeper: 'model.sleeper_adp_current',
+          rankings: 'model.fantasypros_rankings_current',
+          adp: 'model.fantasypros_adp_current',
+          projections: 'model.fantasypros_projections_current',
+          news: 'model.fantasypros_news_current',
+          contracts: 'model.contracts_current',
+          teamEnvironment: 'model.team_environment_current',
+        })}`,
       `copy model.current_player_join
         to ${sqlString(MODEL_PATHS.normalizedPlayersParquet)}
         (format parquet, compression zstd)`,

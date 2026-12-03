@@ -49,3 +49,29 @@ export function clampName(value: string, maximum: number): string {
 export function isClampedName(name: string): boolean {
   return name.endsWith(ELLIPSIS);
 }
+
+/**
+ * Indexes items by a name-derived key, keeping only keys exactly one item carries: a key two items
+ * share is ambiguous and resolves to neither. An item whose name `clampName` cut never keys at all,
+ * because the text that told two long names apart is gone.
+ */
+export function indexByUniqueName<T>(
+  items: Iterable<T>,
+  nameOf: (item: T) => string,
+  keyOf: (item: T) => string
+): Map<string, T> {
+  const unique = new Map<string, T>();
+  const ambiguous = new Set<string>();
+  for (const item of items) {
+    if (isClampedName(nameOf(item))) continue;
+    const key = keyOf(item);
+    if (ambiguous.has(key)) continue;
+    if (unique.has(key)) {
+      unique.delete(key);
+      ambiguous.add(key);
+    } else {
+      unique.set(key, item);
+    }
+  }
+  return unique;
+}

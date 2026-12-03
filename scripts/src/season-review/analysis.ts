@@ -11,7 +11,7 @@ import {
   type RosterRequirements,
 } from '@fantasy-draft/shared/league';
 import { applyPositionTiers, getRecommendations } from '@fantasy-draft/shared/draft';
-import { asProbability, asRank, asVor, isClampedName } from '@fantasy-draft/shared/units';
+import { asProbability, asRank, asVor, clampName, indexByUniqueName, isClampedName, MAX_PLAYER_NAME_LENGTH, MAX_TEAM_NAME_LENGTH } from '@fantasy-draft/shared/units';
 import {
   calculateStarterPoints,
   createOffensiveRoster,
@@ -307,7 +307,8 @@ function normalizePosition(position: string | null | undefined): string {
 function buildPlayerInfo(inputs: SeasonReviewInputs): Map<string, PlayerInfo> {
   const info = new Map<string, PlayerInfo>();
   for (const [playerId, player] of Object.entries(inputs.players)) {
-    const name = player.full_name ?? [player.first_name, player.last_name].filter(Boolean).join(' ');
+    // Each part is bounded on decode; a first and last name together may still exceed the bound.
+    const name = player.full_name ?? clampName([player.first_name, player.last_name].filter(Boolean).join(' '), MAX_PLAYER_NAME_LENGTH);
     info.set(playerId, {
       name: name || playerId,
       position: normalizePosition(player.position),
@@ -318,28 +319,38 @@ function buildPlayerInfo(inputs: SeasonReviewInputs): Map<string, PlayerInfo> {
   return info;
 }
 
-/** FantasyPros id → Sleeper id through the identity file, then by normalized name and position. */
+/**
+ * FantasyPros id → Sleeper id through the identity file, then by normalized name, position and team,
+ * then by name and position alone. A name key joins only when exactly one player on each side carries
+ * it, and a clamped name never joins.
+ */
 function buildFantasyProsMap(inputs: SeasonReviewInputs, info: ReadonlyMap<string, PlayerInfo>): Map<string, string> {
   const map = new Map<string, string>();
   for (const player of inputs.identity?.players ?? []) {
     if (player.fantasyProsId && player.sleeperId) map.set(player.fantasyProsId, player.sleeperId);
   }
-  // A clamped name may belong to several players, so it never joins by name.
-  const byName = new Map<string, string[]>();
-  for (const [playerId, player] of info) {
-    if (isClampedName(player.name)) continue;
-    const key = `${normalizeName(player.name)}|${player.position}`;
-    byName.set(key, [...(byName.get(key) ?? []), playerId]);
-  }
-  const snapshots = [inputs.predraftFantasyPros, inputs.currentFantasyPros].flatMap((snapshot) => snapshot ? [snapshot] : []);
-  for (const snapshot of snapshots) {
-    for (const row of [...snapshot.rankings, ...snapshot.adp, ...snapshot.projections]) {
-      if (map.has(row.fantasyProsId) || isClampedName(row.name)) continue;
-      const candidates = byName.get(`${normalizeName(row.name)}|${normalizePosition(row.position)}`) ?? [];
-      const sameTeam = candidates.filter((id) => info.get(id)?.team === row.team);
-      const chosen = sameTeam.length === 1 ? sameTeam[0] : candidates.length === 1 ? candidates[0] : undefined;
-      if (chosen) map.set(row.fantasyProsId, chosen);
+  const nameKey = (name: string, position: string) => `${normalizeName(name)}|${position}`;
+  const nameTeamKey = (name: string, position: string, team: string | null | undefined) => `${nameKey(name, position)}|${team ?? ''}`;
+  const sleeper = [...info].map(([playerId, player]) => ({ playerId, ...player }));
+  const sleeperByNameTeam = indexByUniqueName(sleeper, (player) => player.name, (player) => nameTeamKey(player.name, player.position, player.team));
+  const sleeperByName = indexByUniqueName(sleeper, (player) => player.name, (player) => nameKey(player.name, player.position));
+  // One row per FantasyPros player: the same id repeats across rankings, ADP, projections and snapshots.
+  const rows = new Map<string, { readonly fantasyProsId: string; readonly name: string; readonly position: string; readonly team?: string | null }>();
+  for (const snapshot of [inputs.predraftFantasyPros, inputs.currentFantasyPros]) {
+    for (const row of snapshot ? [...snapshot.rankings, ...snapshot.adp, ...snapshot.projections] : []) {
+      if (!rows.has(row.fantasyProsId)) rows.set(row.fantasyProsId, { ...row, position: normalizePosition(row.position) });
     }
+  }
+  const fantasyPros = [...rows.values()];
+  const fantasyProsByNameTeam = indexByUniqueName(fantasyPros, (row) => row.name, (row) => nameTeamKey(row.name, row.position, row.team));
+  const fantasyProsByName = indexByUniqueName(fantasyPros, (row) => row.name, (row) => nameKey(row.name, row.position));
+  for (const row of fantasyPros) {
+    if (map.has(row.fantasyProsId)) continue;
+    const byTeam = nameTeamKey(row.name, row.position, row.team);
+    const byName = nameKey(row.name, row.position);
+    const chosen = (fantasyProsByNameTeam.get(byTeam) === row ? sleeperByNameTeam.get(byTeam) : undefined) ??
+      (fantasyProsByName.get(byName) === row ? sleeperByName.get(byName) : undefined);
+    if (chosen) map.set(row.fantasyProsId, chosen.playerId);
   }
   return map;
 }
@@ -388,7 +399,7 @@ function managerNames(inputs: SeasonReviewInputs): Map<string, { name: string; t
     const teamName = user.metadata?.['team_name'];
     return [user.user_id, {
       name: user.display_name ?? user.user_id,
-      teamName: typeof teamName === 'string' && teamName.trim() ? teamName.trim() : null,
+      teamName: typeof teamName === 'string' && teamName.trim() ? clampName(teamName.trim(), MAX_TEAM_NAME_LENGTH) : null,
     }];
   }));
 }
@@ -693,11 +704,13 @@ export function buildSeasonReview(inputs: SeasonReviewInputs): SeasonReview {
     if (player.position === 'QB' && player.team && !predraftStarterByTeam.has(player.team)) predraftStarterByTeam.set(player.team, player.playerId);
   }
   const contractYear = new Set((inputs.contracts?.players ?? []).filter((player) => player.isContractYear).map((player) => player.playerId));
-  const sportsbookByName = new Map<string, { market: string; line: number }[]>();
+  // Sportsbook lines carry only a name, so they join a predraft player only through a name exactly one
+  // predraft player carries, and never through a clamped name.
+  const predraftByName = indexByUniqueName(predraft.values(), (player) => player.name, (player) => normalizeName(player.name));
+  const sportsbookByPlayer = new Map<string, { market: string; line: number }[]>();
   for (const row of inputs.sportsbook?.overUnder ?? []) {
-    if (isClampedName(row.playerName)) continue;
-    const key = normalizeName(row.playerName);
-    sportsbookByName.set(key, [...(sportsbookByName.get(key) ?? []), { market: row.market, line: row.line }]);
+    const player = isClampedName(row.playerName) ? undefined : predraftByName.get(normalizeName(row.playerName));
+    if (player) sportsbookByPlayer.set(player.playerId, [...(sportsbookByPlayer.get(player.playerId) ?? []), { market: row.market, line: row.line }]);
   }
 
   // Draft table.
@@ -735,7 +748,7 @@ export function buildSeasonReview(inputs: SeasonReviewInputs): SeasonReview {
     const predraftStarter = draftTeam ? predraftStarterByTeam.get(draftTeam) : undefined;
     const predraftStarterGsis = predraftStarter ? info.get(predraftStarter)?.gsisId : undefined;
     const sleeperPre = predraftSleeper.get(pick.player_id);
-    const book = pre ? sportsbookProjectionGap((isClampedName(pre.name) ? undefined : sportsbookByName.get(normalizeName(pre.name))) ?? [], pre.projectionStats, scoring) : null;
+    const book = pre ? sportsbookProjectionGap(sportsbookByPlayer.get(pre.playerId) ?? [], pre.projectionStats, scoring) : null;
     const isKeeper = pick.is_keeper === true;
     return {
       pickNo: pick.pick_no,

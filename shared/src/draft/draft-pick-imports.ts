@@ -1,6 +1,6 @@
 import { normalizeProviderTeam, type DraftPickEvent, type DraftType } from '../sync.js';
 import { type Player, type Position } from '../player.js';
-import { isClampedName } from '../limits.js';
+import { indexByUniqueName, isClampedName } from '../limits.js';
 import { getKeeperPickNumber, type KeeperSupplyEntry } from './keeper-supply.js';
 
 export interface DraftPickImportRejection {
@@ -119,30 +119,6 @@ function isPreloadedKeeperPick(
 }
 
 /**
- * Indexes players by a name-derived key, leaving out keys that two players share. A clamped name
- * never keys a player, because the text that told two long names apart was cut off.
- */
-function indexByUniqueName(
-  players: readonly Player[],
-  keyOf: (player: Player) => string
-): ReadonlyMap<string, Player> {
-  const unique = new Map<string, Player>();
-  const ambiguous = new Set<string>();
-  for (const player of players) {
-    if (isClampedName(player.name)) continue;
-    const key = keyOf(player);
-    if (ambiguous.has(key)) continue;
-    if (unique.has(key)) {
-      unique.delete(key);
-      ambiguous.add(key);
-    } else {
-      unique.set(key, player);
-    }
-  }
-  return unique;
-}
-
-/**
  * Matching rules: a canonical player ID wins whenever the provider shares the
  * app's ID namespace. Otherwise a pick resolves by name and NFL team, then by
  * name alone, and only when exactly one player carries that name. A clamped
@@ -181,10 +157,12 @@ export function resolveDraftPickImports(
   const playersById = new Map(players.map((player) => [player.id, player]));
   const playersByNameTeam = indexByUniqueName(
     players,
+    (player) => player.name,
     (player) => getNameTeamKey(player.name, player.team)
   );
   const playersByUniqueName = indexByUniqueName(
     players,
+    (player) => player.name,
     (player) => getNormalizedPlayerName(player.name)
   );
   const importedPicks: ImportedDraftPick[] = [];

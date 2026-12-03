@@ -8,7 +8,7 @@ import { normalizePlayerName, canonicalizeKeeperSupply, isKeeperSupplyComplete, 
 import { IS_DEMO } from '@/lib/demo-mode';
 import { type PreloadedKeeper } from '@/stores/draftStore';
 import { decodeKeeperFile, type KeeperFile } from '@fantasy-draft/shared/catalog';
-import { isClampedName } from '@fantasy-draft/shared/units';
+import { indexByUniqueName, isClampedName } from '@fantasy-draft/shared/units';
 
 export type { KeeperPreloadStatus } from '@fantasy-draft/shared/draft';
 
@@ -25,23 +25,10 @@ function getKeeperKey(name: string, position: Position): string {
 
 /**
  * Keepers without a player ID resolve by name and position only when exactly one player carries
- * that key. A clamped name never keys a player: the text that told two long names apart is gone.
+ * that key, and never by a clamped name.
  */
 function indexPlayersByUniqueKeeperKey(players: readonly Player[]): ReadonlyMap<string, Player> {
-  const unique = new Map<string, Player>();
-  const ambiguous = new Set<string>();
-  for (const player of players) {
-    if (isClampedName(player.name)) continue;
-    const key = getKeeperKey(player.name, player.position);
-    if (ambiguous.has(key)) continue;
-    if (unique.has(key)) {
-      unique.delete(key);
-      ambiguous.add(key);
-    } else {
-      unique.set(key, player);
-    }
-  }
-  return unique;
+  return indexByUniqueName(players, (player) => player.name, (player) => getKeeperKey(player.name, player.position));
 }
 
 function getKeeperSupplySignature(keepers: readonly PreloadedKeeper[]): string {
