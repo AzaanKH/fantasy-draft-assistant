@@ -8,7 +8,7 @@
 .call-turn .draft-turn-banner[data-variant=compact] { min-height: 32px; padding-block: 4px; }
 /* Waiting: the context line counts the picks; the banner stays only for its screen-reader announcement. */
 .call-turn .draft-turn-banner[data-state=waiting] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.call-context { color: var(--color-muted-foreground); font-size: var(--text-sm); line-height: 20px; font-variant-numeric: tabular-nums; }
+.call-context { color: var(--color-muted-foreground); font-size: var(--text-sm); line-height: calc(20 / 14); font-variant-numeric: tabular-nums; }
 .call-context [data-next-turn] { color: var(--color-foreground); }
 .call-top .rec-lens { margin-left: auto; }
 
@@ -27,7 +27,8 @@
 .call-copy { min-width: 0; }
 .call-name { overflow: hidden; color: var(--color-foreground); font-family: var(--font-display); font-size: clamp(36px, 4.6vw, 60px); font-weight: 700; line-height: 1; letter-spacing: .005em; text-overflow: ellipsis; white-space: nowrap; }
 .call-verb { color: var(--color-primary); }
-.call-why { margin-top: 8px; overflow: hidden; color: var(--color-muted-foreground); font-size: var(--text-base); line-height: 22px; text-overflow: ellipsis; white-space: nowrap; }
+/* Text sizes follow the user's font size, so line heights are ratios (the same 22px at 16px), never a fixed box. */
+.call-why { margin-top: 8px; overflow: hidden; color: var(--color-muted-foreground); font-size: var(--text-base); line-height: calc(22 / 16); text-overflow: ellipsis; white-space: nowrap; }
 
 .call-actions { display: flex; flex-direction: column; gap: 8px; width: 220px; }
 .call-actions .rec-viewed-action { margin: 0; }
@@ -35,16 +36,19 @@
 .call-actions .rec-action { width: 100%; min-height: 44px; font-size: var(--text-base); font-weight: 700; }
 .call-actions .rec-action-note { flex-basis: 100%; }
 .call-secondary { width: 100%; min-height: 40px; }
+/* A label longer than the column ("Best Player picks Smith-Njigba", or any label at a large font size) wraps inside
+   its button instead of running past the card's clipped edge. */
+.call-actions .rec-action, .call-secondary { height: auto; white-space: normal; text-wrap: balance; }
 
 .call-foot { display: flex; flex-wrap: wrap; min-height: 70px; border-top: 1px solid var(--color-border); }
 .call-stats { display: flex; }
 .call-stat { display: flex; flex-direction: column; justify-content: center; gap: 4px; padding: 12px 22px 12px var(--call-pad); border-right: 1px solid var(--color-border); }
 .call-stat strong { font-family: var(--font-display); font-size: 28px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.call-stat span { color: var(--color-muted-foreground); font-size: var(--text-xs); line-height: 16px; white-space: nowrap; }
+.call-stat span { color: var(--color-muted-foreground); font-size: var(--text-xs); line-height: calc(16 / 12); white-space: nowrap; }
 .call-stat[data-urgent] strong { color: var(--color-danger); }
 .call-skip { display: flex; flex: 1 1 320px; flex-direction: column; justify-content: center; gap: 4px; min-width: 0; padding: 12px var(--call-pad); }
-.call-skip-label { color: var(--color-muted-foreground); font-size: var(--text-xs); line-height: 16px; }
-.call-skip ul { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: var(--text-sm); line-height: 20px; }
+.call-skip-label { color: var(--color-muted-foreground); font-size: var(--text-xs); line-height: calc(16 / 12); }
+.call-skip ul { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: var(--text-sm); line-height: calc(20 / 14); }
 .call-skip li { display: inline-flex; min-width: 0; align-items: center; gap: 6px; }
 .call-skip-name { overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
 .call-skip-bar { display: inline-block; flex: none; width: 38px; height: 5px; overflow: hidden; border-radius: var(--radius-xs); background: var(--color-muted); }
@@ -58,13 +62,20 @@
 .call-placeholder-name { height: 52px; width: min(420px, 80%); }
 .call[aria-busy] .call-headshot { border-color: var(--color-border); background: var(--color-surface-raised); }
 
+/* The call's name and reason wrap to two lines below 1100px, where the side column narrows the hero; above it they
+   stay one line (the row height matches the skeleton) and the full text is the title. A long word breaks only when
+   nothing else fits, never mid-name by choice. */
+@media (max-width: 1100px) {
+  .call-name, .call-why { white-space: normal; overflow-wrap: break-word; }
+}
 @media (max-width: 900px) {
   .call-main { grid-template-columns: auto minmax(0, 1fr); min-height: 0; }
   .call-actions { grid-column: 1 / -1; flex-direction: row; flex-wrap: wrap; width: auto; }
   .call-actions > * { flex: 1 1 200px; }
-  .call-name, .call-why { white-space: normal; overflow-wrap: anywhere; }
-  .call-stats { flex-basis: 100%; }
-  .call-stat { flex: 1 1 0; }
+  .call-stats { flex-basis: 100%; min-width: 0; }
+  /* Three facts share the row; a label that no longer fits (a large font size) wraps rather than widening the card. */
+  .call-stat { flex: 1 1 0; min-width: 0; }
+  .call-stat span { white-space: normal; overflow-wrap: break-word; }
   .call-stat:last-child { border-right: 0; }
   .call-skip { flex-basis: 100%; border-top: 1px solid var(--color-border); }
 }
@@ -72,7 +83,7 @@
   .call { --call-pad: 14px; --call-headshot: 72px; }
   .call-headshot > .call-headshot-image { font-size: 26px; }
   .call-main { gap: 14px; }
-  .call-name { font-size: 34px; }
+  .call-name { font-size: clamp(26px, 9vw, 34px); }
   .call-top .rec-lens { margin-left: 0; }
   .call-stat { padding-inline: 12px 8px; }
   .call-stat strong { font-size: 24px; }
