@@ -104,9 +104,10 @@
 .roster-bye-one { color: var(--color-foreground); }
 .roster-bye-clash { background: color-mix(in srgb, var(--color-danger) 18%, var(--color-card)); color: var(--color-danger); font-weight: 700; }
 .roster-bye[data-candidate-week] { box-shadow: inset 0 0 0 1.5px var(--color-primary); }
-/* Ten weeks need about 1.7rem each for "W10": when the dock is narrower than that at the current font size (a large
-   font on a phone), the window takes two rows. rem keeps the default-size phone layout on one row. */
-@container roster-needs (max-width: 17rem) { .roster-byes { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+/* Ten "W10" labels (about 1.27rem each) and nine 3px gaps need 229px at the default font size and about 13.5rem at
+   200%. Below 14.75rem (236px at the default) the window takes two rows, so a default-size 262px phone dock stays one
+   row and an enlarged font switches before its labels collide. */
+@container roster-needs (max-width: 14.75rem) { .roster-byes { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
 .roster-bye-note { margin-top: 8px; font-size: var(--text-sm); line-height: calc(20 / 14); }
 .roster-bye-note-clash { color: var(--color-danger); }
 .roster-bye-note-ok { color: var(--color-success); }

@@ -58,7 +58,8 @@
 
 .rec-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
 /* Components inside size to the main column, which the side column narrows, rather than to the viewport. */
-.rec-main { display: grid; gap: 12px; align-content: start; min-width: 0; container: rec-main / inline-size; }
+/* One shrinkable track, so no child's one-line minimum (a large font size) widens the cards and list past it. */
+.rec-main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-content: start; min-width: 0; container: rec-main / inline-size; }
 .rec-side { display: grid; gap: 16px; align-content: start; align-items: start; min-width: 0; }
 .rec-side-summary { display: none; }
 @media (min-width: 1100px) {
@@ -267,6 +268,8 @@
 .rec-filters button[aria-pressed=true] { border-color: var(--color-foreground); background: var(--color-foreground); color: var(--color-background); }
 .rec-sort { display: flex; align-items: center; gap: 8px; margin-left: auto; }
 .rec-pool-more { display: flex; justify-content: center; margin-top: 12px; }
+/* "Show 36 more players" wraps at a large font size rather than holding the pool (and the page) to its one line. */
+.rec-pool-more > [data-slot=button] { max-width: 100%; height: auto; min-height: 2rem; white-space: normal; }
 
 @media (max-width: 520px) {
   .rec-candidate-head, .rec-candidate { grid-template-columns: 24px minmax(0, 1fr) 44px 64px 36px; gap: 6px; }
@@ -331,7 +334,8 @@
    position tag, so their thresholds sit 30px higher. */
 .rec-tier-identity > .rec-tier-team, .rec-tier-identity > .rec-accent { flex-shrink: 1; min-width: 0; overflow: hidden; }
 .rec-tier-column { container: rec-tier-column / inline-size; }
-.rec-tier-flags .status-chip { min-width: 16px; max-width: var(--tier-flag-width); padding-inline: 2px; overflow: hidden; }
+/* The chip is as wide as its label: "LIM" (about 20px) runs into the 3px gap before the 18px slot, never clipped. */
+.rec-tier-flags .status-chip { flex-shrink: 0; min-width: 16px; padding-inline: 1px; }
 @container rec-tier-column (max-width: 299px) {
   .rec-tier-column:not([data-key=OVERALL]) .rec-tier-identity > .rec-accent { display: none; }
   .rec-tier-column:not([data-key=OVERALL]) .rec-tier-row[data-best] .rec-candidate-name { color: var(--color-primary); }

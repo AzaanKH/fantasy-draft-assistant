@@ -23,7 +23,9 @@ button,input,select {
 .draft-header-controls { justify-self:end; flex-shrink:0; }
 .draft-header-mobile-controls { display:none; }
 .draft-header-desktop-controls { display:flex; }
-.draft-session-status { position:relative; font-size:var(--text-xs); gap:8px; flex-shrink:1; min-width:0; }
+/* The pick, mode and sync wrap onto lines when the column cannot hold them (a large font size), rather than run under
+   the controls beside it; at the default size they share the button's one 32px line. */
+.draft-session-status { position:relative; flex-wrap:wrap; height:auto; min-height:2rem; font-size:var(--text-xs); gap:0 8px; flex-shrink:1; min-width:0; }
 .draft-session-pick { color:var(--color-primary); font-weight:600; }
 .draft-session-mode { border-left:1px solid var(--color-border); padding-left:8px; }
 .draft-session-sync { border-left:1px solid var(--color-border); padding-left:8px; color:var(--color-muted-foreground); font-weight:500; white-space:nowrap; }
@@ -638,6 +640,12 @@ button.suggestion-shortcut-hint:focus-visible { outline: 2px solid var(--color-r
   .suggestion-row .suggestion-signals { flex-wrap: wrap; height: auto; row-gap: 4px; }
   .suggestion-row .suggestion-signals > .suggestion-reason { flex: 1 1 10rem; }
   .suggestion-row > .suggestion-confidence { flex-flow: row wrap; align-items: baseline; justify-self: start; column-gap: 6px; text-align: left; }
+}
+/* At a large font size a phone's card cannot hold the figure and the actions on one line either, so each takes its
+   own. 18rem is 288px at the default size, under any phone's list, so the default layout never changes. */
+@container suggestion-list (max-width: 18rem) {
+  .suggestion-row, .suggestion-row[data-lead] { grid-template-areas: "head identity identity" "confidence confidence confidence" "actions actions actions" "error error error"; }
+  .suggestion-row > .suggestion-actions { flex-wrap: wrap; }
 }
 
 /* Laptop heights (1280px+ wide, under 1000px tall): tighter chrome around the board and player pool so the

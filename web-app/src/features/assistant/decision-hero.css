@@ -35,7 +35,9 @@
 .call-actions .rec-viewed-action-buttons, .call-actions .rec-viewed-action-control { width: 100%; }
 .call-actions .rec-action { width: 100%; min-height: 44px; font-size: var(--text-base); font-weight: 700; }
 .call-actions .rec-action-note { flex-basis: 100%; }
-.call-secondary { width: 100%; min-height: 40px; }
+/* 4px block padding, not the button's 8px: with its height auto (below), a one-line label stays the 40px minimum
+   instead of 42px, and a wrapped one grows the button. */
+.call-secondary { width: 100%; min-height: 40px; padding-block: 4px; }
 /* A label longer than the column ("Best Player picks Smith-Njigba", or any label at a large font size) wraps inside
    its button instead of running past the card's clipped edge. */
 .call-actions .rec-action, .call-secondary { height: auto; white-space: normal; text-wrap: balance; }
