@@ -109,8 +109,9 @@ export const VISUAL_PLAYERS: readonly Player[] = PLAYER_FIXTURES.map(
     ceilingScore: 276 - index * 7.5,
     floorScore: 198 - index * 6.5,
     upsideScore: 72 - index * 3,
-    uncertaintyScore: 18 + index,
-    injuryRiskScore: 8 + index * 1.5,
+    // The catalog's 1-10 risk scale; every demo player still reads as high risk.
+    uncertaintyScore: Math.min(10, 7 + index * 0.5),
+    injuryRiskScore: Math.min(10, 8 + index * 0.5),
     predictionSource: 'fantasypros',
     newsStatus: 'healthy',
     stackPartnerTeam: fixture.team,
@@ -415,20 +416,24 @@ function DraftWorkspaceFixture(): React.ReactElement {
   );
 }
 
-function AssistantFixture({ lens }: { readonly lens: AssistantLens }): React.ReactElement {
+function AssistantFixture({ lens, selectedPlayerId }: { readonly lens: AssistantLens; readonly selectedPlayerId: string | null }): React.ReactElement {
   return (
     <>
       <Header route="assistant" />
       <AssistantPage
         initialLens={lens}
-        initialSelectedPlayerId={VISUAL_PLAYERS[0]?.id ?? null}
+        initialSelectedPlayerId={selectedPlayerId}
         onReturnToDraft={() => undefined}
       />
     </>
   );
 }
 
-function VisualRouteContent({ route }: { readonly route: VisualRoute }): React.ReactElement {
+/**
+ * The demo fixture opens on its first player. A break-UI dataset replaces the catalog, so it opens on the leader
+ * instead: selecting a demo player it no longer has would show the missing-player notice.
+ */
+function VisualRouteContent({ route, selectedPlayerId }: { readonly route: VisualRoute; readonly selectedPlayerId: string | null }): React.ReactElement {
   switch (route.screen) {
     case 'header':
       return <Header route={route.state} />;
@@ -442,7 +447,7 @@ function VisualRouteContent({ route }: { readonly route: VisualRoute }): React.R
       return <><Header route="draft" /><DraftWorkspace onOpenAssistant={() => undefined} /></>;
     case 'assistant':
     case 'mobile-assistant':
-      return <AssistantFixture lens={route.state} />;
+      return <AssistantFixture lens={route.state} selectedPlayerId={selectedPlayerId} />;
     case 'mobile-draft':
       return <DraftWorkspaceFixture />;
     case 'draft':
@@ -562,7 +567,7 @@ export function VisualApp(): React.ReactElement {
                     {/* Readiness has no sources until player data loads, so loading screens are also blocked. */}
                     <DraftDecisionProvider readiness={route.screen === 'loading' ? VISUAL_BLOCKED_REPORT : VISUAL_READY_REPORT}>
                       <div className="min-h-screen bg-background text-foreground" data-visual-screen={route.screen}>
-                        <VisualRouteContent route={route} />
+                        <VisualRouteContent route={route} selectedPlayerId={breakUi && breakUi !== 'demo' ? null : VISUAL_PLAYERS[0]?.id ?? null} />
                       </div>
                       {breakUi ? <BreakUiToggle current={breakUi} /> : null}
                       <VisualReadySignal />

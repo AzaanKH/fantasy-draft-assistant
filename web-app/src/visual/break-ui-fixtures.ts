@@ -8,10 +8,10 @@
  *   with long, blank and emoji team names, and a deep bench with every starting slot filled.
  * - empty: no players at all, before the first pick.
  * - one: one available player, one player per team, one pick each, so every count reads exactly 1.
- * - huge: 1,200 players, a 16-team, 20-round draft fifteen rounds in, ranks and ADP past 1,000.
+ * - huge: 1,300 players (1,060 available), a 16-team, 20-round draft fifteen rounds in, ranks and ADP past 1,000.
  */
 import { createSlotSequence } from '@fantasy-draft/shared/draft';
-import type { NFLTeam, NewsStatus, Player, Position } from '@fantasy-draft/shared/league';
+import type { NFLTeam, NewsStatus, Player, Position, RosterRequirements } from '@fantasy-draft/shared/league';
 import { asProbability, asRank, asVor } from '@fantasy-draft/shared/units';
 import type { DraftStoreApi, RecordedDraftPick } from '@/stores/draftStore';
 
@@ -53,6 +53,8 @@ interface LeagueShape {
   readonly teams: number;
   readonly rounds: number;
   readonly myPickPosition: number;
+  /** The lineup and bench, when the default (14 roster spots, no DEF) cannot hold every round. */
+  readonly roster?: (base: RosterRequirements) => RosterRequirements;
 }
 
 const BYE_BY_TEAM: Readonly<Partial<Record<NFLTeam, number>>> = {
@@ -184,7 +186,10 @@ function seedDraft(store: DraftStoreApi, league: LeagueShape, players: readonly 
   }
   const { config } = store.getState();
   store.setState({
-    config: { ...config, totalTeams: league.teams, totalRounds: league.rounds, myPickPosition: league.myPickPosition, draftType: 'snake' },
+    config: {
+      ...config, totalTeams: league.teams, totalRounds: league.rounds, myPickPosition: league.myPickPosition, draftType: 'snake',
+      rosterRequirements: league.roster ? league.roster(config.rosterRequirements) : config.rosterRequirements,
+    },
     draftHistory,
     draftProgress: { anchor: { kind: 'carry', pickNumber: picks + 1 }, historyLength: draftHistory.length },
     shortlistedPlayerIds: [],
@@ -320,11 +325,19 @@ function seedOne(store: DraftStoreApi, template: Player, now: number): Player[] 
   return players;
 }
 
-const HUGE_LEAGUE: LeagueShape = { teams: 16, rounds: 20, myPickPosition: 16 };
-const HUGE_PLAYERS = 1200;
+/**
+ * A deep 16-team league whose roster holds all 20 rounds: ten starters (one DEF) and a ten-man bench. The default
+ * roster holds 14 with no DEF, so fifteen picks there (a DEF among them) left no legal pick and every
+ * recommendation, the hero and the lineup preview came up empty.
+ */
+const HUGE_LEAGUE: LeagueShape = {
+  teams: 16, rounds: 20, myPickPosition: 16,
+  roster: (base) => ({ ...base, DEF: { starters: 1, max: 1 }, BENCH: { spots: 10 } }),
+};
+const HUGE_PLAYERS = 1300;
 const HUGE_PICKS = 15 * HUGE_LEAGUE.teams;
 
-/** 1,200 players, fifteen rounds of a 16-team draft gone: the realistic upper bound for an unpaginated list. */
+/** 1,300 players, fifteen rounds of a 16-team draft gone: 1,060 still available, past any unpaginated list. */
 function seedHuge(store: DraftStoreApi, template: Player, now: number): Player[] {
   const nextPick = myNextPick(HUGE_LEAGUE, HUGE_PICKS);
   const order = createSlotSequence({ type: 'snake', teams: HUGE_LEAGUE.teams, rounds: HUGE_LEAGUE.rounds });
