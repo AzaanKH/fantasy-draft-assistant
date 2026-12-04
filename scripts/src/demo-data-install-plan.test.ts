@@ -11,61 +11,46 @@ describe('planDemoInstall', () => {
 
   it('re-runs over demo data and fills only the gaps', () => {
     expect(planDemoInstall([
-      { file: 'a.json', state: 'identical' },
+      { file: 'a.json', state: 'demo' },
       { file: 'b.json', state: 'missing' },
     ])).toEqual({ kind: 'install', files: ['b.json'] });
-    expect(planDemoInstall([{ file: 'a.json', state: 'identical' }])).toEqual({ kind: 'install', files: [] });
+    expect(planDemoInstall([{ file: 'a.json', state: 'demo' }])).toEqual({ kind: 'install', files: [] });
   });
 
-  it('succeeds with nothing to install when no file is missing, even beside older demo copies', () => {
+  it('succeeds with nothing to install when no file is missing, even beside real data', () => {
     expect(planDemoInstall([
-      { file: 'a.json', state: 'different' },
-      { file: 'b.json', state: 'unmatched' },
+      { file: 'a.json', state: 'real', reason: 'different' },
+      { file: 'b.json', state: 'real', reason: 'unlisted' },
     ])).toEqual({ kind: 'install', files: [] });
   });
 
-  it('treats files a previous demo install recorded as demo', () => {
-    expect(planDemoInstall([
-      { file: 'a.json', state: 'installed' },
-      { file: 'b.json', state: 'missing' },
-    ])).toEqual({ kind: 'install', files: ['b.json'] });
-  });
-
-  it('refuses when a private file with no demo counterpart is present', () => {
+  it('refuses when a file with no demo counterpart is present', () => {
     const plan = planDemoInstall([
-      { file: 'league-history/leagueDraftHistory.json', state: 'unmatched' },
+      { file: 'league-history/keeper-backup.json', state: 'real', reason: 'unlisted' },
       { file: 'primary-league-settings.json', state: 'missing' },
-      { file: 'league-history/current-keepers.json', state: 'missing' },
     ]);
     expect(plan.kind).toBe('refuse');
     if (plan.kind !== 'refuse') return;
-    expect(plan.message).toContain('data/league-history/leagueDraftHistory.json is private data with no demo-data/ counterpart');
+    expect(plan.message).toContain('data/league-history/keeper-backup.json has no demo-data/ counterpart');
   });
 
-  it('refuses a real-data checkout and names one differing file', () => {
+  it('refuses a real-data checkout and names one real entry', () => {
     const plan = planDemoInstall([
-      { file: 'z.json', state: 'different' },
-      { file: 'league/a.json', state: 'different' },
+      { file: 'z.json', state: 'real', reason: 'different' },
+      { file: 'league/a.json', state: 'real', reason: 'symlink' },
       { file: 'missing.json', state: 'missing' },
     ]);
     expect(plan.kind).toBe('refuse');
     if (plan.kind !== 'refuse') return;
     expect(plan.example).toBe('league/a.json');
-    expect(plan.message).toContain('data/league/a.json differs from demo-data/league/a.json (and 1 more)');
+    expect(plan.message).toContain('data/league/a.json is a symbolic link (and 1 more)');
     expect(plan.message).toContain('Nothing was copied');
     expect(plan.message).toContain('Restore missing private files from your backup');
   });
 
-  it('ignores tracked data files, which every clone has and which differ from demo', () => {
-    expect(planDemoInstall([
-      { file: 'recommendation-policy.json', state: 'different', tracked: true },
-      { file: 'predictions.json', state: 'missing' },
-    ])).toEqual({ kind: 'install', files: ['predictions.json'] });
-  });
-
   it('lets --allow-mixed fill gaps beside real data', () => {
     expect(planDemoInstall([
-      { file: 'real.json', state: 'different' },
+      { file: 'real.json', state: 'real', reason: 'different' },
       { file: 'gap.json', state: 'missing' },
     ], { allowMixed: true })).toEqual({ kind: 'install', files: ['gap.json'] });
   });

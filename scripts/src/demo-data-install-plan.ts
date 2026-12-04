@@ -1,31 +1,32 @@
 /**
- * How an existing data/ file compares with demo data:
- * - missing: a demo file with no data/ copy yet
- * - identical: byte-identical to its demo-data/ counterpart
- * - installed: matches the hash a previous demo install recorded, so it is a demo copy even if demo-data/ changed since
- * - different: differs from its demo-data/ counterpart and was not installed as demo
- * - unmatched: a private data/ file with no demo-data/ counterpart that no demo install wrote
+ * Why a present, untracked data/ entry is not demo data:
+ * - unlisted: no demo-data/ counterpart was ever committed and no demo install wrote it
+ * - different: a regular file matching no committed demo-data/ version and no recorded install
+ * - symlink: a symbolic link, which a demo install never creates
+ * - special: a socket, FIFO or device rather than a regular file
  */
-export type DemoFileState = 'missing' | 'identical' | 'installed' | 'different' | 'unmatched';
+export type RealDataReason = 'unlisted' | 'different' | 'symlink' | 'special';
 
-export interface DemoFileComparison {
-  /** Path relative to demo-data/ and data/, with / separators. */
-  readonly file: string;
-  readonly state: DemoFileState;
-  /** True when data/<file> is a Git-tracked catalog file, which every clone has and which may legitimately differ from demo. */
-  readonly tracked?: boolean;
-}
+/**
+ * How one data/ path compares with demo data:
+ * - missing: a current demo-data/ file with no data/ entry yet
+ * - demo: a regular file whose content matches a committed demo-data/ version or a recorded install
+ * - real: anything else, which marks a real-data checkout
+ */
+export type DemoFileComparison =
+  | { readonly file: string; readonly state: 'missing' | 'demo' }
+  | { readonly file: string; readonly state: 'real'; readonly reason: RealDataReason };
 
 export type DemoInstallPlan =
   | { readonly kind: 'install'; readonly files: readonly string[] }
   | { readonly kind: 'refuse'; readonly example: string; readonly message: string };
 
-/** Untracked record of the demo files an install wrote, relative to data/. */
+/** Untracked record of the demo files an install wrote or recognised, relative to data/. */
 export const DEMO_PROVENANCE_FILE = '.demo-install.json';
 
 export interface DemoProvenance {
   readonly version: 1;
-  /** data/-relative path to the sha256 of the demo content installed there. */
+  /** data/-relative path to the sha256 of the demo content found or installed there. */
   readonly files: Readonly<Record<string, string>>;
 }
 
@@ -41,12 +42,18 @@ export function decodeDemoProvenance(text: string | null): DemoProvenance {
   return { version: 1, files: files as Record<string, string> };
 }
 
+const REASONS: Record<RealDataReason, (file: string) => string> = {
+  unlisted: file => `data/${file} has no demo-data/ counterpart`,
+  different: file => `data/${file} matches no committed version of demo-data/${file}`,
+  symlink: file => `data/${file} is a symbolic link`,
+  special: file => `data/${file} is not a regular file`,
+};
+
 /**
- * Decides whether demo data may fill the gaps in data/. Any present private
- * data/ file that is neither byte-identical to demo nor recorded as a demo
- * install marks a real-data checkout, where mixing demo files in would corrupt
- * the league data. Tracked data/ files ship with every clone, so only private
- * files count. When nothing is missing there is nothing to mix, so it succeeds.
+ * Decides whether demo data may fill the gaps in data/. Every untracked data/
+ * entry has been classified before this runs; any real one marks a real-data
+ * checkout, where mixing demo files in would corrupt the league data. When
+ * nothing is missing there is nothing to mix, so it succeeds.
  */
 export function planDemoInstall(
   comparisons: readonly DemoFileComparison[],
@@ -55,18 +62,14 @@ export function planDemoInstall(
   const files = comparisons.filter(entry => entry.state === 'missing').map(entry => entry.file).sort();
   if (files.length === 0) return { kind: 'install', files };
   const real = comparisons
-    .filter(entry => (entry.state === 'different' || entry.state === 'unmatched') && !entry.tracked)
+    .flatMap(entry => entry.state === 'real' ? [entry] : [])
     .sort((a, b) => a.file.localeCompare(b.file));
   const [first] = real;
   if (first === undefined || options.allowMixed) return { kind: 'install', files };
-  const example = first.file;
-  const reason = first.state === 'different'
-    ? `data/${example} differs from demo-data/${example}`
-    : `data/${example} is private data with no demo-data/ counterpart`;
   return {
     kind: 'refuse',
-    example,
-    message: `data/ looks like a real-data checkout: ${reason}` +
+    example: first.file,
+    message: `data/ looks like a real-data checkout: ${REASONS[first.reason](first.file)}` +
       `${real.length > 1 ? ` (and ${String(real.length - 1)} more)` : ''}. Nothing was copied. ` +
       'Restore missing private files from your backup instead of installing demo data. ' +
       'Pass --allow-mixed only if you really want demo files mixed into this data/.',

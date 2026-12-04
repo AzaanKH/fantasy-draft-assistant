@@ -1,15 +1,18 @@
 /**
  * Copies demo-data/ into data/ for every file that is missing, so CI and fresh
  * clones can build and test without the untracked local data. Existing local
- * files are never overwritten, and a data/ tree holding real league data is
- * refused unless --allow-mixed is passed. Installed files are recorded in the
- * untracked data/.demo-install.json so later runs still recognise them as demo.
+ * files are never overwritten. Before copying, every untracked data/ entry is
+ * classified: only regular files whose content matches a committed version of
+ * demo-data/<same path>, or a hash recorded in data/.demo-install.json, count as
+ * demo. Anything else marks a real-data checkout and is refused unless
+ * --allow-mixed is passed.
  */
 
 import { createHash } from 'node:crypto';
-import { constants, copyFile, mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
+import { createReadStream, type Dirent } from 'node:fs';
+import { constants, copyFile, lstat, mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join, relative, sep } from 'node:path';
-import { catalogDataClassification } from '@fantasy-draft/shared/catalog';
+import { Processes } from '@fantasy-draft/shared/node';
 import { Effect } from 'effect';
 import { DATA_DIR, REPO_ROOT } from './model/duckdb.js';
 import { io, isEntryPoint, runMain } from './effect-runtime.js';
@@ -18,65 +21,125 @@ import {
   type DemoFileComparison, type DemoInstallPlan,
 } from './demo-data-install-plan.js';
 
-const sha256 = (content: Buffer): string => createHash('sha256').update(content).digest('hex');
+const toPosix = (path: string): string => path.split(sep).join('/');
 
-async function readOptional(path: string): Promise<Buffer | null> {
-  return readFile(path).catch((error: unknown) => {
+async function git(repoRoot: string, args: readonly string[]): Promise<string> {
+  const result = await Processes.run('git', args, { cwd: repoRoot, timeoutMs: 60_000, output: 'capture', maxOutputBytes: 256 * 1024 * 1024 });
+  if (result.stdoutTruncated) throw new Error(`git ${args.join(' ')} printed more output than the demo installer reads.`);
+  return result.stdout;
+}
+
+export interface FileDigest {
+  /** Git blob id (`git hash-object` semantics) in the repository's object format. */
+  readonly blob: string;
+  readonly sha256: string;
+}
+
+/** Hashes a file by streaming it, so files larger than memory or the 2 GiB Buffer limit are fine. */
+export async function digestFile(path: string, objectFormat: 'sha1' | 'sha256' = 'sha1'): Promise<FileDigest> {
+  const { size } = await lstat(path);
+  const blob = createHash(objectFormat).update(`blob ${String(size)}\0`);
+  const sha256 = createHash('sha256');
+  for await (const chunk of createReadStream(path)) {
+    blob.update(chunk as Buffer);
+    sha256.update(chunk as Buffer);
+  }
+  return { blob: blob.digest('hex'), sha256: sha256.digest('hex') };
+}
+
+async function readOptional(path: string): Promise<string | null> {
+  return readFile(path, 'utf8').catch((error: unknown) => {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
     throw error;
   });
 }
 
-async function listFiles(root: string): Promise<string[]> {
-  const entries = await readdir(root, { recursive: true, withFileTypes: true }).catch((error: unknown) => {
+async function listEntries(root: string): Promise<Dirent[]> {
+  return readdir(root, { recursive: true, withFileTypes: true }).catch((error: unknown) => {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return [];
     throw error;
   });
-  return entries.filter(entry => entry.isFile())
-    .map(entry => relative(root, join(entry.parentPath, entry.name)).split(sep).join('/'));
+}
+
+const relativeTo = (root: string, entry: Dirent): string => toPosix(relative(root, join(entry.parentPath, entry.name)));
+
+/** Every blob id demo-data/<path> has had in any commit reachable from any ref, keyed by demo-relative path. */
+async function committedDemoBlobs(repoRoot: string, demoPrefix: string): Promise<Map<string, Set<string>>> {
+  const log = await git(repoRoot, ['log', '--all', '--format=', '--raw', '--no-abbrev', '--no-renames', '-z', '--', demoPrefix]);
+  const blobs = new Map<string, Set<string>>();
+  const fields = log.split('\0');
+  for (let index = 0; index + 1 < fields.length; index += 1) {
+    const header = fields[index]?.trimStart() ?? '';
+    if (!header.startsWith(':')) continue;
+    const path = fields[++index] ?? '';
+    const [, , oldBlob, newBlob] = header.split(' ');
+    if (!path.startsWith(`${demoPrefix}/`)) continue;
+    const file = path.slice(demoPrefix.length + 1);
+    const known = blobs.get(file) ?? new Set<string>();
+    for (const blob of [oldBlob, newBlob]) if (blob !== undefined && !/^0+$/.test(blob)) known.add(blob);
+    blobs.set(file, known);
+  }
+  return blobs;
 }
 
 export interface DemoInstallResult {
   readonly plan: DemoInstallPlan;
   readonly copied: readonly string[];
+  /** data/-relative paths classified as demo copies. */
+  readonly demo: readonly string[];
 }
 
 export async function installDemoData(options: {
+  /** Git work tree holding dataDir and demoDir; tracked files and demo history come from it. */
+  readonly repoRoot: string;
   readonly dataDir: string;
   readonly demoDir: string;
   readonly allowMixed?: boolean;
+  readonly digest?: typeof digestFile;
 }): Promise<DemoInstallResult> {
-  const { dataDir, demoDir } = options;
+  const { repoRoot, dataDir, demoDir } = options;
+  const digest = options.digest ?? digestFile;
+  const dataPrefix = toPosix(relative(repoRoot, dataDir));
+  const demoPrefix = toPosix(relative(repoRoot, demoDir));
+  const objectFormat = (await git(repoRoot, ['rev-parse', '--show-object-format']).catch(() => 'sha1')).trim() === 'sha256' ? 'sha256' : 'sha1';
+  const tracked = new Set((await git(repoRoot, ['ls-files', '-z', '--cached', '--', dataPrefix])).split('\0')
+    .filter(path => path.startsWith(`${dataPrefix}/`)).map(path => path.slice(dataPrefix.length + 1)));
+  const history = await committedDemoBlobs(repoRoot, demoPrefix);
+
   const provenancePath = join(dataDir, DEMO_PROVENANCE_FILE);
-  const provenance = decodeDemoProvenance((await readOptional(provenancePath))?.toString('utf8') ?? null);
-  const demoFiles = (await listFiles(demoDir)).filter(file => file.endsWith('.json'));
-  const demoSet = new Set(demoFiles);
-  const hashes = new Map<string, string>();
+  const provenance = decodeDemoProvenance(await readOptional(provenancePath));
+  const demoFiles = (await listEntries(demoDir)).filter(entry => entry.isFile())
+    .map(entry => relativeTo(demoDir, entry)).filter(file => file.endsWith('.json'));
+  for (const file of demoFiles) {
+    const { blob } = await digest(join(demoDir, file), objectFormat);
+    history.set(file, (history.get(file) ?? new Set()).add(blob));
+  }
 
-  const classify = (file: string) => catalogDataClassification(`data/${file}`);
-  const compareDemo = async (file: string): Promise<DemoFileComparison> => {
-    const existing = await readOptional(join(dataDir, file));
-    if (existing === null) return { file, state: 'missing' };
-    const demo = await readFile(join(demoDir, file));
-    const tracked = classify(file) === 'tracked';
-    if (demo.equals(existing)) {
-      hashes.set(file, sha256(existing));
-      return { file, state: 'identical', tracked };
-    }
-    return { file, state: provenance.files[file] === sha256(existing) ? 'installed' : 'different', tracked };
-  };
-  const comparePrivate = async (file: string): Promise<DemoFileComparison> => {
-    const existing = await readFile(join(dataDir, file));
-    return { file, state: provenance.files[file] === sha256(existing) ? 'installed' : 'unmatched' };
+  const recognised = new Map<string, string>();
+  const classify = async (entry: Dirent): Promise<DemoFileComparison | null> => {
+    const file = relativeTo(dataDir, entry);
+    if (entry.isDirectory() || tracked.has(file) || file === DEMO_PROVENANCE_FILE) return null;
+    if (entry.isSymbolicLink()) return { file, state: 'real', reason: 'symlink' };
+    if (!entry.isFile()) return { file, state: 'real', reason: 'special' };
+    const known = history.get(file);
+    const recorded = provenance.files[file];
+    if (known === undefined && recorded === undefined) return { file, state: 'real', reason: 'unlisted' };
+    const { blob, sha256 } = await digest(join(dataDir, file), objectFormat);
+    if (known?.has(blob) !== true && recorded !== sha256) return { file, state: 'real', reason: 'different' };
+    recognised.set(file, sha256);
+    return { file, state: 'demo' };
   };
 
-  const privateOnly = (await listFiles(dataDir)).filter(file => !demoSet.has(file) && classify(file) === 'private');
-  const comparisons = [
-    ...await Promise.all(demoFiles.map(compareDemo)),
-    ...await Promise.all(privateOnly.map(comparePrivate)),
+  const present = await listEntries(dataDir);
+  const presentFiles = new Set(present.map(entry => relativeTo(dataDir, entry)));
+  const comparisons: DemoFileComparison[] = [
+    ...(await Promise.all(present.map(classify))).filter(entry => entry !== null),
+    ...demoFiles.filter(file => !presentFiles.has(file) && !tracked.has(file))
+      .map(file => ({ file, state: 'missing' as const })),
   ];
+  const demo = comparisons.filter(entry => entry.state === 'demo').map(entry => entry.file).sort();
   const plan = planDemoInstall(comparisons, { allowMixed: options.allowMixed });
-  if (plan.kind === 'refuse' || plan.files.length === 0) return { plan, copied: [] };
+  if (plan.kind === 'refuse') return { plan, copied: [], demo };
 
   const copied: string[] = [];
   for (const file of plan.files) {
@@ -88,12 +151,14 @@ export async function installDemoData(options: {
       if ((error as NodeJS.ErrnoException).code === 'EEXIST') continue;
       throw error;
     }
-    hashes.set(file, sha256(await readFile(target)));
+    recognised.set(file, (await digest(target, objectFormat)).sha256);
     copied.push(file);
   }
-  const files = Object.fromEntries([...Object.entries(provenance.files), ...hashes].sort(([a], [b]) => a.localeCompare(b)));
+  if (recognised.size === 0) return { plan, copied, demo };
+  const files = Object.fromEntries([...Object.entries(provenance.files), ...recognised].sort(([a], [b]) => a.localeCompare(b)));
+  await mkdir(dataDir, { recursive: true });
   await writeFile(provenancePath, `${JSON.stringify({ version: 1, files }, null, 2)}\n`);
-  return { plan, copied };
+  return { plan, copied, demo };
 }
 
 const program = Effect.gen(function* () {
@@ -101,6 +166,7 @@ const program = Effect.gen(function* () {
   const unknown = args.filter((arg) => arg !== '--allow-mixed');
   if (unknown.length > 0) return yield* Effect.fail(new Error(`Unknown argument ${unknown[0]}. Usage: pnpm data:demo:install [--allow-mixed]`));
   const { plan, copied } = yield* io(() => installDemoData({
+    repoRoot: REPO_ROOT,
     dataDir: DATA_DIR,
     demoDir: join(REPO_ROOT, 'demo-data'),
     allowMixed: args.includes('--allow-mixed'),
