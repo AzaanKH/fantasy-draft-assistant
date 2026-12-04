@@ -466,6 +466,8 @@ describe('Effect runners at entry points', () => {
     "import { Effect } from 'effect'; Effect.runPromiseWith(services)(program);",
     "import { Effect } from 'effect'; Effect.runSyncExitWith(services)(program);",
     "import { runCallbackWith } from 'effect/Effect'; runCallbackWith(services)(program);",
+    "import { runSync } from 'effect/Effect'; const execute = runSync; execute(program);",
+    "import { runSync } from 'effect/Effect'; let execute = runSync; execute(program);",
   ])('rejects a runner outside an entry point: %s', source => {
     expect(runnerMessages(source)).toEqual([expect.objectContaining({ ruleId: 'agent/effect-runner-at-entry', message: expect.stringContaining('outside an entry point') })]);
   });
@@ -475,6 +477,9 @@ describe('Effect runners at entry points', () => {
     "import { Effect } from 'effect'; function local(Effect) { return Effect.runSync(); }",
     "import * as Fx from 'effect'; Fx.Stream.runCollect(stream);",
     "import type { Effect } from 'effect'; declare const E: typeof Effect; E.runPromise(program);",
+    "import { runSync } from 'effect/Effect'; let execute = runSync; execute = () => 123; execute();",
+    "import { Effect } from 'effect'; let E = Effect; E = { runSync: () => 1 }; E.runSync();",
+    "import { Effect } from 'effect'; let { runSync } = Effect; ({ runSync } = { runSync: () => 1 }); runSync();",
   ])('ignores runners not bound to an effect import: %s', source => {
     expect(runnerMessages(source)).toEqual([]);
   });

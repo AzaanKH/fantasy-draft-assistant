@@ -420,6 +420,8 @@ export default {
         const propertyName = member => member.computed ? staticModuleName(member.property) : member.property.name;
         const keyName = property => property.computed ? staticModuleName(property.key) : property.key.name ?? property.key.value;
         const variableOf = (node, name) => sourceCode.getDeclaredVariables(node).find(variable => variable.name === name);
+        // Only bindings whose sole write is their initializer keep the alias they were declared with.
+        const neverReassigned = variable => variable !== undefined && variable.references.every(reference => !reference.isWrite() || reference.init);
         function resolve(identifier) {
           const scope = sourceCode.getScope(identifier);
           const reference = scope.references.find(candidate => candidate.identifier === identifier);
@@ -439,6 +441,7 @@ export default {
           const before = moduleNamespaces.size + effectNamespaces.size + runnerBindings.size;
           if (node.id.type === 'Identifier') {
             const variable = variableOf(node, node.id.name);
+            if (!neverReassigned(variable)) return false;
             if (isModuleNamespace(node.init)) moduleNamespaces.add(variable);
             else if (isEffectNamespace(node.init)) effectNamespaces.add(variable);
             else if (runnerName(node.init)) runnerBindings.set(variable, runnerName(node.init));
@@ -447,10 +450,11 @@ export default {
             for (const property of node.id.properties) {
               if (property.type !== 'Property') continue;
               const target = property.value.type === 'AssignmentPattern' ? property.value.left : property.value;
-              if (target.type !== 'Identifier') continue;
+              const variable = target.type === 'Identifier' ? variableOf(node, target.name) : undefined;
+              if (!neverReassigned(variable)) continue;
               const name = keyName(property);
-              if (fromModule && name === 'Effect') effectNamespaces.add(variableOf(node, target.name));
-              if (!fromModule && runners.has(name)) runnerBindings.set(variableOf(node, target.name), name);
+              if (fromModule && name === 'Effect') effectNamespaces.add(variable);
+              if (!fromModule && runners.has(name)) runnerBindings.set(variable, name);
             }
           }
           return moduleNamespaces.size + effectNamespaces.size + runnerBindings.size !== before;
