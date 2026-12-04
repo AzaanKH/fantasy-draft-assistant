@@ -40,6 +40,9 @@ jobs:
       - name: Check PR size against its event base and head
         if: github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'size-waived')
         run: pnpm check:pr-size
+      - name: Check that the lint baseline did not grow against the PR base
+        if: github.event_name == 'pull_request'
+        run: pnpm check:lint-baseline
       - run: pnpm data:demo:install
       - run: pnpm data:demo:check
       - run: pnpm audit:security

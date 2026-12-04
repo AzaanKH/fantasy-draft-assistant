@@ -52,7 +52,7 @@ const effectRunnerEntries = [
 
 const processExceptions = [
   '**/*.test.{ts,tsx,mjs}',
-  'scripts/{probe-source-condition,probe-workspace-gates,probe-agent-gates,audit-unused-exports,tracked-files,check-pr-size}.mjs',
+  'scripts/{probe-source-condition,probe-workspace-gates,probe-agent-gates,audit-unused-exports,tracked-files,check-pr-size,check-lint-baseline-growth}.mjs',
 ];
 
 /** Workspaces that render UI: the decoration rules cover their class strings and stylesheets. */
