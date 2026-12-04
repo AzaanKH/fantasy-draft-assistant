@@ -63,12 +63,14 @@ export const LATER_ROUND = 11;
 /** The Assistant shows this many suggestion cards, all fully visible at 1280x800. */
 export const SUGGESTION_CARDS = 4;
 /**
- * The analysis's intended height (assistant.css --rec-analysis-height): at most 680px and at least 440px, otherwise
- * what the window leaves below the sticky header (16px above, 16px below), minus the one-line summary and its 12px
- * gap. The tier drawer adds its 36px close row to the same bound.
+ * The analysis's intended height (assistant.css --rec-analysis-height): at most 680px, otherwise what the window
+ * leaves below the sticky header (16px above, 16px below), minus the one-line summary and its 12px gap. The tier
+ * drawer adds its 36px close row to the same bound. There is no floor: a 440px one once pushed the pinned box past
+ * the window's bottom in short windows (1100x700 at 200% text), where focus scrolling can't reach it, so a focused
+ * control at its bottom stayed partly off screen. Reading room in that window is asserted on the answer itself
+ * (MIN_ANSWER_HEIGHT, READING_ROOM_ROOTS) rather than on the box.
  */
 export const ANALYSIS_MAX_HEIGHT = 680;
-export const ANALYSIS_MIN_HEIGHT = 440;
 /** The summary above the analysis: next turn and queue, who picks before you, and the roster-context note. */
 export const RAIL_SUMMARY_HEIGHT = 48;
 export const SIDE_GAP = 12;

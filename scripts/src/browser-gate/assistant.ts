@@ -2,7 +2,7 @@
  * Browser gate: the Assistant's suggestions, analysis geometry, cold load and failure recovery.
  */
 import { type Browser, type Page } from 'playwright';
-import { ANALYSIS_MAX_HEIGHT, ANALYSIS_MIN_HEIGHT, CARD_CHIP_SELECTOR, CARD_HEIGHT, LARGE_TEXT_DATASETS, LARGE_TEXT_ROOT, LARGE_TEXT_WIDTHS, LEAD_CARD_HEIGHT, MAX_CARD_CHIPS, MAX_COLD_LOAD_CLS, MIN_ANSWER_HEIGHT, MIN_CARD_NAME_WIDTH, MIN_POOL_ROWS_ABOVE_FOLD, MOCK_TIMEOUT_MS, ORIGIN, PINNED_ANALYSIS_WIDTH, RAIL_SUMMARY_HEIGHT, READING_ROOM_ROOTS, READING_ROOM_VIEWPORT, ROW_MAX_HEIGHT, ROW_MIN_HEIGHT, SIDE_GAP, SUGGESTION_CARDS, TIER_CLOSE_HEIGHT, type GateTheme } from './config.js';
+import { ANALYSIS_MAX_HEIGHT, CARD_CHIP_SELECTOR, CARD_HEIGHT, LARGE_TEXT_DATASETS, LARGE_TEXT_ROOT, LARGE_TEXT_WIDTHS, LEAD_CARD_HEIGHT, MAX_CARD_CHIPS, MAX_COLD_LOAD_CLS, MIN_ANSWER_HEIGHT, MIN_CARD_NAME_WIDTH, MIN_POOL_ROWS_ABOVE_FOLD, MOCK_TIMEOUT_MS, ORIGIN, PINNED_ANALYSIS_WIDTH, RAIL_SUMMARY_HEIGHT, READING_ROOM_ROOTS, READING_ROOM_VIEWPORT, ROW_MAX_HEIGHT, ROW_MIN_HEIGHT, SIDE_GAP, SUGGESTION_CARDS, TIER_CLOSE_HEIGHT, type GateTheme } from './config.js';
 import { GateFailure, activateStorage, advanceMockToRound, assert, assertNoConsoleErrors, clippedText, forEachTheme, gateContext, gatePage, openPausedMockAssistant, startMockUntilOnClock, watchErrors } from './harness.js';
 
 /** How often the page states the analysis subject's timing facts, and whether the analysis follows the selected card. */
@@ -74,8 +74,8 @@ export async function intendedAnalysisHeights(page: Page): Promise<{ readonly an
   const available = innerHeight - header - 32;
   const summary = RAIL_SUMMARY_HEIGHT + SIDE_GAP;
   return {
-    analysis: Math.min(ANALYSIS_MAX_HEIGHT, Math.max(ANALYSIS_MIN_HEIGHT, available - summary)),
-    drawer: Math.min(ANALYSIS_MAX_HEIGHT + TIER_CLOSE_HEIGHT, Math.max(ANALYSIS_MIN_HEIGHT, available)),
+    analysis: Math.min(ANALYSIS_MAX_HEIGHT, available - summary),
+    drawer: Math.min(ANALYSIS_MAX_HEIGHT + TIER_CLOSE_HEIGHT, available),
   };
 }
 
@@ -826,6 +826,60 @@ export async function checkAnalysisReadingRoomAndWheel(browser: Browser, view: '
       assert(start.answer === 0 && start.analysis === 0, `${label}: a wheel back up stopped with the answer ${String(Math.round(start.answer))}px and the analysis ${String(Math.round(start.analysis))}px down`);
     }
     assertNoConsoleErrors(errors, `${view} reading room with enlarged text`);
+  } finally {
+    await page.close();
+  }
+}
+
+/**
+ * Tabs through the pinned analysis (beside the cards, then in the tier drawer) in the short laptop window at 200% text
+ * and returns every focused control that is not wholly on screen: below the window's bottom or under the sticky
+ * header. With a 440px floor the pinned box once reached past the window's bottom, focus scrolling stopped at the box's
+ * edge, and "Cost of waiting" sat 35px below the window.
+ */
+async function offScreenFocusStops(page: Page, analysisSelector: string): Promise<readonly string[]> {
+  const failures: string[] = [];
+  await page.locator(`${analysisSelector} button`).first().focus();
+  for (let step = 0; step < 60; step += 1) {
+    const stop = await page.evaluate(async (selector) => {
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      const focused = document.activeElement;
+      if (!(focused instanceof HTMLElement) || !document.querySelector(selector)?.contains(focused)) return null;
+      const control = /^(BUTTON|A|INPUT|SELECT|TEXTAREA|SUMMARY)$/.test(focused.tagName) || focused.getAttribute('role') === 'tab';
+      const box = focused.getBoundingClientRect();
+      const top = Math.max(0, document.querySelector('.draft-app-header')?.getBoundingClientRect().bottom ?? 0);
+      return { name: (focused.getAttribute('aria-label') ?? focused.textContent ?? '').trim().slice(0, 40), control, top: box.top, bottom: box.bottom, visibleTop: top, visibleBottom: window.innerHeight };
+    }, analysisSelector);
+    if (!stop) break;
+    // A focusable answer region can be taller than the window; only the controls in it must fit whole.
+    if (stop.control && (stop.top < stop.visibleTop - 0.5 || stop.bottom > stop.visibleBottom + 0.5)) {
+      failures.push(`"${stop.name}" at y=${String(Math.round(stop.top))}..${String(Math.round(stop.bottom))} (on screen ${String(Math.round(stop.visibleTop))}..${String(Math.round(stop.visibleBottom))})`);
+    }
+    await page.keyboard.press('Tab');
+  }
+  return failures;
+}
+
+/** Every control reached by Tab in the pinned analysis and the tier drawer lands wholly on screen at 1100x700, 200% text. */
+export async function checkAnalysisFocusOnScreen(browser: Browser): Promise<void> {
+  const page = await gatePage(browser, { viewport: READING_ROOM_VIEWPORT, reducedMotion: 'reduce' });
+  try {
+    const errors = watchErrors(page);
+    for (const view of ['suggestions', 'drawer'] as const) for (const data of LARGE_TEXT_DATASETS) {
+      const label = `${view === 'drawer' ? 'Tier drawer' : 'Analysis'} focus @ ${String(READING_ROOM_VIEWPORT.width)}x${String(READING_ROOM_VIEWPORT.height)}, ${LARGE_TEXT_ROOT} text, ${data} data`;
+      await page.goto(`${ORIGIN}/__visual/assistant?state=roster&data=${data}`);
+      await page.waitForSelector('html[data-visual-ready]', { timeout: 20_000 });
+      await enlargeText(page);
+      if (view === 'drawer') {
+        await page.locator('#rec-view-tiers').click();
+        await page.locator('.rec-tier-row:not([data-drafted="true"]) .rec-tier-identity').first().click();
+        await page.locator('.rec-tiers-analysis').waitFor();
+      }
+      const failures = await offScreenFocusStops(page, view === 'drawer' ? '.rec-tiers-analysis' : '.rec-side > .rec-analysis');
+      assert(failures.length === 0, `${label}: focused controls not wholly on screen: ${failures.join('; ')}`);
+    }
+    assertNoConsoleErrors(errors, 'Analysis focus with enlarged text');
+    console.log(`  Tab through the analysis and tier drawer @ ${String(READING_ROOM_VIEWPORT.width)}x${String(READING_ROOM_VIEWPORT.height)}, ${LARGE_TEXT_ROOT} text: every focused control lands wholly on screen`);
   } finally {
     await page.close();
   }

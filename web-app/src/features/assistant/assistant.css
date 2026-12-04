@@ -7,9 +7,11 @@
      the row's own minimum (up to 6px padding each side, rank hidden, three 4px gaps), so rows never overflow it. */
   /* One fixed height for the loaded analysis and its placeholder: the tab answer scrolls inside it, so neither data
      arriving nor a subject change moves the column. At most 680px, and never taller than the window leaves below
-     the sticky header (minus the summary line), so the pinned column itself never scrolls. The height
+     the sticky header (minus the summary line), so the pinned column itself never scrolls and never reaches past
+     the window's bottom edge: a pinned box that does can't be scrolled into view, so a control focused at its
+     bottom stayed partly off screen (a 440px floor once did this in short windows with enlarged text). The height
      depends only on the window, never on the subject. The browser gate asserts the exact value. */
-  --rec-analysis-max: 680px; --rec-analysis-min: 440px;
+  --rec-analysis-max: 680px;
   --rec-side-available: calc(100dvh - var(--draft-header-height, 0px) - 32px);
   --rec-side-summary-height: 48px; --rec-side-gap: 12px;
   --rec-analysis-height: var(--rec-analysis-max);
@@ -79,7 +81,7 @@
   /* Cards in the center, the analysis pinned at the right. DraftHeader measures its sticky height into
      --draft-header-height. The column is the analysis plus a one-line summary, sized to fit the window, and the dock
      (Roster needs, or the queue and roster) sits below the player list at the main column's full width. */
-  .rec-workspace { --rec-analysis-height: min(var(--rec-analysis-max), max(var(--rec-analysis-min), calc(var(--rec-side-available) - var(--rec-side-summary-height) - var(--rec-side-gap)))); }
+  .rec-workspace { --rec-analysis-height: min(var(--rec-analysis-max), calc(var(--rec-side-available) - var(--rec-side-summary-height) - var(--rec-side-gap))); }
   .rec-layout { grid-template-columns: minmax(0, 1fr) var(--rec-analysis-width); }
   .rec-side { position: sticky; top: calc(var(--draft-header-height, 0px) + 16px); grid-column: 2; grid-row: 1 / span 2; gap: var(--rec-side-gap); }
   .rec-side { grid-template-columns: minmax(0, 1fr); }
@@ -444,9 +446,10 @@
   }
   .rec-tiers-layout[data-analysis] .rec-tier-row .rec-queue-toggle { display: none; }
 }
-/* The drawer uses the suggestions view's height model: one window-bounded height whichever row is the subject, the
-   close control on top, and the tab answer as the only scroller (never the drawer itself). */
-.rec-tiers-analysis { --rec-tiers-close-height: 36px; position: sticky; top: calc(var(--draft-header-height, 0px) + 16px); display: flex; flex-direction: column; height: min(calc(var(--rec-analysis-max) + var(--rec-tiers-close-height)), max(var(--rec-analysis-min), var(--rec-side-available))); min-width: 0; overflow: hidden; }
+/* The drawer uses the suggestions view's height model: one window-bounded height whichever row is the subject (never
+   past the window's bottom edge), the close control on top, and the tab answer as the only scroller (never the drawer
+   itself). */
+.rec-tiers-analysis { --rec-tiers-close-height: 36px; position: sticky; top: calc(var(--draft-header-height, 0px) + 16px); display: flex; flex-direction: column; height: min(calc(var(--rec-analysis-max) + var(--rec-tiers-close-height)), var(--rec-side-available)); min-width: 0; overflow: hidden; }
 /* The analysis scrolls when enlarged text overflows it: 4px of padding inside, taken back by the margin, keeps focus
    rings at its edges from being clipped by that scroller. */
 .rec-tiers-analysis > .rec-analysis { flex: 1 1 0; min-height: 0; margin: -4px; border: 0; padding: 4px; background: transparent; }
