@@ -4,8 +4,10 @@
  * - different: a regular file matching no committed demo-data/ version and no recorded install
  * - symlink: a symbolic link, which a demo install never creates
  * - special: a socket, FIFO or device rather than a regular file
+ * - directory: a directory where demo-data/ has a file
+ * - oversized: an install record too large to be one the installer wrote
  */
-export type RealDataReason = 'unlisted' | 'different' | 'symlink' | 'special';
+export type RealDataReason = 'unlisted' | 'different' | 'symlink' | 'special' | 'directory' | 'oversized';
 
 /**
  * How one data/ path compares with demo data:
@@ -43,10 +45,12 @@ export function decodeDemoProvenance(text: string | null): DemoProvenance {
 }
 
 const REASONS: Record<RealDataReason, (file: string) => string> = {
-  unlisted: file => `data/${file} has no demo-data/ counterpart`,
+  unlisted: file => `data/${file} has no committed demo-data/ counterpart`,
   different: file => `data/${file} matches no committed version of demo-data/${file}`,
   symlink: file => `data/${file} is a symbolic link`,
   special: file => `data/${file} is not a regular file`,
+  directory: file => `data/${file} is a directory where a demo file belongs`,
+  oversized: file => `data/${file} is too large to be a demo install record`,
 };
 
 /**

@@ -31,7 +31,7 @@ describe('planDemoInstall', () => {
     ]);
     expect(plan.kind).toBe('refuse');
     if (plan.kind !== 'refuse') return;
-    expect(plan.message).toContain('data/league-history/keeper-backup.json has no demo-data/ counterpart');
+    expect(plan.message).toContain('data/league-history/keeper-backup.json has no committed demo-data/ counterpart');
   });
 
   it('refuses a real-data checkout and names one real entry', () => {
