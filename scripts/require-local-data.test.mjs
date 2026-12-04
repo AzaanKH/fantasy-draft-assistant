@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { importedLocalData, missingLocalData, missingLocalDataMessage, requireLocalData } from './require-local-data.mjs';
+import { importedLocalData, missingLocalData, missingLocalDataMessage, moduleSpecifiers, requireLocalData } from './require-local-data.mjs';
 
 const temporaryRoots = [];
 afterEach(async () => { await Promise.all(temporaryRoots.splice(0).map(root => rm(root, { recursive: true, force: true }))); });
@@ -66,5 +66,32 @@ describe('local data preflight', () => {
     const files = await importedLocalData();
     expect(files).toContain('fantasypros-snapshot.json');
     expect(files).not.toContain('predictions.json');
+  });
+});
+
+describe('moduleSpecifiers', () => {
+  it('reads every module-loading form', () => {
+    expect(moduleSpecifiers('a.ts', importer)).toEqual(['../data/a.json', '../data/league-history/b.json', '../data/c.json', '../data/d.json', '../demo-data/e.json']);
+    expect(moduleSpecifiers('a.ts', "import f = require('../data/f.json');\nexport * from '../data/g.json';")).toEqual(['../data/f.json', '../data/g.json']);
+  });
+
+  it('ignores specifier-like text in JSX, comments and strings', () => {
+    const text = `const help = "import x from '../data/string.json'";
+/* require('../data/block-comment.json') */
+export const View = () => <p>import x from '../data/jsx.json'; require('../data/jsx-call.json')</p>;
+const template = \`import('../data/template.json')\`;
+`;
+    expect(moduleSpecifiers('view.tsx', text)).toEqual([]);
+  });
+
+  it('ignores member calls and shadowed require bindings', () => {
+    const text = `loader.require('../data/member.json');
+function load(require) { return require('../data/parameter.json'); }
+{ const require = (path) => path; require('../data/block.json'); }
+function hoisted() { if (true) { var require = String; } return require('../data/var.json'); }
+import { require as req } from 'loader';
+const real = require('../data/real.json');
+`;
+    expect(moduleSpecifiers('load.js', text)).toEqual(['loader', '../data/real.json']);
   });
 });
