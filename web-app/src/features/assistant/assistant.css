@@ -1,7 +1,7 @@
 /* Recommendations design system (artifacts/fantasy-draft-design-system/recommendations).
    No pill shapes and no edge strips: selection is a tint plus a text label. */
 
-/* Registered so it computes to px, which useAnalysisPin reads. */
+/* Registered so it computes to px, which the pin probe's width scales. */
 @property --rec-pin-room { syntax: '<length>'; inherits: true; initial-value: 0px; }
 
 .rec-workspace {
@@ -20,7 +20,7 @@
   --rec-analysis-height: var(--rec-analysis-max);
   /* Pinned only with room to read: the pinned box must hold its header (identity, verdict and tabs, about 19rem beside
      the cards and 24rem in the narrower drawer) and a readable answer below it. Shorter, or with text so large that
-     even 680px can't, the analysis flows in the page at its natural height (useAnalysisPin sets data-in-flow while
+     even 680px can't, the analysis flows in the page at its natural height (AnalysisPinProbe sets data-in-flow while
      --rec-pin-room is negative). 30rem keeps every window 700px and taller pinned at the default size. */
   --rec-pin-min: 30rem;
   --rec-pin-room: calc(min(var(--rec-side-available) - var(--rec-side-summary-height) - var(--rec-side-gap), var(--rec-analysis-max)) - var(--rec-pin-min));
@@ -73,6 +73,10 @@
 .rec-main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-content: start; min-width: 0; container: rec-main / inline-size; }
 .rec-side { display: grid; gap: 16px; align-content: start; align-items: start; min-width: 0; }
 .rec-side-summary { display: none; }
+/* AnalysisPinProbe: 1px wide while the pinned box it sits in has negative --rec-pin-room, 0 otherwise (and wherever
+   the box is not pinned), so it resizes only when the box must switch between pinned and in flow. */
+.rec-pin-probe { position: absolute; width: 0; height: 0; visibility: hidden; pointer-events: none; }
+.rec-tiers-analysis > .rec-pin-probe { width: clamp(0px, var(--rec-pin-room) * -1000, 1px); }
 @media (min-width: 1100px) {
   /* At the default 16px root the tab answer is the analysis's scroller and everything above it keeps its height.
      Enlarged text makes that header outgrow the window-bounded analysis, so from any root above 16px the analysis
@@ -95,6 +99,7 @@
   .rec-side { position: sticky; top: calc(var(--draft-header-height, 0px) + 16px); grid-column: 2; grid-row: 1 / span 2; gap: var(--rec-side-gap); }
   .rec-side { grid-template-columns: minmax(0, 1fr); }
   .rec-side > .rec-analysis { height: var(--rec-analysis-height); }
+  .rec-side > .rec-pin-probe { width: clamp(0px, var(--rec-pin-room) * -1000, 1px); }
   /* Too short to pin with room to read: the column flows in the page at its natural height and the page scrolls it. */
   .rec-side[data-in-flow] { position: static; }
   .rec-side[data-in-flow] > .rec-analysis { height: auto; }
@@ -446,6 +451,17 @@
   .rec-compare thead th:first-child { width: 30%; }
   .rec-compare th, .rec-compare td { padding: 8px 4px; }
   .rec-compare-avatar { display: none; }
+}
+/* Enlarged text in a narrow analysis: no label column is wide enough for "Projected points", so each row stacks, its
+   label on its own line across both players and their values side by side below it. The header's label cell (only
+   "Signal" for screen readers) leaves the grid. At the default size no analysis 320px or wider is this narrow:
+   320px gives 268px (16.75rem), and the 280px floor on the second range keeps it out. */
+@container rec-analysis (max-width: 16.5rem) or ((min-width: 280px) and (max-width: 17.4rem)) {
+  .rec-compare, .rec-compare thead, .rec-compare tbody { display: block; }
+  .rec-compare tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .rec-compare thead th:first-child { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
+  .rec-compare tbody th { grid-column: 1 / -1; padding-bottom: 2px; border-bottom: 0; }
+  .rec-compare tbody td { padding-top: 2px; }
 }
 
 

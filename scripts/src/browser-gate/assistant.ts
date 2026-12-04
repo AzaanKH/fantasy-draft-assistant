@@ -2,7 +2,7 @@
  * Browser gate: the Assistant's suggestions, analysis geometry, cold load and failure recovery.
  */
 import { type Browser, type Page } from 'playwright';
-import { ANALYSIS_MAX_HEIGHT, CARD_CHIP_SELECTOR, CARD_HEIGHT, LARGE_TEXT_DATASETS, LARGE_TEXT_ROOT, LARGE_TEXT_WIDTHS, LEAD_CARD_HEIGHT, MAX_CARD_CHIPS, MAX_COLD_LOAD_CLS, MIN_ANSWER_HEIGHT, MIN_CARD_NAME_WIDTH, MIN_SHORT_ANSWER_HEIGHT, MIN_POOL_ROWS_ABOVE_FOLD, MOCK_TIMEOUT_MS, ORIGIN, PINNED_ANALYSIS_WIDTH, RAIL_SUMMARY_HEIGHT, READING_ROOM_ROOTS, READING_ROOM_VIEWPORT, ROW_MAX_HEIGHT, ROW_MIN_HEIGHT, SHORT_WINDOW_ROOTS, SHORT_WINDOWS, SIDE_GAP, SUGGESTION_CARDS, TIER_CLOSE_HEIGHT, type GateTheme } from './config.js';
+import { ANALYSIS_MAX_HEIGHT, CARD_CHIP_SELECTOR, CARD_HEIGHT, COMPARE_LABEL_WIDTHS, LARGE_TEXT_DATASETS, LARGE_TEXT_ROOT, LARGE_TEXT_WIDTHS, LEAD_CARD_HEIGHT, MAX_CARD_CHIPS, MAX_COLD_LOAD_CLS, MIN_ANSWER_HEIGHT, MIN_CARD_NAME_WIDTH, MIN_SHORT_ANSWER_HEIGHT, MIN_POOL_ROWS_ABOVE_FOLD, MOCK_TIMEOUT_MS, ORIGIN, PINNED_ANALYSIS_WIDTH, RAIL_SUMMARY_HEIGHT, READING_ROOM_ROOTS, READING_ROOM_VIEWPORT, ROW_MAX_HEIGHT, ROW_MIN_HEIGHT, SHORT_WINDOW_ROOTS, SHORT_WINDOWS, SIDE_GAP, SUGGESTION_CARDS, TIER_CLOSE_HEIGHT, type GateTheme } from './config.js';
 import { GateFailure, activateStorage, advanceMockToRound, assert, assertNoConsoleErrors, clippedText, forEachTheme, gateContext, gatePage, openPausedMockAssistant, startMockUntilOnClock, watchErrors } from './harness.js';
 
 /** How often the page states the analysis subject's timing facts, and whether the analysis follows the selected card. */
@@ -971,6 +971,109 @@ export async function checkAnalysisShortWindows(browser: Browser, view: 'suggest
     }
     assert(failures.length === 0, failures.join('\n'));
     assertNoConsoleErrors(errors, `${view} in short windows`);
+  } finally {
+    await page.close();
+  }
+}
+
+/**
+ * Selecting a player from the Best available list, scrolled below an analysis that flows in the page (1100x400, too short
+ * to pin it), brings the new player's analysis on screen by itself (its top and the player's name, below the sticky
+ * header) and keeps focus on the row; pinned
+ * (1100x700), the same selection leaves the page where it is. The selection handler once only changed state, so the
+ * new result sat above the window until the reader scrolled back up to find it.
+ */
+export async function checkInFlowSelectionReveals(browser: Browser): Promise<void> {
+  const page = await gatePage(browser, { viewport: SHORT_WINDOWS[1], reducedMotion: 'reduce' });
+  const failures: string[] = [];
+  try {
+    const errors = watchErrors(page);
+    for (const viewport of [SHORT_WINDOWS[1], READING_ROOM_VIEWPORT]) for (const root of SHORT_WINDOW_ROOTS) for (const data of LARGE_TEXT_DATASETS) {
+      const inFlow = viewport === SHORT_WINDOWS[1];
+      if (!inFlow && root !== '100%') continue;
+      const label = `Select below the analysis @ ${String(viewport.width)}x${String(viewport.height)}, ${root} text, ${data} data`;
+      await page.setViewportSize(viewport);
+      await page.goto(`${ORIGIN}/__visual/assistant?state=roster&data=${data}`);
+      await page.waitForSelector('html[data-visual-ready]', { timeout: 20_000 });
+      await enlargeText(page, root);
+      // The fixture lists every player; a collapsed list is expanded first.
+      const more = page.locator('.rec-pool-more button[aria-expanded="false"]');
+      if (await more.count()) await more.click();
+      if (await page.locator('.rec-side[data-in-flow]').count() !== (inFlow ? 1 : 0)) { failures.push(`${label}: the analysis is ${inFlow ? 'pinned' : 'in flow'}`); continue; }
+      const row = page.locator('.rec-pool-list [data-pool-select][aria-pressed="false"]').last();
+      const name = (await row.locator('.rec-candidate-name').textContent() ?? '').trim();
+      await row.scrollIntoViewIfNeeded();
+      const identityOnScreen = (): Promise<{ readonly onScreen: boolean; readonly top: number; readonly bottom: number; readonly name: string; readonly scrollY: number; readonly focusedRow: boolean }> => page.evaluate(async () => {
+        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        const analysis = document.querySelector('.rec-side > .rec-analysis')?.getBoundingClientRect();
+        const name = document.querySelector('.rec-side .rec-analysis-name')?.getBoundingClientRect();
+        const headerBottom = document.querySelector('.draft-app-header')?.getBoundingClientRect().bottom ?? 0;
+        return {
+          onScreen: analysis !== undefined && name !== undefined && analysis.top >= headerBottom - 0.5 && name.bottom <= window.innerHeight + 0.5,
+          top: analysis?.top ?? Number.NaN, bottom: name?.bottom ?? Number.NaN,
+          name: (document.querySelector('.rec-side .rec-analysis-name')?.textContent ?? '').trim(),
+          scrollY: window.scrollY,
+          focusedRow: document.activeElement?.hasAttribute('data-pool-select') === true,
+        };
+      });
+      const before = await identityOnScreen();
+      if (inFlow && before.onScreen) { failures.push(`${label}: the list row never left the analysis on screen, so this proves nothing`); continue; }
+      await row.click();
+      const after = await identityOnScreen();
+      if (after.name !== name) failures.push(`${label}: the analysis shows ${after.name}, not the selected ${name}`);
+      if (!after.focusedRow) failures.push(`${label}: focus left the selected row`);
+      if (inFlow && !after.onScreen) failures.push(`${label}: the new analysis stayed off screen at y=${String(Math.round(after.top))}..${String(Math.round(after.bottom))}`);
+      if (!inFlow && after.scrollY !== before.scrollY) failures.push(`${label}: pinned, the page moved from ${String(before.scrollY)} to ${String(after.scrollY)}px`);
+      console.log(`  ${label}: ${inFlow ? 'in flow' : 'pinned'}, analysis top y=${String(Math.round(before.top))} -> ${String(Math.round(after.top))}, page ${String(Math.round(before.scrollY))} -> ${String(Math.round(after.scrollY))}px`);
+    }
+    assert(failures.length === 0, failures.join('\n'));
+    assertNoConsoleErrors(errors, 'Selection below an analysis in flow');
+  } finally {
+    await page.close();
+  }
+}
+
+/**
+ * At 200% text in a narrow analysis (the 320px phone, and the tier drawer at 768px), no Compare row label reaches past
+ * its own cell into a value: the labels' column once kept 30% of a phone's table, and "Projected points" ran 38-89px
+ * into the numbers beside it. Measures each label's text against its cell, beside the cards and in the drawer.
+ */
+export async function checkCompareLabelsFit(browser: Browser): Promise<void> {
+  const page = await gatePage(browser, { viewport: { width: COMPARE_LABEL_WIDTHS[0], height: 900 }, reducedMotion: 'reduce' });
+  const failures: string[] = [];
+  try {
+    const errors = watchErrors(page);
+    for (const width of COMPARE_LABEL_WIDTHS) for (const view of ['suggestions', 'drawer'] as const) for (const data of LARGE_TEXT_DATASETS) {
+      const label = `Compare labels @ ${String(width)}px, ${LARGE_TEXT_ROOT} text, ${view === 'drawer' ? 'tier drawer' : 'analysis'}, ${data} data`;
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(`${ORIGIN}/__visual/assistant?state=roster&data=${data}`);
+      await page.waitForSelector('html[data-visual-ready]', { timeout: 20_000 });
+      await enlargeText(page);
+      if (view === 'drawer') {
+        await page.locator('#rec-view-tiers').click();
+        await page.locator('.rec-tier-row:not([data-drafted="true"]) .rec-tier-identity').first().click();
+        await page.locator('.rec-tiers-analysis').waitFor();
+      }
+      await page.locator('#rec-tab-compare').click();
+      const scope = view === 'drawer' ? '.rec-tiers-analysis' : '.rec-side';
+      const table = page.locator(`${scope} .rec-compare`);
+      if (await table.count() === 0) { failures.push(`${label}: no comparison table`); continue; }
+      const overflows = await table.evaluate(async (element) => {
+        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        return [...element.querySelectorAll('tbody th')].flatMap((cell) => {
+          const range = document.createRange();
+          range.selectNodeContents(cell);
+          const box = cell.getBoundingClientRect();
+          const text = [...range.getClientRects()].filter((rect) => rect.width > 0);
+          const past = Math.max(0, ...text.map((rect) => Math.max(rect.right - box.right, box.left - rect.left, rect.bottom - box.bottom, box.top - rect.top)));
+          return past > 0.5 ? [`"${(cell.textContent ?? '').trim()}" ${past.toFixed(1)}px past its cell`] : [];
+        });
+      });
+      if (overflows.length) failures.push(`${label}: ${overflows.join('; ')}`);
+    }
+    assert(failures.length === 0, failures.join('\n'));
+    assertNoConsoleErrors(errors, 'Compare labels with enlarged text');
+    console.log(`  Compare labels stay inside their cells @ ${COMPARE_LABEL_WIDTHS.join('/')}px, ${LARGE_TEXT_ROOT} text, beside the cards and in the tier drawer`);
   } finally {
     await page.close();
   }

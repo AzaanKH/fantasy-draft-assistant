@@ -61,6 +61,8 @@ export const READING_ROOM_VIEWPORT = { width: 1100, height: 700 } as const;
 export const SHORT_WINDOWS = [{ width: 1100, height: 500 }, { width: 1100, height: 400 }, { width: 1280, height: 450 }] as const;
 export const SHORT_WINDOW_ROOTS = ['100%', '200%'] as const;
 export const MIN_SHORT_ANSWER_HEIGHT = 120;
+/** Widths whose narrow analysis stacks each Compare row at 200% text (the phone, and the tier drawer at a tablet width). */
+export const COMPARE_LABEL_WIDTHS = [320, 768] as const;
 /** Cheat-sheet names keep at least this width with the tier analysis open or closed. */
 export const MIN_TIER_NAME_WIDTH = 120;
 /** Extension side panel widths whose turn banner must never clip. */
