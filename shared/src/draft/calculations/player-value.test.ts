@@ -3,6 +3,7 @@ import type { ECRPlayer } from '../../catalog/decoders.js';
 import type { FantasyProsProjection } from '../../fantasypros.js';
 import type { NFLTeam, Player } from '../../player.js';
 import type { TeamEnvironment } from '../../team-environment.js';
+import { clampName, MAX_PLAYER_NAME_LENGTH } from '../../limits.js';
 import {
   filterDrafted,
   mergePlayerData,
@@ -412,5 +413,27 @@ describe('filterDrafted', () => {
       new Set(['12483']),
       [{ playerName: 'Matthew Stafford', position: 'QB' }]
     )).toEqual([]);
+  });
+});
+
+describe('clamped name joins', () => {
+  const alice = clampName(`${'x'.repeat(79)} Alice`, MAX_PLAYER_NAME_LENGTH);
+  const bob = clampName(`${'x'.repeat(79)} Bob`, MAX_PLAYER_NAME_LENGTH);
+
+  it('never joins a clamped ECR name to a Sleeper player by name', () => {
+    const players = mergePlayerData(
+      [createEcrPlayer({ name: alice })],
+      [],
+      [],
+      [createSleeperPlayer({ playerId: 'b', name: bob })],
+      teamEnvironment
+    );
+    expect(players[0]?.id).not.toBe('b');
+  });
+
+  it('marks only the drafted ID unavailable when clamped names collide', () => {
+    const players = [{ id: 'a', name: alice, position: 'WR' }, { id: 'b', name: bob, position: 'WR' }] as Player[];
+    expect(filterDrafted(players, new Set(['a']), [{ playerName: alice, position: 'WR' }]).map((player) => player.id))
+      .toEqual(['b']);
   });
 });

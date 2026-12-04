@@ -1,4 +1,5 @@
 import { Schema } from 'effect';
+import { playerNameSchema } from '@fantasy-draft/shared/catalog';
 
 const contractSourceColumn = Schema.Struct({
   column_name: Schema.String.check(Schema.makeFilter(value => value.length > 0)),
@@ -33,8 +34,9 @@ export function resolveSeasonHistoryColumn(
 
 const dbNumber = Schema.Union([Schema.Finite, Schema.BigInt]);
 const nullableDbNumber = Schema.NullOr(dbNumber);
+// Rows come from live nflverse data and join on GSIS IDs; the name is bounded for the report only.
 const contractBacktestRow = Schema.Struct({
-  season: dbNumber, gsis_id: Schema.String, player_name: Schema.String, position: Schema.String,
+  season: dbNumber, gsis_id: Schema.String, player_name: playerNameSchema, position: Schema.String,
   actual_points: nullableDbNumber, age: nullableDbNumber, experience: nullableDbNumber,
   prior_points: nullableDbNumber, prior_points_per_game_3yr: nullableDbNumber,
   prior_games: nullableDbNumber, prior_opportunity_per_game: nullableDbNumber,

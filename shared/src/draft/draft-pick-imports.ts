@@ -1,5 +1,6 @@
 import { normalizeProviderTeam, type DraftPickEvent, type DraftType } from '../sync.js';
 import { type Player, type Position } from '../player.js';
+import { indexByUniqueName, isClampedName } from '../limits.js';
 import { getKeeperPickNumber, type KeeperSupplyEntry } from './keeper-supply.js';
 
 export interface DraftPickImportRejection {
@@ -33,7 +34,8 @@ const DRAFT_TEAM_ALIASES: Readonly<Record<string, string>> = {
 };
 
 // Rejections are persisted as `unresolvedProviderPicks`, whose stored text
-// fields must be non-empty and at most 512 characters.
+// fields must be non-empty and at most 512 characters; decoding then clamps
+// names to MAX_PLAYER_NAME_LENGTH.
 const MAX_STORED_TEXT_LENGTH = 512;
 
 function toStoredText(value: string, fallback: string): string {
@@ -117,6 +119,30 @@ function isPreloadedKeeperPick(
 }
 
 /**
+ * Matching rules: a canonical player ID wins whenever the provider shares the
+ * app's ID namespace. Otherwise a pick resolves by name and NFL team, then by
+ * name alone, and only when exactly one player carries that name. A clamped
+ * name never resolves by name. Anything else becomes an unresolved pick.
+ */
+function matchPickPlayer(
+  pick: DraftPickEvent,
+  playersById: ReadonlyMap<string, Player>,
+  playersByNameTeam: ReadonlyMap<string, Player>,
+  playersByUniqueName: ReadonlyMap<string, Player>
+): Player | undefined {
+  const matchedByCanonicalId = usesCanonicalPlayerIds(pick)
+    ? playersById.get(pick.playerId)
+    : undefined;
+  if (matchedByCanonicalId) return matchedByCanonicalId;
+  if (isClampedName(pick.playerName)) return undefined;
+  const matchedByNameTeam = pick.nflTeam
+    ? playersByNameTeam.get(getNameTeamKey(pick.playerName, pick.nflTeam))
+    : undefined;
+  return matchedByNameTeam ??
+    playersByUniqueName.get(getNormalizedPlayerName(pick.playerName));
+}
+
+/**
  * Resolves nullable provider positions from local player identity data. Picks
  * that still lack a position are deliberately omitted from the store.
  */
@@ -128,10 +154,17 @@ export function resolveDraftPickImports(
   totalTeams: number,
   draftType: DraftType | null
 ): DraftPickImportResult {
-  const playersById = new Map<string, Player>();
-  const playersByNameTeam = new Map<string, Player>();
-  const playersByUniqueName = new Map<string, Player>();
-  const ambiguousNames = new Set<string>();
+  const playersById = new Map(players.map((player) => [player.id, player]));
+  const playersByNameTeam = indexByUniqueName(
+    players,
+    (player) => player.name,
+    (player) => getNameTeamKey(player.name, player.team)
+  );
+  const playersByUniqueName = indexByUniqueName(
+    players,
+    (player) => player.name,
+    (player) => getNormalizedPlayerName(player.name)
+  );
   const importedPicks: ImportedDraftPick[] = [];
   const rejectedPicks: DraftPickImportRejection[] = [];
   const preloadedKeeperKeys = new Set(
@@ -143,35 +176,13 @@ export function resolveDraftPickImports(
       : []
   );
 
-  for (const player of players) {
-    playersById.set(player.id, player);
-    playersByNameTeam.set(
-      getNameTeamKey(player.name, player.team),
-      player
-    );
-    const normalizedName = getNormalizedPlayerName(player.name);
-    if (playersByUniqueName.has(normalizedName)) {
-      playersByUniqueName.delete(normalizedName);
-      ambiguousNames.add(normalizedName);
-    } else if (!ambiguousNames.has(normalizedName)) {
-      playersByUniqueName.set(normalizedName, player);
-    }
-  }
-
   for (const pick of picks) {
-    const matchedByNameTeam = pick.nflTeam
-      ? playersByNameTeam.get(
-        getNameTeamKey(pick.playerName, pick.nflTeam)
-      )
-      : undefined;
-    const matchedByUniqueName = playersByUniqueName.get(
-      getNormalizedPlayerName(pick.playerName)
+    const matchedPlayer = matchPickPlayer(
+      pick,
+      playersById,
+      playersByNameTeam,
+      playersByUniqueName
     );
-    const matchedByCanonicalId = usesCanonicalPlayerIds(pick)
-      ? playersById.get(pick.playerId)
-      : undefined;
-    const matchedPlayer =
-      matchedByNameTeam ?? matchedByUniqueName ?? matchedByCanonicalId;
 
     if (!matchedPlayer) {
       rejectedPicks.push(toImportRejection(pick));

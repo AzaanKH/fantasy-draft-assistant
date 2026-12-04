@@ -3,6 +3,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { POSITIONS, isNFLTeam, isPosition, type Position } from '@fantasy-draft/shared/league';
 import { decodeSleeperDataFile } from '@fantasy-draft/shared/catalog';
+import { isClampedName } from '@fantasy-draft/shared/units';
 import { decodeSurvivalHistory, type SurvivalHistoryPick } from './script-file-schemas.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -180,7 +181,10 @@ async function main(): Promise<void> {
 
   const managerGroups = new Map<string, LeagueHistoryPick[]>();
   for (const pick of leaguePicks) {
-    const managerKey = pick.pickedByDisplayName || `slot-${String(pick.draftSlot)}`;
+    // A clamped display name may belong to several managers, so it falls back to the slot too.
+    const managerKey = pick.pickedByDisplayName && !isClampedName(pick.pickedByDisplayName)
+      ? pick.pickedByDisplayName
+      : `slot-${String(pick.draftSlot)}`;
     const existing = managerGroups.get(managerKey) ?? [];
     existing.push(pick);
     managerGroups.set(managerKey, existing);

@@ -3,7 +3,11 @@ import { pseudonymizeUserId } from '../import-league-draft-history.js';
 import { getRecommendations } from '@fantasy-draft/shared/draft';
 import { buildBestPickBoard, buildPredraft, buildSeasonReview, nextPickSurvival, replayTiming, resolveManagerRosterId, type PredraftPlayer } from './analysis.js';
 import { conditionalSurvival } from './core.js';
-import type { SeasonReviewInputs } from './inputs.js';
+import { MAX_PLAYER_NAME_LENGTH, MAX_TEAM_NAME_LENGTH } from '@fantasy-draft/shared/units';
+import {
+  decodeCurrentKeepers, decodeFantasyProsSnapshot, decodePlayerIdentity, decodeSleeperAdpFile, decodeSleeperPlayers,
+  decodeSleeperUsers, decodeSportsbook, type SeasonReviewInputs,
+} from './inputs.js';
 import { escape, renderSeasonReviewMarkdown } from './markdown.js';
 
 // Two teams, seven rounds: QB RB WR TE FLEX K BN. The manager (slot 1, roster 1) keeps a TE charged at pick 13.
@@ -292,6 +296,69 @@ describe('season review assembly', () => {
   it('lists inputs omitted for another season among the caveats', () => {
     const review = buildSeasonReview({ ...fixture(), omittedInputs: ['contracts.json is for season 2027, not 2026; omitted from the risk analysis.'] });
     expect(review.meta.caveats).toContain('contracts.json is for season 2027, not 2026; omitted from the risk analysis.');
+  });
+});
+
+describe('season review name bounds', () => {
+  const huge = 'n'.repeat(307_200);
+
+  it('clamps provider player, manager and ranking names on decode', () => {
+    const players = decodeSleeperPlayers({ a: { full_name: huge }, b: { first_name: huge, last_name: huge } });
+    expect([players['a']?.full_name, players['b']?.first_name, players['b']?.last_name].map((name) => name?.length))
+      .toEqual([MAX_PLAYER_NAME_LENGTH, MAX_PLAYER_NAME_LENGTH, MAX_PLAYER_NAME_LENGTH]);
+    expect(decodeSleeperUsers([{ user_id: 'u', display_name: huge }])[0]?.display_name).toHaveLength(MAX_TEAM_NAME_LENGTH);
+    const row = { fantasyProsId: 'fp', rank: 1, name: huge, position: 'WR', projectedPoints: 1 };
+    const snapshot = decodeFantasyProsSnapshot({ metadata: { season: 2026, refreshedAt: 'now' }, rankings: [row], adp: [row], projections: [row] });
+    expect([snapshot.rankings[0]?.name, snapshot.adp[0]?.name, snapshot.projections[0]?.name].map((name) => name?.length))
+      .toEqual([MAX_PLAYER_NAME_LENGTH, MAX_PLAYER_NAME_LENGTH, MAX_PLAYER_NAME_LENGTH]);
+    expect(decodePlayerIdentity({ players: [{ name: huge }] }).players[0]?.name).toHaveLength(MAX_PLAYER_NAME_LENGTH);
+    expect(decodeSleeperAdpFile({ fetchedAt: 'now', players: [{ playerId: '1', name: huge, position: 'WR', sleeperAdp: 1 }] }).players[0]?.name)
+      .toHaveLength(MAX_PLAYER_NAME_LENGTH);
+    expect(decodeSportsbook({ metadata: { season: 2026, capturedAt: 'now' }, overUnder: [{ playerName: huge, market: 'm', line: 1, sportsbook: 'b' }] })
+      .overUnder[0]?.playerName).toHaveLength(MAX_PLAYER_NAME_LENGTH);
+    expect(decodeCurrentKeepers({ season: 2026, keepers: [{ playerName: huge, position: 'WR', team: 1, round: 1 }] }).keepers[0]?.playerName)
+      .toHaveLength(MAX_PLAYER_NAME_LENGTH);
+  });
+
+  it('keeps 307,200-character provider names out of the review', () => {
+    const inputs = fixture();
+    const review = buildSeasonReview({
+      ...inputs,
+      users: decodeSleeperUsers([{ user_id: 'u1', display_name: huge, metadata: { team_name: huge } }, { user_id: 'u2', display_name: 'Opp' }]),
+      players: { ...inputs.players, ...decodeSleeperPlayers({ WRa: { first_name: huge, last_name: huge, position: 'WR', team } }) },
+    });
+    const pick = review.picks.find((row) => row.playerId === 'WRa');
+    expect(pick?.name).toHaveLength(MAX_PLAYER_NAME_LENGTH);
+    expect(pick?.manager).toHaveLength(MAX_TEAM_NAME_LENGTH);
+    expect(JSON.stringify(review).length).toBeLessThan(huge.length);
+  });
+
+  it('never name-joins a name composed from a clamped part, even when it normalizes to a FantasyPros name', () => {
+    // The first name clamps to "Bob…" on decode; with the last name it reads "Bob… Smith", which normalizes to "bob smith".
+    const inputs = fixture();
+    const players = decodeSleeperPlayers({ WRa: { first_name: `Bob${' '.repeat(77)}Different`, last_name: 'Smith', position: 'WR', team } });
+    expect(players['WRa']?.first_name).toBe('Bob…');
+    const bobSmith = { ...rankingRow(PLAYERS[0]!), fantasyProsId: 'fp-bob-smith', name: 'Bob Smith', rank: 99 };
+    const review = buildSeasonReview({
+      ...inputs,
+      players: { ...inputs.players, ...players },
+      predraftFantasyPros: { ...inputs.predraftFantasyPros, rankings: [...inputs.predraftFantasyPros.rankings, bobSmith] },
+    });
+    const pick = review.picks.find((row) => row.playerId === 'WRa');
+    expect(pick?.name).toBe('Bob… Smith');
+    expect(pick?.ecrRank).toBeNull();
+    expect(review.picks.find((row) => row.playerId === 'WRb')?.ecrRank).toBe(2);
+  });
+
+  it('maps a FantasyPros name two rankings share to neither player, and keeps unique names joined', () => {
+    const inputs = fixture();
+    const twin = { ...rankingRow(PLAYERS[0]!), fantasyProsId: 'fp-twin', rank: 99 };
+    const review = buildSeasonReview({
+      ...inputs,
+      predraftFantasyPros: { ...inputs.predraftFantasyPros, rankings: [...inputs.predraftFantasyPros.rankings, twin] },
+    });
+    expect(review.picks.find((row) => row.playerId === 'WRa')?.ecrRank).toBeNull();
+    expect(review.picks.find((row) => row.playerId === 'WRb')?.ecrRank).toBe(2);
   });
 });
 

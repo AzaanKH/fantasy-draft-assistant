@@ -15,6 +15,7 @@ import { Clock, Data, Effect, Option } from 'effect';
 import { http } from '@fantasy-draft/shared/http';
 import { Processes, type ProcessOptions, type ProcessResult } from '@fantasy-draft/shared/node';
 import { currentSeason } from '@fantasy-draft/shared/league';
+import { clampName, MAX_PLAYER_NAME_LENGTH } from '@fantasy-draft/shared/units';
 import { fetchJson, io, isEntryPoint, runMain, type HttpRequestError } from './effect-runtime.js';
 import { buildSeasonReview } from './season-review/analysis.js';
 import { parseCsv } from './season-review/core.js';
@@ -403,7 +404,7 @@ function priorSeasonRows(csv: string): PriorSeasonRow[] {
   if ([id, position, team, games].some((index) => index < 0)) throw new SeasonReviewError({ message: 'nflverse player stats CSV is missing expected columns' });
   return rows.map((cells) => ({
     gsisId: cells[id] ?? '',
-    name: cells[name] ?? '',
+    name: clampName(cells[name] ?? '', MAX_PLAYER_NAME_LENGTH),
     position: cells[position] ?? '',
     team: cells[team] ?? '',
     games: Number(cells[games] ?? 0) || 0,

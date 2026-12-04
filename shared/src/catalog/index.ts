@@ -3,6 +3,7 @@ export { decodeFantasyProsSnapshot, decodePlayerIdentityFile, decodeSleeperDataF
 export type { DecodeOptions, KeeperFile } from './decoders.js';
 export { createSafeRecommendationPolicy, SAFE_RECOMMENDATION_POLICY } from './player-data/policy.js';
 export { isRecommendationPolicyFile } from './decoders.js';
+export { playerName as playerNameSchema, teamName as teamNameSchema } from './names.js';
 export type { SleeperDataFile, TeamEnvDataFile, ContractDataFile, PredictionsDataFile, PlayerIdentityFile, RecommendationPolicyFile } from './player-data/types.js';
 export { isLeagueSurvivalModel } from './league-survival-model.js';
 export { areKeepersValid, buildDraftReadinessReport } from './draft-readiness-report.js';

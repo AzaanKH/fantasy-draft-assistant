@@ -4,6 +4,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { OFFENSIVE_POSITIONS, type Position } from '@fantasy-draft/shared/league';
 import { decodeFantasyProsSnapshot, decodeLeagueSurvivalModel, decodeTeamEnvDataFile, decodePredictionsDataFile, decodeKeeperFile } from '@fantasy-draft/shared/catalog';
+import { isClampedName } from '@fantasy-draft/shared/units';
 import { decodeLeagueHistory } from './script-file-schemas.js';
 
 const REPO_ROOT = resolve(fileURLToPath(new URL('../..', import.meta.url)));
@@ -80,19 +81,19 @@ async function main(): Promise<void> {
     };
   });
 
+  // Keepers join rankings by name, and a clamped name may belong to several players, so it never
+  // joins: a clamped keeper reports no ranking match and excludes no ranking.
+  const nameKey = (name: string, position: Position): string | null =>
+    isClampedName(name) ? null : `${normalizePlayerName(name)}:${position}`;
   const rankingNames = new Set(
-    fantasyPros.rankings.map((ranking) =>
-      `${normalizePlayerName(ranking.name)}:${ranking.position}`
-    )
+    fantasyPros.rankings.flatMap((ranking) => nameKey(ranking.name, ranking.position) ?? [])
   );
   const keeperNames = new Set(
-    (currentKeepers?.keepers ?? []).map((keeper) =>
-      `${normalizePlayerName(keeper.playerName)}:${keeper.position}`
-    )
+    (currentKeepers?.keepers ?? []).flatMap((keeper) => nameKey(keeper.playerName, keeper.position) ?? [])
   );
   for (const keeper of currentKeepers?.keepers ?? []) {
-    const keeperKey = `${normalizePlayerName(keeper.playerName)}:${keeper.position}`;
-    if (!rankingNames.has(keeperKey)) {
+    const keeperKey = nameKey(keeper.playerName, keeper.position);
+    if (keeperKey === null || !rankingNames.has(keeperKey)) {
       console.warn(`Current keeper has no ranking match: ${keeper.playerName} (${keeper.position}).`);
     }
   }
@@ -102,7 +103,7 @@ async function main(): Promise<void> {
       fantasyPros.rankings
         .filter((ranking) =>
           ranking.position === position &&
-          !keeperNames.has(`${normalizePlayerName(ranking.name)}:${ranking.position}`)
+          !keeperNames.has(nameKey(ranking.name, ranking.position) ?? '')
         )
         .slice(0, position === 'QB' || position === 'TE' ? 12 : 18)
         .map((ranking) => ({
