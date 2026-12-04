@@ -2369,7 +2369,7 @@ ${Object.entries(fold.releaseGate.checks ?? {}).map(([check, passed]) => `| ${ch
 
 Seasons drafted after the ${POSITION_MODEL_CANDIDATE_SET_VERSION} declaration was frozen. Their outcomes could not
 shape the declaration, so a complete prospective season that passes the release gate is the only evidence that
-reopens the model (see [modeling-duckdb.md](./modeling-duckdb.md#status-frozen-as-shadow-recommendation-2026-11-24)).
+reopens the model.
 A fold stays provisional, and outside every gate and aggregate above, until all ${String(REGULAR_SEASON_GAMES)} of its
 regular-season games are scored and matched to weekly player stats; completeness comes from nflverse, not a flag. Refresh outcomes with \`pnpm model:prospective\`.
 
@@ -2416,7 +2416,7 @@ backtest version.
 
 Decision (2026-11-24): the prediction model failed this gate, so its feature-family work is frozen and it stays
 as Shadow Recommendation logging only. It may be reopened only if the unchanged declaration beats roster-aware
-ECR on every release check applied to the completed 2026 prospective fold alone. See [modeling-duckdb.md](./modeling-duckdb.md#status-frozen-as-shadow-recommendation-2026-11-24).
+ECR on every release check applied to the completed 2026 prospective fold alone.
 
 - Promoted: **${String(report.promotion.passed)}**
 - Decision: ${report.promotion.decision}
