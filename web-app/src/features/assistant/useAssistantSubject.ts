@@ -68,16 +68,22 @@ export interface AssistantSubjectState {
  * Brings the analysis back on screen after a selection while it flows in the page (a window too short to pin it): the
  * reader may have scrolled past it to a row lower in the list, and the new player would change out of sight. When the
  * player's name is not wholly on screen below the sticky header, the box scrolls to the top of the window (html's
- * scroll-padding keeps it clear of the header), instantly under reduced motion. Focus stays on the control that
- * selected. Pinned, the analysis is always on screen and nothing moves.
+ * scroll-padding keeps it clear of the header), instantly under reduced motion; when the summary above the name would
+ * then push the name's foot past the window's bottom edge (a two-line name at 200% text in a 400px window), the name
+ * takes the top instead. Focus stays on the control that selected. Pinned, the analysis is always on screen and nothing
+ * moves.
  */
 function revealAnalysisInFlow(analysis: HTMLElement): void {
   const box = analysis.closest<HTMLElement>('[data-in-flow]');
   if (!box) return;
-  const headerBottom = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--draft-header-height')) || 0;
-  const name = (analysis.querySelector('.rec-analysis-name') ?? analysis).getBoundingClientRect();
+  const root = getComputedStyle(document.documentElement);
+  const headerBottom = Number.parseFloat(root.getPropertyValue('--draft-header-height')) || 0;
+  const nameElement = analysis.querySelector<HTMLElement>('.rec-analysis-name') ?? analysis;
+  const name = nameElement.getBoundingClientRect();
   if (name.top >= headerBottom - 1 && name.bottom <= window.innerHeight + 1) return;
-  box.scrollIntoView({ block: 'start', behavior: getReducedMotionPreference() ? 'instant' : 'smooth' });
+  const restingTop = Number.parseFloat(root.scrollPaddingTop) || headerBottom;
+  const target = restingTop + name.bottom - box.getBoundingClientRect().top <= window.innerHeight ? box : nameElement;
+  target.scrollIntoView({ block: 'start', behavior: getReducedMotionPreference() ? 'instant' : 'smooth' });
 }
 
 const UNESTIMATED: NextPickAvailability = { kind: 'unestimated' };

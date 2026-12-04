@@ -1,8 +1,8 @@
 /**
  * Browser gate: the Assistant's suggestions, analysis geometry, cold load and failure recovery.
  */
-import { type Browser, type Page } from 'playwright';
-import { ANALYSIS_MAX_HEIGHT, CARD_CHIP_SELECTOR, CARD_HEIGHT, COMPARE_LABEL_WIDTHS, LARGE_TEXT_DATASETS, LARGE_TEXT_ROOT, LARGE_TEXT_WIDTHS, LEAD_CARD_HEIGHT, MAX_CARD_CHIPS, MAX_COLD_LOAD_CLS, MIN_ANSWER_HEIGHT, MIN_CARD_NAME_WIDTH, MIN_SHORT_ANSWER_HEIGHT, MIN_POOL_ROWS_ABOVE_FOLD, MOCK_TIMEOUT_MS, ORIGIN, PINNED_ANALYSIS_WIDTH, RAIL_SUMMARY_HEIGHT, READING_ROOM_ROOTS, READING_ROOM_VIEWPORT, ROW_MAX_HEIGHT, ROW_MIN_HEIGHT, SHORT_WINDOW_ROOTS, SHORT_WINDOWS, SIDE_GAP, SUGGESTION_CARDS, TIER_CLOSE_HEIGHT, type GateTheme } from './config.js';
+import { type Browser, type Locator, type Page } from 'playwright';
+import { ANALYSIS_MAX_HEIGHT, CARD_CHIP_SELECTOR, CARD_HEIGHT, COMPARE_DEFAULT_PHONE, COMPARE_LABEL_WIDTHS, LARGE_TEXT_DATASETS, LARGE_TEXT_ROOT, LARGE_TEXT_WIDTHS, LEAD_CARD_HEIGHT, MAX_CARD_CHIPS, MAX_COLD_LOAD_CLS, MIN_ANSWER_HEIGHT, MIN_CARD_NAME_WIDTH, MIN_SHORT_ANSWER_HEIGHT, MIN_POOL_ROWS_ABOVE_FOLD, MOCK_TIMEOUT_MS, ORIGIN, PINNED_ANALYSIS_WIDTH, RAIL_SUMMARY_HEIGHT, READING_ROOM_ROOTS, READING_ROOM_VIEWPORT, ROW_MAX_HEIGHT, ROW_MIN_HEIGHT, SHORT_WINDOW_ROOTS, SHORT_WINDOWS, SIDE_GAP, SUGGESTION_CARDS, TIER_CLOSE_HEIGHT, type GateTheme } from './config.js';
 import { GateFailure, activateStorage, advanceMockToRound, assert, assertNoConsoleErrors, clippedText, forEachTheme, gateContext, gatePage, openPausedMockAssistant, startMockUntilOnClock, watchErrors } from './harness.js';
 
 /** How often the page states the analysis subject's timing facts, and whether the analysis follows the selected card. */
@@ -978,20 +978,26 @@ export async function checkAnalysisShortWindows(browser: Browser, view: 'suggest
 
 /**
  * Selecting a player from the Best available list, scrolled below an analysis that flows in the page (1100x400, too short
- * to pin it), brings the new player's analysis on screen by itself (its top and the player's name, below the sticky
- * header) and keeps focus on the row; pinned
- * (1100x700), the same selection leaves the page where it is. The selection handler once only changed state, so the
- * new result sat above the window until the reader scrolled back up to find it.
+ * to pin it), brings the new player's whole name on screen by itself, below the sticky header, once the scroll settles,
+ * and keeps focus on the row; pinned (1100x700), the same selection leaves the page where it is. The selection handler
+ * once only changed state, so the new result sat above the window until the reader scrolled back up to find it; then it
+ * aligned the analysis box, and with huge data at 200% the summary above the name pushed a two-line name 11px past the
+ * window's bottom edge (reduced and smooth motion alike).
  */
 export async function checkInFlowSelectionReveals(browser: Browser): Promise<void> {
   const page = await gatePage(browser, { viewport: SHORT_WINDOWS[1], reducedMotion: 'reduce' });
   const failures: string[] = [];
   try {
     const errors = watchErrors(page);
-    for (const viewport of [SHORT_WINDOWS[1], READING_ROOM_VIEWPORT]) for (const root of SHORT_WINDOW_ROOTS) for (const data of LARGE_TEXT_DATASETS) {
+    const cases = [
+      ...[SHORT_WINDOWS[1], READING_ROOM_VIEWPORT].flatMap((viewport) => SHORT_WINDOW_ROOTS.flatMap((root) => LARGE_TEXT_DATASETS.map((data) => ({ viewport, root, data, motion: 'reduce' as const })))),
+      ...(['reduce', 'no-preference'] as const).map((motion) => ({ viewport: SHORT_WINDOWS[1], root: '200%', data: 'huge', motion })),
+    ];
+    for (const { viewport, root, data, motion } of cases) {
       const inFlow = viewport === SHORT_WINDOWS[1];
       if (!inFlow && root !== '100%') continue;
-      const label = `Select below the analysis @ ${String(viewport.width)}x${String(viewport.height)}, ${root} text, ${data} data`;
+      const label = `Select below the analysis @ ${String(viewport.width)}x${String(viewport.height)}, ${root} text, ${data} data, ${motion === 'reduce' ? 'reduced' : 'smooth'} motion`;
+      await page.emulateMedia({ reducedMotion: motion });
       await page.setViewportSize(viewport);
       await page.goto(`${ORIGIN}/__visual/assistant?state=roster&data=${data}`);
       await page.waitForSelector('html[data-visual-ready]', { timeout: 20_000 });
@@ -1004,13 +1010,20 @@ export async function checkInFlowSelectionReveals(browser: Browser): Promise<voi
       const name = (await row.locator('.rec-candidate-name').textContent() ?? '').trim();
       await row.scrollIntoViewIfNeeded();
       const identityOnScreen = (): Promise<{ readonly onScreen: boolean; readonly top: number; readonly bottom: number; readonly name: string; readonly scrollY: number; readonly focusedRow: boolean }> => page.evaluate(async () => {
-        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-        const analysis = document.querySelector('.rec-side > .rec-analysis')?.getBoundingClientRect();
+        // Measured once the page stops moving (ten still frames, at most 3s): mid-way through a smooth scroll the name
+        // can pass through the window and look revealed when it comes to rest past the bottom edge.
+        const frame = (): Promise<unknown> => new Promise((resolve) => requestAnimationFrame(resolve));
+        await frame(); await frame();
+        for (let still = 0, last = window.scrollY, started = performance.now(); still < 10 && performance.now() - started < 3000;) {
+          await frame();
+          still = window.scrollY === last ? still + 1 : 0;
+          last = window.scrollY;
+        }
         const name = document.querySelector('.rec-side .rec-analysis-name')?.getBoundingClientRect();
         const headerBottom = document.querySelector('.draft-app-header')?.getBoundingClientRect().bottom ?? 0;
         return {
-          onScreen: analysis !== undefined && name !== undefined && analysis.top >= headerBottom - 0.5 && name.bottom <= window.innerHeight + 0.5,
-          top: analysis?.top ?? Number.NaN, bottom: name?.bottom ?? Number.NaN,
+          onScreen: name !== undefined && name.top >= headerBottom - 0.5 && name.bottom <= window.innerHeight + 0.5,
+          top: name?.top ?? Number.NaN, bottom: name?.bottom ?? Number.NaN,
           name: (document.querySelector('.rec-side .rec-analysis-name')?.textContent ?? '').trim(),
           scrollY: window.scrollY,
           focusedRow: document.activeElement?.hasAttribute('data-pool-select') === true,
@@ -1022,9 +1035,9 @@ export async function checkInFlowSelectionReveals(browser: Browser): Promise<voi
       const after = await identityOnScreen();
       if (after.name !== name) failures.push(`${label}: the analysis shows ${after.name}, not the selected ${name}`);
       if (!after.focusedRow) failures.push(`${label}: focus left the selected row`);
-      if (inFlow && !after.onScreen) failures.push(`${label}: the new analysis stayed off screen at y=${String(Math.round(after.top))}..${String(Math.round(after.bottom))}`);
+      if (inFlow && !after.onScreen) failures.push(`${label}: the new player's name is not wholly on screen below the header: y=${String(Math.round(after.top))}..${String(Math.round(after.bottom))} in a ${String(viewport.height)}px window`);
       if (!inFlow && after.scrollY !== before.scrollY) failures.push(`${label}: pinned, the page moved from ${String(before.scrollY)} to ${String(after.scrollY)}px`);
-      console.log(`  ${label}: ${inFlow ? 'in flow' : 'pinned'}, analysis top y=${String(Math.round(before.top))} -> ${String(Math.round(after.top))}, page ${String(Math.round(before.scrollY))} -> ${String(Math.round(after.scrollY))}px`);
+      console.log(`  ${label}: ${inFlow ? 'in flow' : 'pinned'}, name y=${String(Math.round(after.top))}..${String(Math.round(after.bottom))}, page ${String(Math.round(before.scrollY))} -> ${String(Math.round(after.scrollY))}px`);
     }
     assert(failures.length === 0, failures.join('\n'));
     assertNoConsoleErrors(errors, 'Selection below an analysis in flow');
@@ -1033,30 +1046,52 @@ export async function checkInFlowSelectionReveals(browser: Browser): Promise<voi
   }
 }
 
+/** Opens Compare on the visual fixture, beside the cards or in the tier drawer, at `root` text, and returns its table. */
+async function openCompare(page: Page, width: number, view: 'suggestions' | 'drawer', data: string, root: string | null): Promise<Locator> {
+  await page.setViewportSize({ width, height: 900 });
+  await page.goto(`${ORIGIN}/__visual/assistant?state=roster&data=${data}`);
+  await page.waitForSelector('html[data-visual-ready]', { timeout: 20_000 });
+  if (root !== null) await enlargeText(page, root);
+  if (view === 'drawer') {
+    await page.locator('#rec-view-tiers').click();
+    await page.locator('.rec-tier-row:not([data-drafted="true"]) .rec-tier-identity').first().click();
+    await page.locator('.rec-tiers-analysis').waitFor();
+  }
+  await page.locator('#rec-tab-compare').click();
+  return page.locator(`${view === 'drawer' ? '.rec-tiers-analysis' : '.rec-side'} .rec-compare`);
+}
+
 /**
  * At 200% text in a narrow analysis (the 320px phone, and the tier drawer at 768px), no Compare row label reaches past
  * its own cell into a value: the labels' column once kept 30% of a phone's table, and "Projected points" ran 38-89px
- * into the numbers beside it. Measures each label's text against its cell, beside the cards and in the drawer.
+ * into the numbers beside it. Measures each label's text against its cell, beside the cards and in the drawer. At the
+ * default size on the same phone, both tables keep main's geometry (COMPARE_DEFAULT_PHONE): the enlarged labels' tighter
+ * line-height once reached it too.
  */
 export async function checkCompareLabelsFit(browser: Browser): Promise<void> {
   const page = await gatePage(browser, { viewport: { width: COMPARE_LABEL_WIDTHS[0], height: 900 }, reducedMotion: 'reduce' });
   const failures: string[] = [];
   try {
     const errors = watchErrors(page);
+    for (const view of ['suggestions', 'drawer'] as const) for (const data of LARGE_TEXT_DATASETS) {
+      const label = `Compare @ ${String(COMPARE_DEFAULT_PHONE.width)}px, default text, ${view === 'drawer' ? 'tier drawer' : 'analysis'}, ${data} data`;
+      const table = await openCompare(page, COMPARE_DEFAULT_PHONE.width, view, data, null);
+      if (await table.count() === 0) { failures.push(`${label}: no comparison table`); continue; }
+      const geometry = await table.evaluate(async (element) => {
+        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        return {
+          height: element.getBoundingClientRect().height,
+          lineHeights: [...new Set([...element.querySelectorAll('tbody th')].map((cell) => getComputedStyle(cell).lineHeight))],
+        };
+      });
+      const expected = COMPARE_DEFAULT_PHONE.tableHeight[view][data];
+      if (geometry.lineHeights.some((lineHeight) => lineHeight !== COMPARE_DEFAULT_PHONE.labelLineHeight)) failures.push(`${label}: row labels' line-height ${geometry.lineHeights.join('/')}, main's is ${COMPARE_DEFAULT_PHONE.labelLineHeight}`);
+      if (Math.abs(geometry.height - expected) > 0.5) failures.push(`${label}: the table is ${String(geometry.height)}px tall, main's is ${String(expected)}px`);
+      console.log(`  ${label}: table ${String(geometry.height)}px (main ${String(expected)}px), labels' line-height ${geometry.lineHeights.join('/')}`);
+    }
     for (const width of COMPARE_LABEL_WIDTHS) for (const view of ['suggestions', 'drawer'] as const) for (const data of LARGE_TEXT_DATASETS) {
       const label = `Compare labels @ ${String(width)}px, ${LARGE_TEXT_ROOT} text, ${view === 'drawer' ? 'tier drawer' : 'analysis'}, ${data} data`;
-      await page.setViewportSize({ width, height: 900 });
-      await page.goto(`${ORIGIN}/__visual/assistant?state=roster&data=${data}`);
-      await page.waitForSelector('html[data-visual-ready]', { timeout: 20_000 });
-      await enlargeText(page);
-      if (view === 'drawer') {
-        await page.locator('#rec-view-tiers').click();
-        await page.locator('.rec-tier-row:not([data-drafted="true"]) .rec-tier-identity').first().click();
-        await page.locator('.rec-tiers-analysis').waitFor();
-      }
-      await page.locator('#rec-tab-compare').click();
-      const scope = view === 'drawer' ? '.rec-tiers-analysis' : '.rec-side';
-      const table = page.locator(`${scope} .rec-compare`);
+      const table = await openCompare(page, width, view, data, LARGE_TEXT_ROOT);
       if (await table.count() === 0) { failures.push(`${label}: no comparison table`); continue; }
       const overflows = await table.evaluate(async (element) => {
         await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));

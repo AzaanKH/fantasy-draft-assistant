@@ -1,9 +1,6 @@
 /* Recommendations design system (artifacts/fantasy-draft-design-system/recommendations).
    No pill shapes and no edge strips: selection is a tint plus a text label. */
 
-/* Registered so it computes to px, which the pin probe's width scales. */
-@property --rec-pin-room { syntax: '<length>'; inherits: true; initial-value: 0px; }
-
 .rec-workspace {
   --rec-analysis-width: 420px; --rec-row-min-height: 40px;
   /* Tier rows: a name never narrower than 120px, one reserved flag slot, then %, and queue. A column's floor is
@@ -430,9 +427,12 @@
 .rec-compare thead th:first-child { width: 34%; }
 /* Enlarged text: the labels' column widens and a wrapped label's lines sit closer, so a label stays a few short lines
    rather than a word a line (a table cell can't take a width that mixes % and rem, so this is a container query;
-   at the default size only a phone narrower than 360px has an analysis this narrow). */
+   at the default size only a phone narrower than 360px has an analysis this narrow, and its 520px rule keeps 30%).
+   The closer lines need a range that is empty at the default size (18rem is 288px), so a phone keeps main's 21px. */
 @container rec-analysis (max-width: 18rem) {
   .rec-compare thead th:first-child { width: 46%; }
+}
+@container rec-analysis (288px < width <= 18rem) {
   .rec-compare tbody th { line-height: 1.2; }
 }
 .rec-compare thead th { vertical-align: top; }
@@ -460,7 +460,7 @@
   .rec-compare, .rec-compare thead, .rec-compare tbody { display: block; }
   .rec-compare tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .rec-compare thead th:first-child { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
-  .rec-compare tbody th { grid-column: 1 / -1; padding-bottom: 2px; border-bottom: 0; }
+  .rec-compare tbody th { grid-column: 1 / -1; padding-bottom: 2px; border-bottom: 0; line-height: 1.2; }
   .rec-compare tbody td { padding-top: 2px; }
 }
 

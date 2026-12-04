@@ -63,6 +63,16 @@ export const SHORT_WINDOW_ROOTS = ['100%', '200%'] as const;
 export const MIN_SHORT_ANSWER_HEIGHT = 120;
 /** Widths whose narrow analysis stacks each Compare row at 200% text (the phone, and the tier drawer at a tablet width). */
 export const COMPARE_LABEL_WIDTHS = [320, 768] as const;
+/**
+ * Main's Compare table at 320px and the default text size, which the enlarged-text label rules must leave alone: row
+ * labels keep the table's 21px line-height, and each table its height (once 16.8px labels shrank Suggestions' worst
+ * table to 509.75px from 577px).
+ */
+export const COMPARE_DEFAULT_PHONE = {
+  width: 320,
+  labelLineHeight: '21px',
+  tableHeight: { suggestions: { demo: 559, worst: 577 }, drawer: { demo: 517, worst: 535 } },
+} as const;
 /** Cheat-sheet names keep at least this width with the tier analysis open or closed. */
 export const MIN_TIER_NAME_WIDTH = 120;
 /** Extension side panel widths whose turn banner must never clip. */
