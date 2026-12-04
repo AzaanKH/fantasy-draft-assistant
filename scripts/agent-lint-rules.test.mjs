@@ -440,3 +440,40 @@ describe('native fetch across host globals', () => {
     expect(messages(source)).toEqual([expect.objectContaining({ ruleId: 'agent/no-bare-fetch' })]);
   });
 });
+
+describe('Effect runners at entry points', () => {
+  function runnerMessages(source) {
+    return new Linter().verify(source, [{
+      files: ['**/*.ts'], languageOptions: { parser: tseslint.parser },
+      plugins: { agent }, rules: { 'agent/effect-runner-at-entry': 'error' },
+    }], { filename: 'server/src/probe.ts' });
+  }
+  it.each([
+    "import { Effect } from 'effect'; await Effect.runPromise(program);",
+    "import { Effect } from 'effect'; Effect.runSync(program);",
+    "import { Effect } from 'effect'; Effect.runFork(program);",
+    "import { Effect } from 'effect'; await Effect.runPromiseExit(program);",
+    "import { Effect } from 'effect'; Effect.runSyncExit(program);",
+    "import { Effect } from 'effect'; Effect.runCallback(program);",
+    "import { Effect } from 'effect'; Effect['runPromise'](program);",
+    "import { Effect as E } from 'effect'; E.runPromise(program);",
+    "import * as Eff from 'effect/Effect'; Eff.runSync(program);",
+    "import { runPromise as run } from 'effect/Effect'; run(program);",
+  ])('rejects a runner outside an entry point: %s', source => {
+    expect(runnerMessages(source)).toEqual([expect.objectContaining({ ruleId: 'agent/effect-runner-at-entry', message: expect.stringContaining('outside an entry point') })]);
+  });
+  it('allows composing Effects and runtime-owned runners', () => {
+    expect(runnerMessages("import { Effect } from 'effect'; const p = Effect.gen(function* () {}); runtime.runFork(p); runtime.runPromiseExit(p);")).toEqual([]);
+  });
+  it('applies outside the entry allowlist and tests', async () => {
+    const eslint = new ESLint({ cwd: new URL('..', import.meta.url).pathname });
+    for (const [filePath, expected] of [
+      ['server/src/sync-server.ts', [2]], ['scripts/src/install-demo-data.ts', [2]], ['web-app/src/probe.tsx', [2]],
+      ['cli/src/run.ts', undefined], ['extension/src/background/snapshot-request-ledger.ts', undefined],
+      ['scripts/src/effect-runtime.ts', undefined], ['scripts/src/measure-effect-adoption.ts', undefined],
+      ['scripts/persistence/native-visibility.mjs', undefined], ['server/src/sync-server.test.ts', undefined],
+    ]) {
+      expect((await eslint.calculateConfigForFile(filePath)).rules['agent/effect-runner-at-entry'], filePath).toEqual(expected);
+    }
+  });
+});

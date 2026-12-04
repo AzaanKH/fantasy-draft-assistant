@@ -41,6 +41,15 @@ const animationLibraryBan = {
 };
 const uiSource = '{web-app,extension}/src/**/*.{ts,tsx,js,mjs,cjs}';
 
+/** The only non-test files that may run an Effect; everything else returns Effects to these entry points. */
+const effectRunnerEntries = [
+  'cli/src/run.ts',
+  'extension/src/background/snapshot-request-ledger.ts',
+  'scripts/src/effect-runtime.ts',
+  'scripts/src/measure-effect-adoption.ts',
+  'scripts/persistence/native-visibility.mjs',
+];
+
 const processExceptions = [
   '**/*.test.{ts,tsx,mjs}',
   'scripts/{probe-source-condition,probe-workspace-gates,probe-agent-gates,audit-unused-exports,tracked-files,check-pr-size}.mjs',
@@ -83,6 +92,11 @@ export default tseslint.config(
     files: gateWorkspaces.map(({ directory }) => `${directory}/**/*.{ts,tsx,js,mjs,cjs}`),
     ignores: ['**/*.test.{ts,tsx,mjs}'],
     rules: { 'agent/no-bare-fetch': 'error' },
+  },
+  {
+    files: gateWorkspaces.map(({ directory }) => `${directory}/**/*.{ts,tsx,js,mjs,cjs}`),
+    ignores: ['**/*.test.{ts,tsx,js,mjs,cjs}', ...effectRunnerEntries],
+    rules: { 'agent/effect-runner-at-entry': 'error' },
   },
   {
     files: gateWorkspaces.map(({ directory }) => `${directory}/**/*.{ts,tsx,js,mjs,cjs}`),

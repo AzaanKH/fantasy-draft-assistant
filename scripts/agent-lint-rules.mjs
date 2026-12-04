@@ -398,6 +398,42 @@ export default {
         return { TSAsExpression: check, TSTypeAssertion: check };
       },
     },
+    'effect-runner-at-entry': {
+      meta: {
+        docs: {
+          hint: 'Return the Effect to the caller and run it in an entry file listed in effectRunnerEntries in eslint.config.js.',
+          description: 'Rejects Effect.runPromise, runSync, runFork, runPromiseExit, runSyncExit and runCallback calls, including aliased Effect imports, outside the configured entry files and tests.',
+        },
+        type: 'problem', schema: [],
+        messages: { runner: 'Effect.{{name}} runs an Effect outside an entry point. Return the Effect and run it where the program starts.' },
+      },
+      create(context) {
+        const runners = new Set(['runPromise', 'runSync', 'runFork', 'runPromiseExit', 'runSyncExit', 'runCallback']);
+        const effectNamespaces = new Set(['Effect']);
+        const runnerBindings = new Map();
+        const propertyName = member => member.computed ? staticModuleName(member.property) : member.property.name;
+        return {
+          ImportDeclaration(node) {
+            for (const specifier of node.specifiers) {
+              if (node.source.value === 'effect' && specifier.type === 'ImportSpecifier' && specifier.imported.name === 'Effect') effectNamespaces.add(specifier.local.name);
+              if (node.source.value === 'effect/Effect' && specifier.type === 'ImportNamespaceSpecifier') effectNamespaces.add(specifier.local.name);
+              if (node.source.value === 'effect/Effect' && specifier.type === 'ImportSpecifier' && runners.has(specifier.imported.name)) {
+                runnerBindings.set(specifier.local.name, specifier.imported.name);
+              }
+            }
+          },
+          CallExpression(node) {
+            const callee = node.callee;
+            if (callee.type === 'MemberExpression' && callee.object.type === 'Identifier' &&
+                effectNamespaces.has(callee.object.name) && runners.has(propertyName(callee))) {
+              context.report({ node, messageId: 'runner', data: { name: propertyName(callee) } });
+            } else if (callee.type === 'Identifier' && runnerBindings.has(callee.name)) {
+              context.report({ node, messageId: 'runner', data: { name: runnerBindings.get(callee.name) } });
+            }
+          },
+        };
+      },
+    },
     'no-domain-clock': {
       meta: {
         docs: { hint: 'Pass now or a Clock into domain code.', description: 'Rejects Date.now() and zero-argument new Date(), including host-global Date forms. Pass now or a Clock to domain code.' },

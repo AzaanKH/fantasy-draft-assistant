@@ -6,6 +6,7 @@ Descriptions come from each rule's `meta.docs`. Baseline eligibility comes from 
 
 | Rule | Enforced behavior | Fix hint | Baseline policy |
 | --- | --- | --- | --- |
+| `agent/effect-runner-at-entry` | Rejects Effect.runPromise, runSync, runFork, runPromiseExit, runSyncExit and runCallback calls, including aliased Effect imports, outside the configured entry files and tests. | Return the Effect to the caller and run it in an entry file listed in effectRunnerEntries in eslint.config.js. | No allowance |
 | `agent/no-accent-stripe` | Rejects coloured or thick side borders, one-sided shadows and thin side bars. | Show state with a tint plus a text label; keep side borders to neutral 1px dividers. | Occurrences in eslint-baseline.json |
 | `agent/no-bare-child-process` | Rejects child_process imports and supported require, createRequire, and process.getBuiltinModule loads. Process lifecycle belongs in shared/node. | Use Processes from @fantasy-draft/shared/node for process lifecycle. | No allowance |
 | `agent/no-bare-fetch` | Outside shared/src/http/**, rejects native fetch references, global fetch properties, destructuring, aliases, and writes. Local bindings and type-only typeof fetch remain valid. | Use @fantasy-draft/shared/http with an explicit decoder and timeout/retry policy. | No allowance |
@@ -23,6 +24,7 @@ Descriptions come from each rule's `meta.docs`. Baseline eligibility comes from 
 
 The following scopes come from `eslint.config.js`. Global ESLint ignores also apply.
 
+- `agent/effect-runner-at-entry` applies to `shared/**/*.{ts,tsx,js,mjs,cjs}`, `web-app/**/*.{ts,tsx,js,mjs,cjs}`, `server/**/*.{ts,tsx,js,mjs,cjs}`, `extension/**/*.{ts,tsx,js,mjs,cjs}`, `scripts/**/*.{ts,tsx,js,mjs,cjs}`, `cli/**/*.{ts,tsx,js,mjs,cjs}`, excluding `**/*.test.{ts,tsx,js,mjs,cjs}`, `cli/src/run.ts`, `extension/src/background/snapshot-request-ledger.ts`, `scripts/src/effect-runtime.ts`, `scripts/src/measure-effect-adoption.ts`, `scripts/persistence/native-visibility.mjs`.
 - `agent/no-accent-stripe` applies to `web-app/src/**/*.{ts,tsx}`, `extension/src/**/*.{ts,tsx}`, excluding `**/*.test.{ts,tsx}`; `web-app/src/**/*.css`, `extension/src/**/*.css`.
 - `agent/no-bare-child-process` applies to `shared/**/*.{ts,tsx,js,mjs,cjs}`, `web-app/**/*.{ts,tsx,js,mjs,cjs}`, `server/**/*.{ts,tsx,js,mjs,cjs}`, `extension/**/*.{ts,tsx,js,mjs,cjs}`, `scripts/**/*.{ts,tsx,js,mjs,cjs}`, `cli/**/*.{ts,tsx,js,mjs,cjs}`, excluding `shared/src/node/**`, `**/*.test.{ts,tsx,mjs}`, `scripts/{probe-source-condition,probe-workspace-gates,probe-agent-gates,audit-unused-exports,tracked-files,check-pr-size}.mjs`.
 - `agent/no-bare-fetch` applies to `shared/**/*.{ts,tsx,js,mjs,cjs}`, `web-app/**/*.{ts,tsx,js,mjs,cjs}`, `server/**/*.{ts,tsx,js,mjs,cjs}`, `extension/**/*.{ts,tsx,js,mjs,cjs}`, `scripts/**/*.{ts,tsx,js,mjs,cjs}`, `cli/**/*.{ts,tsx,js,mjs,cjs}`, excluding `**/*.test.{ts,tsx,mjs}`.
