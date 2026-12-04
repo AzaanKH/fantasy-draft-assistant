@@ -33,6 +33,14 @@ const effectOwners = [
   'scripts/src/season-review/inputs.ts',
 ];
 
+const effectImportBan = { group: ['effect', 'effect/*'], message: effectBoundaryMessage };
+const animationLibraryBan = {
+  // Anchored so local modules such as @/components/motion stay allowed.
+  regex: '^(motion|framer-motion|react-spring|gsap)(/.*)?$|^@react-spring/',
+  message: 'No animation library. Use CSS transitions with the motion tokens (--motion-duration-*, --motion-ease-*) from the design system.',
+};
+const uiSource = '{web-app,extension}/src/**/*.{ts,tsx,js,mjs,cjs}';
+
 const processExceptions = [
   '**/*.test.{ts,tsx,mjs}',
   'scripts/{probe-source-condition,probe-workspace-gates,probe-agent-gates,audit-unused-exports,tracked-files,check-pr-size}.mjs',
@@ -85,7 +93,7 @@ export default tseslint.config(
     files: gateWorkspaces.map(({ directory }) => `${directory}/**/*.{ts,tsx,js,mjs,cjs}`),
     ignores: effectOwners,
     rules: {
-      'no-restricted-imports': ['error', { patterns: [{ group: ['effect', 'effect/*'], message: effectBoundaryMessage }] }],
+      'no-restricted-imports': ['error', { patterns: [effectImportBan] }],
       'no-restricted-syntax': ['error', ...draftOrderRules,
         { selector: "ImportExpression[source.value=/^effect($|\\x2f)/]", message: effectBoundaryMessage },
         { selector: "ImportExpression[source.expressions.length=0][source.quasis.0.value.cooked=/^effect($|\\x2f)/]", message: effectBoundaryMessage },
@@ -95,7 +103,17 @@ export default tseslint.config(
     },
   },
   {
-    files: ['{web-app,extension}/src/**/*.{ts,tsx,js,mjs,cjs}'],
+    // A later block replaces earlier no-restricted-imports options, so UI files restate the Effect ban where it applies.
+    files: [uiSource],
+    rules: { 'no-restricted-imports': ['error', { patterns: [animationLibraryBan] }] },
+  },
+  {
+    files: [uiSource],
+    ignores: effectOwners,
+    rules: { 'no-restricted-imports': ['error', { patterns: [effectImportBan, animationLibraryBan] }] },
+  },
+  {
+    files: [uiSource],
     rules: { 'agent/no-node-in-browser': 'error' },
   },
   {
