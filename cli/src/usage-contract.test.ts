@@ -3,6 +3,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { HELP } from './arguments';
+import { COMMANDS } from './commands';
 import { runDraft } from './run';
 
 let root: string;
@@ -59,4 +60,17 @@ describe('draft usage contract', () => {
     expect(result.code).toBe(1);
     expect(JSON.parse(result.stdout)).toMatchObject({ schemaVersion: 1, command: 'recommend', error: { code: 'PAIRING_REQUIRED' } });
   });
+
+  it('lists every registered command in draft --help', async () => {
+    const { stdout } = await invoke(['--help']);
+    const commandLines = stdout.slice(stdout.indexOf('Commands:\n'), stdout.indexOf('\nOptions:'));
+    for (const name of Object.keys(COMMANDS)) expect(commandLines, name).toMatch(new RegExp(`^\\s+${name}\\b`, 'm'));
+  });
+
+  it.each([[['replay', 'missing-archive.json', '--json']], [['status', '--replay', 'missing-archive.json', '--json']]])(
+    'reports REPLAY_NOT_FOUND with exit 2 for a missing archive: %j', async argv => {
+      const result = await invoke(argv);
+      expect(result.code).toBe(2);
+      expect(JSON.parse(result.stdout)).toMatchObject({ schemaVersion: 1, error: { code: 'REPLAY_NOT_FOUND' } });
+    });
 });
