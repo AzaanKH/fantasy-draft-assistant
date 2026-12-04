@@ -185,6 +185,7 @@ describe('markdown link check', () => {
         '[inside a fence](ignored.md)',
         '```',
         '[outside](../../outside.md)',
+        '',
         '[ref]: ./also-gone.md',
       ].join('\n'),
       'README.md': '# Readme\n',
@@ -195,7 +196,7 @@ describe('markdown link check', () => {
       'docs/guide.md:4: ../README.md#nowhere names a missing heading',
       'docs/guide.md:4: #guide-1 names a missing heading',
       'docs/guide.md:8: ../../outside.md points outside the repository',
-      'docs/guide.md:9: ./also-gone.md names a missing file',
+      'docs/guide.md:10: ./also-gone.md names a missing file',
     ]);
   });
 
@@ -241,6 +242,21 @@ describe('markdown link check', () => {
       'README.md:2: #bad%zzescape has a malformed percent escape in its fragment',
       'README.md:3: gone.md names a missing file',
     ]);
+  });
+
+  it('treats indented code right after an ATX heading as code', async () => {
+    const root = await tree({ 'README.md': ['# Top', '    [indented code](gone.md)', '', '[real](gone-too.md)'].join('\n') });
+    expect(await markdownLinkFailures({ root, files: ['README.md'] })).toEqual(['README.md:4: gone-too.md names a missing file']);
+  });
+
+  it('does not open an HTML comment at a <!-- inside a multiline code span', async () => {
+    const root = await tree({ 'README.md': ['# Top', '', 'Text `code', 'still code <!--` then [real](gone.md).'].join('\n') });
+    expect(await markdownLinkFailures({ root, files: ['README.md'] })).toEqual(['README.md:4: gone.md names a missing file']);
+  });
+
+  it('ends an unfinished link label at the end of its heading', async () => {
+    const root = await tree({ 'README.md': ['# Heading [unfinished', 'paragraph](gone.md) and [self](#heading-unfinished)'].join('\n') });
+    expect(await markdownLinkFailures({ root, files: ['README.md'] })).toEqual([]);
   });
 
   it('finds no broken links in the tracked markdown files', async () => {

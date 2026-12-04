@@ -1,6 +1,10 @@
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { fromMarkdown } from 'mdast-util-from-markdown';
+import { gfmFromMarkdown } from 'mdast-util-gfm';
+import { toString } from 'mdast-util-to-string';
+import { gfm } from 'micromark-extension-gfm';
 import { COMMANDS } from '../cli/src/commands.ts';
 import { catalogMetadata, catalogRetentionMetadata } from '../shared/src/catalog/manifest.ts';
 import agentRules, { baselineRuleIds } from './agent-lint-rules.mjs';
@@ -94,140 +98,43 @@ export async function generateDocs({ root = projectRoot, check = false, sections
   return changed.map(update => update.file);
 }
 
-const fencePattern = /^ {0,3}(`{3,}|~{3,})/;
-const linkPattern = /!?\[((?:[^[\]\\]|\\.|\[(?:[^[\]\\]|\\.)*\])*)\]\(\s*(<[^>\n]*>|[^\s()]*(?:\([^\s()]*\)[^\s()]*)*)(?:\s+(?:"[^"]*"|'[^']*'|\([^)]*\)))?\s*\)/g;
-const definitionPattern = /^ {0,3}\[[^\]]+\]:\s*(<[^>\n]*>|\S+)/;
+/** CommonMark + GFM syntax tree with source positions; code, inline code and HTML stay opaque. */
+const parseMarkdown = text => fromMarkdown(text, { extensions: [gfm()], mdastExtensions: [gfmFromMarkdown()] });
 
-const listMarkerPattern = /^( *)([-*+]|\d{1,9}[.)])( {1,4}|$)/;
-const indentWidth = line => {
-  let width = 0;
-  for (const character of line) {
-    if (character === ' ') width += 1;
-    else if (character === '\t') width += 4 - width % 4;
-    else break;
-  }
-  return width;
-};
-/** Blank inline code spans, keeping length and newlines so offsets and line numbers hold. */
-const blankCodeSpans = text => text.replace(/(`+)(?:(?!\1)[\s\S])+?\1/g, span => span.replace(/[^\n]/g, ' '));
-
-/**
- * Prose lines: outside fenced and indented code blocks and HTML comments, with inline code
- * spans blanked (across the lines of a paragraph) so their contents are not parsed.
- * Consecutive non-blank lines share a `paragraph` id so links split across lines resolve.
- */
-function proseLines(text) {
-  const lines = [];
-  let fence = null;
-  let inComment = false;
-  let listIndent = 0;
-  let previous = 'blank';
-  let paragraph = 0;
-  text.split('\n').forEach((raw, index) => {
-    const blank = !raw.trim();
-    if (!inComment) {
-      const opener = raw.match(fencePattern);
-      if (fence) {
-        if (opener && opener[1][0] === fence[0] && opener[1].length >= fence.length && !raw.slice(opener[0].length).trim()) fence = null;
-        previous = 'code';
-        return;
-      }
-      if (opener) {
-        fence = opener[1];
-        previous = 'code';
-        return;
-      }
-      const indent = indentWidth(raw);
-      const marker = raw.match(listMarkerPattern);
-      if (!blank && indent >= listIndent + 4 && previous !== 'prose' && !(marker && indent < listIndent + 4)) {
-        previous = 'code';
-        return;
-      }
-      if (marker && marker[1].length < listIndent + 4) listIndent = marker[1].length + marker[2].length + Math.max(marker[3].length, 1);
-      else if (!blank && previous !== 'prose' && indent < listIndent) listIndent = 0;
-    }
-    // HTML comments, which may span lines; code spans may hide a literal <!--.
-    let visible = '';
-    let rest = raw;
-    while (rest) {
-      if (inComment) {
-        const close = rest.indexOf('-->');
-        if (close === -1) { visible += ' '.repeat(rest.length); rest = ''; break; }
-        visible += ' '.repeat(close + 3);
-        rest = rest.slice(close + 3);
-        inComment = false;
-        continue;
-      }
-      const open = blankCodeSpans(rest).indexOf('<!--');
-      if (open === -1) { visible += rest; rest = ''; break; }
-      visible += rest.slice(0, open);
-      rest = rest.slice(open);
-      inComment = true;
-    }
-    const prose = !blank && visible.trim() !== '';
-    if (prose && previous !== 'prose') paragraph += 1;
-    previous = blank ? 'blank' : prose ? 'prose' : previous;
-    if (prose) lines.push({ number: index + 1, raw, text: visible, paragraph });
-  });
-  for (const group of Object.values(Object.groupBy(lines, line => line.paragraph))) {
-    blankCodeSpans(group.map(line => line.text).join('\n')).split('\n').forEach((text, index) => { group[index].text = text; });
-  }
-  return lines;
+function walk(node, visit) {
+  visit(node);
+  for (const child of node.children ?? []) walk(child, visit);
 }
 
 /** GitHub's heading anchor: rendered text, lowercased, punctuation dropped, spaces to hyphens, duplicates numbered. */
 export function headingAnchors(text) {
   const anchors = new Set();
   const counts = new Map();
-  const add = heading => {
-    const base = heading
-      .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
-      .replace(/<[^>]+>/g, '')
-      .replace(/[*`]/g, '')
-      .trim()
-      .toLowerCase()
+  walk(parseMarkdown(text), node => {
+    if (node.type === 'html') {
+      for (const match of node.value.matchAll(/<a\s[^>]*\b(?:name|id)=["']([^"']+)["']/gi)) anchors.add(match[1]);
+      return;
+    }
+    if (node.type !== 'heading') return;
+    const base = toString(node).trim().toLowerCase()
       .replace(/[^\p{L}\p{M}\p{N}\p{Pc} -]/gu, '')
       .replace(/ /g, '-');
     const seen = counts.get(base) ?? 0;
     counts.set(base, seen + 1);
     anchors.add(seen ? `${base}-${seen}` : base);
-  };
-  const lines = proseLines(text);
-  lines.forEach((line, index) => {
-    const atx = line.raw.match(/^ {0,3}#{1,6}(?:\s+(.*?))?(?:\s+#+)?\s*$/);
-    if (atx) return add(atx[1] ?? '');
-    const previous = lines[index - 1];
-    if (/^ {0,3}(=+|-+)\s*$/.test(line.text) && previous?.number === line.number - 1 && previous.raw.trim() &&
-        !/^ {0,3}(#|>|[-*+]\s|\d+[.)]\s|\|)/.test(previous.raw)) add(previous.raw.trim());
-    for (const match of line.text.matchAll(/<a\s[^>]*\b(?:name|id)=["']([^"']+)["']/gi)) anchors.add(match[1]);
   });
   return anchors;
 }
 
-/** Link and image targets in a paragraph's lines, with the line each starts on. */
-function linkTargets(lines) {
-  const text = lines.map(line => line.text).join('\n');
-  const starts = [];
-  let offset = 0;
-  for (const line of lines) {
-    starts.push(offset);
-    offset += line.text.length + 1;
-  }
-  const lineAt = position => lines[starts.findLastIndex(start => start <= position)].number;
+/** Link, image and definition targets with the line each starts on, in source order. */
+function linkTargets(text) {
   const targets = [];
-  const scan = (part, base) => {
-    for (const match of part.matchAll(linkPattern)) {
-      targets.push({ offset: base + match.index, target: match[2] });
-      scan(match[1], base + match.index + 1);
+  walk(parseMarkdown(text), node => {
+    if (node.type === 'link' || node.type === 'image' || node.type === 'definition') {
+      targets.push({ line: node.position.start.line, column: node.position.start.column, target: node.url });
     }
-  };
-  scan(text, 0);
-  lines.forEach((line, index) => {
-    const definition = line.text.match(definitionPattern);
-    if (definition) targets.push({ offset: starts[index], target: definition[1] });
   });
-  return targets.sort((a, b) => a.offset - b.offset)
-    .map(({ offset: position, target }) => ({ line: lineAt(position), target: target.replace(/^<(.*)>$/, '$1') }));
+  return targets.sort((a, b) => a.line - b.line || a.column - b.column);
 }
 
 const isExternal = target => /^[a-z][a-z0-9+.-]*:/i.test(target) || target.startsWith('//');
@@ -244,8 +151,8 @@ export async function markdownLinkFailures({ root = projectRoot, files } = {}) {
   const failures = [];
   for (const file of sources) {
     const text = await read(file);
-    for (const paragraph of Object.values(Object.groupBy(proseLines(text ?? ''), line => line.paragraph))) {
-      for (const { line: lineNumber, target } of linkTargets(paragraph)) {
+    {
+      for (const { line: lineNumber, target } of linkTargets(text ?? '')) {
         if (!target || isExternal(target)) continue;
         const where = `${file}:${lineNumber}`;
         const hash = target.indexOf('#');
