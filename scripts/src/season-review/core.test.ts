@@ -347,19 +347,20 @@ describe('season review entry decisions', () => {
     }
   });
 
-  it('does not complete an interrupted child process until the child has exited', async () => {
-    const base = await realpath(await mkdtemp(join(tmpdir(), 'season-review-child-')));
-    try {
-      const pidFile = join(base, 'pid');
-      const script = `require('fs').writeFileSync(${JSON.stringify(pidFile)}, String(process.pid)); setInterval(() => {}, 1000);`;
-      const fiber = Effect.runFork(processEffect(process.execPath, ['-e', script], { timeoutMs: 60_000 }));
-      while (!existsSync(pidFile) || (await readFile(pidFile, 'utf8')) === '') await new Promise((done) => setTimeout(done, 20));
-      const pid = Number(await readFile(pidFile, 'utf8'));
-      await Effect.runPromise(Fiber.interrupt(fiber));
-      expect(() => process.kill(pid, 0)).toThrow();
-    } finally {
-      await rm(base, { recursive: true, force: true });
-    }
+  // The child announces its pid on stdout, so the test waits on that event instead of polling; the generous budget
+  // covers process start-up and the ps-based group stop under a loaded machine and is not part of the assertion.
+  it('does not complete an interrupted child process until the child has exited', { timeout: 60_000 }, async () => {
+    let printed = '';
+    let announce!: (pid: number) => void;
+    const started = new Promise<number>((resolve) => { announce = resolve; });
+    const script = 'process.stdout.write(process.pid + "\\n"); setInterval(() => {}, 1000);';
+    const fiber = Effect.runFork(processEffect(process.execPath, ['-e', script], {
+      timeoutMs: 60_000,
+      onStdout: (text) => { printed += text; if (printed.includes('\n')) announce(Number(printed.trim())); },
+    }));
+    const pid = await started;
+    await Effect.runPromise(Fiber.interrupt(fiber));
+    expect(() => process.kill(pid, 0)).toThrow();
   });
 
   it('omits optional risk snapshots for another season', () => {

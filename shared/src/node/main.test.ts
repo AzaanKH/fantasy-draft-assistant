@@ -20,14 +20,18 @@ describe('runNodeMain', () => {
   it('waits for signal cleanup even after repeated signals', async () => {
     await expect(run(`
       await runNodeMain(async signal => {
+        // Signal listeners do not keep the event loop alive, so hold it open until each signal is read.
+        const keepAlive = setInterval(() => {}, 1000);
         const stopped = new Promise(resolve => signal.addEventListener('abort', resolve, { once: true }));
-        setTimeout(() => { process.kill(process.pid, 'SIGTERM'); }, 20);
-        setTimeout(() => { process.kill(process.pid, 'SIGINT'); }, 30);
+        process.kill(process.pid, 'SIGTERM');
         await stopped;
-        await new Promise(resolve => setTimeout(resolve, 100));
+        const repeated = new Promise(resolve => process.once('SIGINT', () => { resolve(process.listenerCount('SIGINT')); }));
+        process.kill(process.pid, 'SIGINT');
+        console.log('handlers left during cleanup: ' + String(await repeated));
+        clearInterval(keepAlive);
         console.log('cleanup finished');
       });
-    `)).rejects.toMatchObject({ exitCode: 130, result: expect.objectContaining({ stdout: 'cleanup finished\n' }) });
+    `)).rejects.toMatchObject({ exitCode: 130, result: expect.objectContaining({ stdout: 'handlers left during cleanup: 1\ncleanup finished\n' }) });
   });
 });
 
