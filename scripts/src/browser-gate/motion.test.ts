@@ -1,6 +1,8 @@
+import { runInNewContext } from 'node:vm';
 import { describe, expect, it } from 'vitest';
 import {
   KEPT_FADES,
+  MOTION_RECORDER,
   MOVEMENT_MOTIONS,
   type MotionRecord,
   activeDurationMs,
@@ -8,6 +10,7 @@ import {
   movingProps,
   reducedMotionViolations,
   shadowGeometry,
+  shadowNeedsTargetContext,
   shadowShiftPx,
 } from './motion.js';
 
@@ -82,6 +85,50 @@ describe('reduced motion allow-list', () => {
     }
     // Plain px, bare zeros and colour keywords still measure.
     expect(shadowGeometry('0 0 0 2px red, inset 0 1px currentcolor')).toEqual([{ inset: false, lengths: [0, 0, 0, 2] }, { inset: true, lengths: [0, 1, 0, 0] }]);
+  });
+});
+
+describe('shadow values the probe cannot resolve as the target would', () => {
+  it('fails closed on units that depend on the target: lh, %, container units and font metrics', () => {
+    for (const value of ['0 0.05lh 0 red', '0 1rlh 0 red', '0 10% 0 red', '0 2cqi 0 red', '0 1cqh 0 red', '0 1ex 0 red', '0 1ch 0 red', '0 1cap 0 red', '0 1ic 0 red', 'calc(1px + 1lh) 0 red']) {
+      expect(shadowNeedsTargetContext(value), value).toBe(true);
+    }
+  });
+
+  it('fails closed on every CSS-wide keyword, alone or in a list', () => {
+    for (const keyword of ['inherit', 'initial', 'unset', 'revert', 'revert-layer', 'INHERIT']) {
+      expect(shadowNeedsTargetContext(keyword), keyword).toBe(true);
+      expect(shadowNeedsTargetContext(`0 0 0 2px red, ${keyword}`), `list with ${keyword}`).toBe(true);
+    }
+  });
+
+  it('resolves the units the probe shares with the target, and ignores % and angles inside colours', () => {
+    const safe = [
+      '0 0 0 2px red',
+      '0 0 0 0.125rem red',
+      '0 0.1em 0 red',
+      '0 1vw 1svh 1dvmax red',
+      '0 1pt 1mm 1in red',
+      '1e1px 0 red',
+      'inset 0 1px #1e3a8a',
+      '0 0 0 calc(2px + 0px) oklch(62.3% 0.214 259.815)',
+      '0 1px 2px rgb(0 0 0 / 5%)',
+      '0 0 0 2px color-mix(in oklab, oklch(70% 0.1 250deg) 50%, transparent)',
+      '0 0 0 2px light-dark(hsl(210 40% 50%), rgb(0 0 0 / 10%))',
+      'none',
+    ];
+    for (const value of safe) expect(shadowNeedsTargetContext(value), value).toBe(false);
+  });
+
+  it('runs the same check in the recorder, so the page marks these values unresolved', () => {
+    const start = MOTION_RECORDER.indexOf('const cssWide');
+    const end = MOTION_RECORDER.indexOf('const shadowName');
+    expect(start).toBeGreaterThan(0);
+    expect(MOTION_RECORDER).toContain('needsTargetContext(value)) return unresolved');
+    const inPage = runInNewContext(`${MOTION_RECORDER.slice(start, end)}; needsTargetContext`) as (value: string) => boolean;
+    for (const value of ['0 0.05lh 0 red', '0 10% 0 red', '0 2cqi 0 red', 'inherit', 'revert-layer', '0 0 0 0.125rem red', '0 1px 2px rgb(0 0 0 / 5%)', '0 0.1em 0 oklch(62.3% 0.2 259)']) {
+      expect(inPage(value), value).toBe(shadowNeedsTargetContext(value));
+    }
   });
 });
 

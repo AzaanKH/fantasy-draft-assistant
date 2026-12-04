@@ -6,6 +6,38 @@ import { MOCK_TIMEOUT_MS, ORIGIN } from './config.js';
 import { activateStorage, assert, assertNoConsoleErrors, gateContext, startMockUntilOnClock, watchErrors } from './harness.js';
 
 /**
+ * Units the recorder's probe resolves as the target would. The probe takes the target's font size and shares its
+ * document, root and viewport, so px, the absolute units, em, rem and the viewport units match. Every other unit
+ * depends on the target's own context and fails closed: lh (its line height), % (its box), cq* (its container), ex, ch,
+ * cap and ic (its font, whose family the probe does not copy), and the rarer root forms (rlh, rex, rch, ...).
+ */
+export const PROBE_SAFE_UNITS: ReadonlySet<string> = new Set([
+  'px', 'cm', 'mm', 'q', 'in', 'pt', 'pc', 'em', 'rem',
+  ...['', 's', 'l', 'd'].flatMap((size) => ['vw', 'vh', 'vmin', 'vmax'].map((unit) => size + unit)),
+]);
+/** CSS-wide keywords resolve against the probe's place in the cascade (inherit reads <html>), not the target's. */
+export const CSS_WIDE_KEYWORD = /(?:^|[\s,(])(?:inherit|initial|unset|revert-layer|revert)(?![\w-])/i;
+/** Colour calls and hex colours may hold % and angles; they carry no geometry, so the unit scan skips them. */
+export const COLOUR_CALL = /\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color|color-mix|light-dark)\([^()]*\)/gi;
+export const HEX_COLOUR = /#[0-9a-f]+/gi;
+/** A number with a unit; the unit is group 1. */
+export const DIMENSION = /(?:\d*\.)?\d+(?:e[-+]?\d+)?([a-z]+|%)/gi;
+
+/**
+ * Whether a shadow value (custom properties already substituted) needs the target's own context to resolve: a
+ * CSS-wide keyword, or a unit outside PROBE_SAFE_UNITS. The recorder marks such a value unresolved, which fails.
+ */
+export function shadowNeedsTargetContext(value: string): boolean {
+  if (CSS_WIDE_KEYWORD.test(value)) return true;
+  let stripped = value.replace(HEX_COLOUR, ' ');
+  for (let previous = ''; previous !== stripped;) {
+    previous = stripped;
+    stripped = stripped.replace(COLOUR_CALL, ' ');
+  }
+  return [...stripped.matchAll(DIMENSION)].some(([, unit = '']) => !PROBE_SAFE_UNITS.has(unit.toLowerCase()));
+}
+
+/**
  * Records every WAAPI animation, CSS animation and CSS transition the page starts: a short target name, the
  * properties it animates (read from its keyframes, or the transition's property), the keyframe values, and its timing
  * (duration and delay in ms, iterations with -1 for infinite). A duration of -1 means the running animation could not
@@ -28,8 +60,21 @@ export const MOTION_RECORDER = `(() => {
   };
   // Shadow lengths written in rem, em, calc(), var() and the like hide how far a shadow travels, and WAAPI keeps its
   // keyframes as written. So each shadow keyframe is resolved to its computed px value: custom properties from the
-  // target, then a hidden probe with the target's font size computes the rest. Anything that cannot be resolved is
-  // recorded as unresolved(...), which the gate fails.
+  // target, then a hidden probe with the target's font size computes the rest. A value the probe cannot compute as the
+  // target would (a CSS-wide keyword, or a unit outside PROBE_SAFE_UNITS: lh, %, cq*, ex, ...) and anything else that
+  // cannot be resolved is recorded as unresolved(...), which the gate fails. needsTargetContext mirrors
+  // shadowNeedsTargetContext with the same patterns.
+  const cssWide = ${String(CSS_WIDE_KEYWORD)};
+  const colourCall = ${String(COLOUR_CALL)};
+  const hexColour = ${String(HEX_COLOUR)};
+  const dimension = ${String(DIMENSION)};
+  const safeUnits = new Set(${JSON.stringify([...PROBE_SAFE_UNITS])});
+  const needsTargetContext = (value) => {
+    if (cssWide.test(value)) return true;
+    let stripped = value.replace(hexColour, ' ');
+    for (let previous = ''; previous !== stripped;) { previous = stripped; stripped = stripped.replace(colourCall, ' '); }
+    return [...stripped.matchAll(dimension)].some(([, unit]) => !safeUnits.has(unit.toLowerCase()));
+  };
   const shadowName = (key) => { const name = key.replace(/[A-Z]/g, (letter) => '-' + letter.toLowerCase()); return name === 'box-shadow' || name === 'text-shadow' ? name : ''; };
   const customRef = /var\\(\\s*(--[\\w-]+)\\s*(?:,([^()]*))?\\)/;
   const resolveShadow = (element, pseudo, name, raw) => {
@@ -41,7 +86,7 @@ export const MOTION_RECORDER = `(() => {
       if (guard > 32) return unresolved;
       value = value.replace(customRef, (_, custom, fallback) => style.getPropertyValue(custom).trim() || (fallback === undefined ? 'unresolved()' : fallback.trim()));
     }
-    if (/var\\(|unresolved\\(/.test(value)) return unresolved;
+    if (/var\\(|unresolved\\(/.test(value) || needsTargetContext(value)) return unresolved;
     const probe = document.createElement('div');
     probe.style.cssText = 'display:none;transition:none;animation:none';
     probe.style.fontSize = style.fontSize;
