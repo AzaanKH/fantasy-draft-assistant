@@ -1188,7 +1188,7 @@ async function loadProspectiveRows(
  * top-24 hits) has an unknown outcome, or any roster holds one, the comparison is incomplete even if every roster is
  * fully scored: an unknown player left on the board still shifts every known player's VOR and rank. The gate result is
  * then withheld the same way rather than reported as a pass or fail. Only the first prospective season, the first
- * scored after the declaration was frozen (docs/modeling-duckdb.md), can reopen the model.
+ * scored after the declaration was frozen, can reopen the model.
  */
 function prospectiveFoldStanding(
   fold: Pick<ProspectiveFoldInput, 'season' | 'complete' | 'boardPlayers'>,
@@ -1266,7 +1266,7 @@ function sqlString(value: string): string {
 
 /**
  * The information-time upper bound of a date-only scrape: the following midnight UTC, the same bound the historical
- * snapshots use (docs/modeling-duckdb.md). The zone is pinned in the expression rather than left to the session's
+ * snapshots use. The zone is pinned in the expression rather than left to the session's
  * TimeZone, which DuckDB takes from the host, so every machine selects the same draft-day snapshot.
  */
 function scrapeInformationBoundSql(scrapeDate: string): string {

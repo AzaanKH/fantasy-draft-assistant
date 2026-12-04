@@ -5,8 +5,7 @@ export const DECISION_LENSES = ['ranked-fit', 'best-pick', 'best-player'] as con
 
 /**
  * Ranked Fit is the default ordering. Best Pick regains the default only by beating
- * Ranked Fit on the full 2026 season under the CI Best Pick gate
- * (docs/draft-approach.md#default-decision-lens).
+ * Ranked Fit on the full 2026 season under the CI Best Pick gate.
  */
 export const DEFAULT_DECISION_LENS: DecisionLens = 'ranked-fit';
 

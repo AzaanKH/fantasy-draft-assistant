@@ -3,11 +3,9 @@
 Publishable draft data with real players and no FantasyPros data. CI installs
 it into `data/` with `pnpm data:demo:install`, and `BROWSER_DATA_SOURCE=demo`
 builds publish only these files; a build fails if one is missing.
-`pnpm build:web:demo` builds the static demo site; see
-[the static demo](../docs/data-refresh.md#static-demo).
+`pnpm build:web:demo` builds the static demo site.
 Rebuild it with `pnpm data:demo:build` after
-`MODEL_SOURCE_PROFILE=fantasypros-free pnpm model:dataset`; see
-[the data refresh guide](../docs/data-refresh.md#local-only-data-and-the-demo-dataset).
+`MODEL_SOURCE_PROFILE=fantasypros-free pnpm model:dataset`.
 
 The file names match `data/` so the app can load either. `fantasypros-snapshot.json`
 keeps its name and schema for that reason; its contents are the demo ranking.
