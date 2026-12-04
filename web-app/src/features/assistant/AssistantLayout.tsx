@@ -12,6 +12,7 @@ import { formatNextTurn, getPickWindow, picksUntilTurn } from './assistant-conte
 import type { AssistantLens } from './assistant-navigation';
 import { useAssistantDock, type AssistantDock } from './assistant-dock-preference';
 import { AssistantRailSummary } from './AssistantRail';
+import { useAnalysisPin } from './useAnalysisPin';
 import './assistant.css';
 import './decision-hero.css';
 
@@ -318,11 +319,12 @@ export function SuggestionsLayout({
   /** An AssistantDockFrame. */
   readonly dock: React.ReactNode;
 }): React.ReactElement {
+  const pinRef = useAnalysisPin<HTMLDivElement>();
   return (
     <div id="rec-view-panel-suggestions" role="tabpanel" aria-labelledby="rec-view-suggestions">
       <div className="rec-layout">
         <div className="rec-main">{main}</div>
-        <div className="rec-side" role="region" aria-label="Analysis">
+        <div ref={pinRef} className="rec-side" role="region" aria-label="Analysis">
           {/* First, so it is on screen at page load as well as once the column is pinned. */}
           {summary}
           {analysis}

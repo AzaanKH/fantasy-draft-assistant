@@ -52,6 +52,15 @@ export const LARGE_TEXT_DATASETS = ['demo', 'worst'] as const;
  */
 export const READING_ROOM_ROOTS = ['100%', '125%', '150%', '200%'] as const;
 export const READING_ROOM_VIEWPORT = { width: 1100, height: 700 } as const;
+/**
+ * Windows too short to pin the analysis with room to read: it flows in the page there instead. At 1100x400 and 100%
+ * text the pinned box was once 206px, its header, verdict and tabs took all of it, and the answer kept only its 8px
+ * padding. In each window, at each root size, every tab answer keeps MIN_SHORT_ANSWER_HEIGHT (or all of a shorter
+ * answer) on screen, every tab takes a click, and every focused control lands on screen.
+ */
+export const SHORT_WINDOWS = [{ width: 1100, height: 500 }, { width: 1100, height: 400 }, { width: 1280, height: 450 }] as const;
+export const SHORT_WINDOW_ROOTS = ['100%', '200%'] as const;
+export const MIN_SHORT_ANSWER_HEIGHT = 120;
 /** Cheat-sheet names keep at least this width with the tier analysis open or closed. */
 export const MIN_TIER_NAME_WIDTH = 120;
 /** Extension side panel widths whose turn banner must never clip. */
@@ -68,7 +77,8 @@ export const SUGGESTION_CARDS = 4;
  * drawer adds its 36px close row to the same bound. There is no floor: a 440px one once pushed the pinned box past
  * the window's bottom in short windows (1100x700 at 200% text), where focus scrolling can't reach it, so a focused
  * control at its bottom stayed partly off screen. Reading room in that window is asserted on the answer itself
- * (MIN_ANSWER_HEIGHT, READING_ROOM_ROOTS) rather than on the box.
+ * (MIN_ANSWER_HEIGHT, READING_ROOM_ROOTS) rather than on the box. A window too short for the box to hold its header
+ * and a readable answer (assistant.css --rec-pin-min) flows it in the page instead (SHORT_WINDOWS).
  */
 export const ANALYSIS_MAX_HEIGHT = 680;
 /** The summary above the analysis: next turn and queue, who picks before you, and the roster-context note. */

@@ -6,7 +6,7 @@ import { checkAssistantGlance } from './glance.js';
 import { checkAssistantAxe, checkDialogFocusReturn, checkDraftAxe, checkSidePanelShellAxe } from './accessibility.js';
 import { checkHungPickSave, checkHungQueueSave } from './recovery.js';
 import {
-  checkAnalysisFocusOnScreen, checkAnalysisReadingRoomAndWheel, checkAnalysisTabsAtLargeText, checkAssistantAnswerRoom, checkAssistantColdLoad, checkAssistantColdLoadSleeperLate,
+  checkAnalysisFocusOnScreen, checkAnalysisReadingRoomAndWheel, checkAnalysisShortWindows, checkAnalysisTabsAtLargeText, checkAssistantAnswerRoom, checkAssistantColdLoad, checkAssistantColdLoadSleeperLate,
   checkAssistantSuggestions, checkPartlyHiddenCardRetry, checkPhoneAssistant, checkTierDrawerTabsAtLargeText,
 } from './assistant.js';
 import { checkAppearanceThenFullBoard, checkBoardFollowsLiveOnResize, checkBoardHeightFollowsResize, checkDockRosterHotkeys, checkLaterRoundBoard } from './board.js';
@@ -56,6 +56,8 @@ export function gateChecks(): readonly GateCheck[] {
   add('analysis answer room and wheel hand-off at 100-200% text @ 1100x700', (browser) => checkAnalysisReadingRoomAndWheel(browser, 'suggestions'));
   add('tier drawer answer room and wheel hand-off at 100-200% text @ 1100x700', (browser) => checkAnalysisReadingRoomAndWheel(browser, 'drawer'));
   add('analysis and tier drawer focus stays on screen with 200% text @ 1100x700', checkAnalysisFocusOnScreen);
+  add('analysis answer, tabs and focus in short windows at 100% and 200% text', (browser) => checkAnalysisShortWindows(browser, 'suggestions'));
+  add('tier drawer answer, tabs and focus in short windows at 100% and 200% text', (browser) => checkAnalysisShortWindows(browser, 'drawer'));
   for (const viewport of LAPTOP_VIEWPORTS) {
     const size = `${String(viewport.width)}x${String(viewport.height)}`;
     add(`assistant cold load shows skeleton @ ${size}`, (browser) => checkAssistantColdLoad(browser, viewport), viewport.width === 1280 ? 'smoke' : 'full');

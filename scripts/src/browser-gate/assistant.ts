@@ -2,7 +2,7 @@
  * Browser gate: the Assistant's suggestions, analysis geometry, cold load and failure recovery.
  */
 import { type Browser, type Page } from 'playwright';
-import { ANALYSIS_MAX_HEIGHT, CARD_CHIP_SELECTOR, CARD_HEIGHT, LARGE_TEXT_DATASETS, LARGE_TEXT_ROOT, LARGE_TEXT_WIDTHS, LEAD_CARD_HEIGHT, MAX_CARD_CHIPS, MAX_COLD_LOAD_CLS, MIN_ANSWER_HEIGHT, MIN_CARD_NAME_WIDTH, MIN_POOL_ROWS_ABOVE_FOLD, MOCK_TIMEOUT_MS, ORIGIN, PINNED_ANALYSIS_WIDTH, RAIL_SUMMARY_HEIGHT, READING_ROOM_ROOTS, READING_ROOM_VIEWPORT, ROW_MAX_HEIGHT, ROW_MIN_HEIGHT, SIDE_GAP, SUGGESTION_CARDS, TIER_CLOSE_HEIGHT, type GateTheme } from './config.js';
+import { ANALYSIS_MAX_HEIGHT, CARD_CHIP_SELECTOR, CARD_HEIGHT, LARGE_TEXT_DATASETS, LARGE_TEXT_ROOT, LARGE_TEXT_WIDTHS, LEAD_CARD_HEIGHT, MAX_CARD_CHIPS, MAX_COLD_LOAD_CLS, MIN_ANSWER_HEIGHT, MIN_CARD_NAME_WIDTH, MIN_SHORT_ANSWER_HEIGHT, MIN_POOL_ROWS_ABOVE_FOLD, MOCK_TIMEOUT_MS, ORIGIN, PINNED_ANALYSIS_WIDTH, RAIL_SUMMARY_HEIGHT, READING_ROOM_ROOTS, READING_ROOM_VIEWPORT, ROW_MAX_HEIGHT, ROW_MIN_HEIGHT, SHORT_WINDOW_ROOTS, SHORT_WINDOWS, SIDE_GAP, SUGGESTION_CARDS, TIER_CLOSE_HEIGHT, type GateTheme } from './config.js';
 import { GateFailure, activateStorage, advanceMockToRound, assert, assertNoConsoleErrors, clippedText, forEachTheme, gateContext, gatePage, openPausedMockAssistant, startMockUntilOnClock, watchErrors } from './harness.js';
 
 /** How often the page states the analysis subject's timing facts, and whether the analysis follows the selected card. */
@@ -880,6 +880,97 @@ export async function checkAnalysisFocusOnScreen(browser: Browser): Promise<void
     }
     assertNoConsoleErrors(errors, 'Analysis focus with enlarged text');
     console.log(`  Tab through the analysis and tier drawer @ ${String(READING_ROOM_VIEWPORT.width)}x${String(READING_ROOM_VIEWPORT.height)}, ${LARGE_TEXT_ROOT} text: every focused control lands wholly on screen`);
+  } finally {
+    await page.close();
+  }
+}
+
+/**
+ * How much of the selected tab answer is on screen once a reader scrolls to it: the answer is scrolled to the top of
+ * whatever holds it (the pinned analysis, or the page when the analysis flows in it), then cut by every scrolling box
+ * around it, the sticky header and the window. An answer that scrolls its own text shows only its own box. The room
+ * never counts more than the text.
+ */
+async function answerOnScreen(page: Page, scope: string): Promise<{ readonly room: number; readonly text: number }> {
+  return page.locator(`${scope} .rec-answer`).first().evaluate(async (answer) => {
+    answer.scrollIntoView({ block: 'start', behavior: 'instant' });
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const box = answer.getBoundingClientRect();
+    const text = Math.max(0, ...[...answer.children].map((child) => child.getBoundingClientRect().bottom)) + answer.scrollTop - box.top;
+    let top = Math.max(box.top, document.querySelector('.draft-app-header')?.getBoundingClientRect().bottom ?? 0, 0);
+    let bottom = Math.min(box.bottom, window.innerHeight);
+    if (answer.scrollHeight > answer.clientHeight + 1) bottom = Math.min(bottom, box.top + answer.clientTop + answer.clientHeight);
+    for (let holder = answer.parentElement; holder; holder = holder.parentElement) {
+      if (getComputedStyle(holder).overflowY === 'visible') continue;
+      const rect = holder.getBoundingClientRect();
+      top = Math.max(top, rect.top + holder.clientTop);
+      bottom = Math.min(bottom, rect.top + holder.clientTop + holder.clientHeight);
+    }
+    return { room: Math.min(Math.max(0, bottom - top), text), text };
+  });
+}
+
+/**
+ * The analysis (beside the cards, or in the tier drawer) in windows too short to pin it with room to read, at the
+ * default and 200% text, with both datasets: every tab takes a pointer click and its answer keeps MIN_SHORT_ANSWER_HEIGHT
+ * (or all of a shorter answer) on screen, and every focused control lands on screen. Logs the box and answer heights.
+ */
+export async function checkAnalysisShortWindows(browser: Browser, view: 'suggestions' | 'drawer'): Promise<void> {
+  const page = await gatePage(browser, { viewport: SHORT_WINDOWS[0], reducedMotion: 'reduce' });
+  const analysisSelector = view === 'drawer' ? '.rec-tiers-analysis > .rec-analysis' : '.rec-side > .rec-analysis';
+  const boxSelector = view === 'drawer' ? '.rec-tiers-analysis' : '.rec-side > .rec-analysis';
+  const pinSelector = view === 'drawer' ? '.rec-tiers-analysis' : '.rec-side';
+  const failures: string[] = [];
+  try {
+    const errors = watchErrors(page);
+    for (const viewport of SHORT_WINDOWS) for (const root of SHORT_WINDOW_ROOTS) for (const data of LARGE_TEXT_DATASETS) {
+      const label = `${view === 'drawer' ? 'Tier drawer' : 'Analysis'} @ ${String(viewport.width)}x${String(viewport.height)}, ${root} text, ${data} data`;
+      await page.setViewportSize(viewport);
+      await page.goto(`${ORIGIN}/__visual/assistant?state=roster&data=${data}`);
+      await page.waitForSelector('html[data-visual-ready]', { timeout: 20_000 });
+      await enlargeText(page, root);
+      if (view === 'drawer') {
+        await page.locator('#rec-view-tiers').click();
+        await page.locator('.rec-tier-row:not([data-drafted="true"]) .rec-tier-identity').first().click();
+        await page.locator('.rec-tiers-analysis').waitFor();
+      }
+      const box = await page.locator(boxSelector).evaluate((element, pin) => {
+        const answer = element.querySelector('.rec-answer');
+        const scroller = element.querySelector('.rec-analysis') ?? element;
+        return {
+          height: element.getBoundingClientRect().height,
+          // Everything above the answer (identity, verdict and tabs, with the box's padding): what pinning must fit first.
+          header: (answer?.getBoundingClientRect().top ?? 0) - element.getBoundingClientRect().top + scroller.scrollTop,
+          pinned: getComputedStyle(element.closest(pin) ?? element).position === 'sticky',
+        };
+      }, pinSelector);
+      const tabs = page.locator(`${analysisSelector} [role="tab"]`);
+      const count = await tabs.count();
+      if (count === 0) { failures.push(`${label}: no analysis tabs rendered`); continue; }
+      const rooms: string[] = [];
+      let least = Number.POSITIVE_INFINITY;
+      for (let index = 0; index < count; index += 1) {
+        const tab = tabs.nth(index);
+        const name = (await tab.textContent() ?? '').trim();
+        try {
+          await tab.click({ timeout: 3_000 });
+        } catch {
+          failures.push(`${label}, ${name}: a pointer click could not reach the tab`);
+          continue;
+        }
+        if (await tab.getAttribute('aria-selected') !== 'true') failures.push(`${label}, ${name}: a click did not select the tab`);
+        const { room, text } = await answerOnScreen(page, analysisSelector);
+        const needed = Math.min(MIN_SHORT_ANSWER_HEIGHT, text);
+        least = Math.min(least, room);
+        rooms.push(`${name} ${String(Math.round(room))}/${String(Math.round(text))}`);
+        if (room < needed - 0.5) failures.push(`${label}, ${name}: the answer shows ${String(Math.round(room))}px on screen; needs ${String(Math.round(needed))}px`);
+      }
+      const offScreen = await offScreenFocusStops(page, view === 'drawer' ? '.rec-tiers-analysis' : '.rec-side > .rec-analysis');
+      if (offScreen.length) failures.push(`${label}: focused controls not wholly on screen: ${offScreen.join('; ')}`);
+      console.log(`  ${label}: ${box.pinned ? 'pinned' : 'in flow'}, box ${String(Math.round(box.height))}px with ${String(Math.round(box.header))}px above the answer, least answer on screen ${String(Math.round(least))}px (tab on screen/text: ${rooms.join(', ')})`);
+    }
+    assert(failures.length === 0, failures.join('\n'));
+    assertNoConsoleErrors(errors, `${view} in short windows`);
   } finally {
     await page.close();
   }

@@ -1,6 +1,9 @@
 /* Recommendations design system (artifacts/fantasy-draft-design-system/recommendations).
    No pill shapes and no edge strips: selection is a tint plus a text label. */
 
+/* Registered so it computes to px, which useAnalysisPin reads. */
+@property --rec-pin-room { syntax: '<length>'; inherits: true; initial-value: 0px; }
+
 .rec-workspace {
   --rec-analysis-width: 420px; --rec-row-min-height: 40px;
   /* Tier rows: a name never narrower than 120px, one reserved flag slot, then %, and queue. A column's floor is
@@ -15,6 +18,12 @@
   --rec-side-available: calc(100dvh - var(--draft-header-height, 0px) - 32px);
   --rec-side-summary-height: 48px; --rec-side-gap: 12px;
   --rec-analysis-height: var(--rec-analysis-max);
+  /* Pinned only with room to read: the pinned box must hold its header (identity, verdict and tabs, about 19rem beside
+     the cards and 24rem in the narrower drawer) and a readable answer below it. Shorter, or with text so large that
+     even 680px can't, the analysis flows in the page at its natural height (useAnalysisPin sets data-in-flow while
+     --rec-pin-room is negative). 30rem keeps every window 700px and taller pinned at the default size. */
+  --rec-pin-min: 30rem;
+  --rec-pin-room: calc(min(var(--rec-side-available) - var(--rec-side-summary-height) - var(--rec-side-gap), var(--rec-analysis-max)) - var(--rec-pin-min));
   /* Tier rows: rank, name, flag, %, queue. The rank always shows (a cheat sheet is read by number) and the name never
      drops below 120px. A column's floor is the row's own minimum (four 3px gaps, 3px padding a side), so rows never
      overflow it; Overall adds its 24px position tag and a 4px gap. */
@@ -86,6 +95,10 @@
   .rec-side { position: sticky; top: calc(var(--draft-header-height, 0px) + 16px); grid-column: 2; grid-row: 1 / span 2; gap: var(--rec-side-gap); }
   .rec-side { grid-template-columns: minmax(0, 1fr); }
   .rec-side > .rec-analysis { height: var(--rec-analysis-height); }
+  /* Too short to pin with room to read: the column flows in the page at its natural height and the page scrolls it. */
+  .rec-side[data-in-flow] { position: static; }
+  .rec-side[data-in-flow] > .rec-analysis { height: auto; }
+  .rec-side[data-in-flow] > .rec-analysis > .rec-answer, .rec-tiers-analysis[data-in-flow] .rec-analysis > .rec-answer { flex: none; min-height: 0; overflow-y: visible; }
   /* Three short lines: the next turn and queue beside the Queue & roster button; who picks before you and what they
      need; and a note that this is roster context, not an input to the % estimate. Every line fits whole (the needs
      line names a third team only when it fits), so nothing is cut off or hidden behind a hover. */
@@ -158,8 +171,9 @@
    wrap, so a long name is never cut off. */
 .rec-decision-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 12px; margin-top: 4px; }
 .rec-decision-facts > .rec-decision-wide { grid-column: 1 / -1; }
-/* The tier drawer's narrower analysis: one fact per row, so no figure is cut. */
-@container rec-analysis (max-width: 339px) { .rec-decision-facts { grid-template-columns: minmax(0, 1fr); } }
+/* The tier drawer's narrower analysis, and any analysis with enlarged text: one fact per row, so no figure is cut and
+   no label wraps a word to a line (339px at the default size; rem, so it widens with the text). */
+@container rec-analysis (max-width: 21.1875rem) { .rec-decision-facts { grid-template-columns: minmax(0, 1fr); } }
 .rec-decision-facts > div { display: flex; align-items: baseline; justify-content: space-between; gap: 4px 8px; min-width: 0; padding: 2px 0; border-top: 1px solid color-mix(in srgb, var(--color-border) 70%, transparent); }
 /* The answer keeps its natural width and is never cut ("69.3 pts", not "69.3 p…"); if anything must give, the label
    shortens (its full text stays in the help button's name). */
@@ -409,6 +423,13 @@
 .rec-compare { width: 100%; max-width: 760px; margin-top: 16px; border-collapse: collapse; table-layout: fixed; font-size: var(--text-sm); }
 .rec-compare th, .rec-compare td { padding: 9px 8px; border-bottom: 1px solid var(--color-border); text-align: left; vertical-align: top; font-weight: 400; }
 .rec-compare thead th:first-child { width: 34%; }
+/* Enlarged text: the labels' column widens and a wrapped label's lines sit closer, so a label stays a few short lines
+   rather than a word a line (a table cell can't take a width that mixes % and rem, so this is a container query;
+   at the default size only a phone narrower than 360px has an analysis this narrow). */
+@container rec-analysis (max-width: 18rem) {
+  .rec-compare thead th:first-child { width: 46%; }
+  .rec-compare tbody th { line-height: 1.2; }
+}
 .rec-compare thead th { vertical-align: top; }
 .rec-compare tbody th { color: var(--color-muted-foreground); }
 .rec-compare td[data-preferred=true], .rec-compare thead th[data-preferred=true] { background: color-mix(in srgb, var(--color-primary-subtle) 55%, transparent); }
@@ -453,6 +474,9 @@
 /* The analysis scrolls when enlarged text overflows it: 4px of padding inside, taken back by the margin, keeps focus
    rings at its edges from being clipped by that scroller. */
 .rec-tiers-analysis > .rec-analysis { flex: 1 1 0; min-height: 0; margin: -4px; border: 0; padding: 4px; background: transparent; }
+/* Too short to pin with room to read (see --rec-pin-min): the drawer flows beside the sheet at its natural height. */
+.rec-tiers-analysis[data-in-flow] { position: static; height: auto; overflow: visible; }
+.rec-tiers-analysis[data-in-flow] > .rec-analysis { flex: none; }
 .rec-tiers-analysis { padding: 12px 12px 14px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-card); }
 .rec-tiers-analysis { animation: rec-drawer-in var(--motion-duration-content) var(--motion-ease-drawer); }
 @media (prefers-reduced-motion: reduce) { .rec-tiers-analysis { animation-name: dialog-fade-in; } }

@@ -26,6 +26,7 @@ import { PositionTiersView } from './PositionTiersView';
 import { AssistantDataProvider, type AssistantData } from './AssistantDataContext';
 import { DecisionHero } from './DecisionHero';
 import { useTierDrawer } from './useTierDrawer';
+import { useAnalysisPin } from './useAnalysisPin';
 import { useAssistantSubject } from './useAssistantSubject';
 import { useAssistantDock } from './assistant-dock-preference';
 import { RosterNeeds } from './RosterNeeds';
@@ -57,6 +58,7 @@ export function AssistantPage({
   const tiersRef = React.useRef<HTMLDivElement>(null);
   // The tier view keeps its cheat sheet mounted and opens the analysis beside it.
   const tierDrawer = useTierDrawer(tiersRef);
+  const drawerPinRef = useAnalysisPin<HTMLElement>();
   const resetTierDrawer = tierDrawer.reset;
   // Switching views drops the tier analysis, so a stale analysis for an old player never reopens.
   const setView = React.useCallback((next: 'suggestions' | 'tiers') => {
@@ -279,7 +281,7 @@ export function AssistantPage({
           {tierDrawer.isOpen ? (
             // A sheet beside the cheat sheet, not an overlay: nothing sits underneath the analysis (and nothing hidden
             // can take focus). Escape closes it and returns focus to the row that opened it.
-            <aside className="rec-tiers-analysis" aria-label="Tier player analysis"
+            <aside ref={drawerPinRef} className="rec-tiers-analysis" aria-label="Tier player analysis"
               onKeyDown={(event) => {
                 if (event.key !== 'Escape' || event.defaultPrevented) return;
                 event.preventDefault();
