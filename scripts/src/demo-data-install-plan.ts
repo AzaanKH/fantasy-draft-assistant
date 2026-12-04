@@ -25,8 +25,8 @@ export function planDemoInstall(
 ): DemoInstallPlan {
   const files = comparisons.filter(entry => entry.state === 'missing').map(entry => entry.file).sort();
   const real = comparisons.filter(entry => entry.state === 'different' && !entry.tracked).map(entry => entry.file).sort();
-  if (real.length === 0 || options.allowMixed) return { kind: 'install', files };
   const [example] = real;
+  if (example === undefined || options.allowMixed) return { kind: 'install', files };
   return {
     kind: 'refuse',
     example,
