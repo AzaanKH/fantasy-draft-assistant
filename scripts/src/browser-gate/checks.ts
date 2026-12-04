@@ -6,8 +6,8 @@ import { checkAssistantGlance } from './glance.js';
 import { checkAssistantAxe, checkDialogFocusReturn, checkDraftAxe, checkSidePanelShellAxe } from './accessibility.js';
 import { checkHungPickSave, checkHungQueueSave } from './recovery.js';
 import {
-  checkAssistantAnswerRoom, checkAssistantColdLoad, checkAssistantColdLoadSleeperLate,
-  checkAssistantSuggestions, checkPartlyHiddenCardRetry, checkPhoneAssistant,
+  checkAnalysisFocusOnScreen, checkAnalysisReadingRoomAndWheel, checkAnalysisShortWindows, checkAnalysisTabsAtLargeText, checkAssistantAnswerRoom, checkAssistantColdLoad, checkAssistantColdLoadSleeperLate,
+  checkAssistantSuggestions, checkCompareLabelsFit, checkInFlowSelectionReveals, checkPartlyHiddenCardRetry, checkPhoneAssistant, checkTierDrawerTabsAtLargeText,
 } from './assistant.js';
 import { checkAppearanceThenFullBoard, checkBoardFollowsLiveOnResize, checkBoardHeightFollowsResize, checkDockRosterHotkeys, checkLaterRoundBoard } from './board.js';
 import { LAPTOP_VIEWPORTS, PHONE, PHONE_MOCK_WIDTHS, POOL_WIDTHS, SIDE_PANEL_WIDTHS, THEMES } from './config.js';
@@ -51,6 +51,15 @@ export function gateChecks(): readonly GateCheck[] {
   add('reduced motion stops all movement and keeps only short opacity fades', checkReducedMotionMovement);
   add('assistant suggestions and single analysis @ 1280x800', checkAssistantSuggestions);
   add('assistant cold load with Sleeper late never warns @ 1280x800', checkAssistantColdLoadSleeperLate);
+  add('analysis tabs clickable with 200% text @ 768-1440px', checkAnalysisTabsAtLargeText, 'smoke');
+  add('tier drawer tabs clickable with 200% text @ 1100x900', checkTierDrawerTabsAtLargeText);
+  add('analysis answer room and wheel hand-off at 100-200% text @ 1100x700', (browser) => checkAnalysisReadingRoomAndWheel(browser, 'suggestions'));
+  add('tier drawer answer room and wheel hand-off at 100-200% text @ 1100x700', (browser) => checkAnalysisReadingRoomAndWheel(browser, 'drawer'));
+  add('analysis and tier drawer focus stays on screen with 200% text @ 1100x700', checkAnalysisFocusOnScreen);
+  add('analysis answer, tabs and focus in short windows at 100% and 200% text', (browser) => checkAnalysisShortWindows(browser, 'suggestions'));
+  add('tier drawer answer, tabs and focus in short windows at 100% and 200% text', (browser) => checkAnalysisShortWindows(browser, 'drawer'));
+  add('selecting a list player below an analysis in flow brings its whole name on screen @ 1100x400; pinned stays put @ 1100x700', checkInFlowSelectionReveals);
+  add('Compare labels stay inside their cells with 200% text @ 320 and 768px; default text keeps main geometry @ 320px', checkCompareLabelsFit);
   for (const viewport of LAPTOP_VIEWPORTS) {
     const size = `${String(viewport.width)}x${String(viewport.height)}`;
     add(`assistant cold load shows skeleton @ ${size}`, (browser) => checkAssistantColdLoad(browser, viewport), viewport.width === 1280 ? 'smoke' : 'full');

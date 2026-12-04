@@ -12,6 +12,7 @@ import { formatNextTurn, getPickWindow, picksUntilTurn } from './assistant-conte
 import type { AssistantLens } from './assistant-navigation';
 import { useAssistantDock, type AssistantDock } from './assistant-dock-preference';
 import { AssistantRailSummary } from './AssistantRail';
+import { AnalysisPinProbe } from './AnalysisPinProbe';
 import './assistant.css';
 import './decision-hero.css';
 
@@ -326,6 +327,7 @@ export function SuggestionsLayout({
           {/* First, so it is on screen at page load as well as once the column is pinned. */}
           {summary}
           {analysis}
+          <AnalysisPinProbe />
         </div>
         {dock}
       </div>

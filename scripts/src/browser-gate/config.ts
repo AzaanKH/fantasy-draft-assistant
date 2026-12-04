@@ -36,6 +36,43 @@ export const MIN_POOL_ROWS_AT_1366 = 6;
  * compacts its cells to fit three in the same height (1366x768, 1280x800); taller windows give the board more height.
  */
 export const MIN_BOARD_ROUNDS = 3;
+/**
+ * Text enlarged to 200% (the root font size a reader's browser setting gives): every analysis tab must stay clickable
+ * at these widths, pinned (1100 and up) or in the page's flow (below), with both fixture datasets.
+ */
+export const LARGE_TEXT_ROOT = '200%';
+/** From this width the analysis is pinned beside the cards with a window-bounded height (assistant.css). */
+export const PINNED_ANALYSIS_WIDTH = 1100;
+export const LARGE_TEXT_WIDTHS = [768, 1000, 1100, 1280, 1440] as const;
+export const LARGE_TEXT_DATASETS = ['demo', 'worst'] as const;
+/**
+ * Root sizes the pinned analysis is read at in the short laptop window: the tab answer keeps MIN_ANSWER_HEIGHT (or its
+ * whole text) on screen at every enlarged size, and wheel input over it scrolls on to the page's end and back with no
+ * trapped scroller, the default size included. 125% once left an 80px answer; a contained answer stopped the wheel.
+ */
+export const READING_ROOM_ROOTS = ['100%', '125%', '150%', '200%'] as const;
+export const READING_ROOM_VIEWPORT = { width: 1100, height: 700 } as const;
+/**
+ * Windows too short to pin the analysis with room to read: it flows in the page there instead. At 1100x400 and 100%
+ * text the pinned box was once 206px, its header, verdict and tabs took all of it, and the answer kept only its 8px
+ * padding. In each window, at each root size, every tab answer keeps MIN_SHORT_ANSWER_HEIGHT (or all of a shorter
+ * answer) on screen, every tab takes a click, and every focused control lands on screen.
+ */
+export const SHORT_WINDOWS = [{ width: 1100, height: 500 }, { width: 1100, height: 400 }, { width: 1280, height: 450 }] as const;
+export const SHORT_WINDOW_ROOTS = ['100%', '200%'] as const;
+export const MIN_SHORT_ANSWER_HEIGHT = 120;
+/** Widths whose narrow analysis stacks each Compare row at 200% text (the phone, and the tier drawer at a tablet width). */
+export const COMPARE_LABEL_WIDTHS = [320, 768] as const;
+/**
+ * Main's Compare table at 320px and the default text size, which the enlarged-text label rules must leave alone: row
+ * labels keep the table's 21px line-height, and each table its height (once 16.8px labels shrank Suggestions' worst
+ * table to 509.75px from 577px).
+ */
+export const COMPARE_DEFAULT_PHONE = {
+  width: 320,
+  labelLineHeight: '21px',
+  tableHeight: { suggestions: { demo: 559, worst: 577 }, drawer: { demo: 517, worst: 535 } },
+} as const;
 /** Cheat-sheet names keep at least this width with the tier analysis open or closed. */
 export const MIN_TIER_NAME_WIDTH = 120;
 /** Extension side panel widths whose turn banner must never clip. */
@@ -47,12 +84,15 @@ export const LATER_ROUND = 11;
 /** The Assistant shows this many suggestion cards, all fully visible at 1280x800. */
 export const SUGGESTION_CARDS = 4;
 /**
- * The analysis's intended height (assistant.css --rec-analysis-height): at most 680px and at least 440px, otherwise
- * what the window leaves below the sticky header (16px above, 16px below), minus the one-line summary and its 12px
- * gap. The tier drawer adds its 36px close row to the same bound.
+ * The analysis's intended height (assistant.css --rec-analysis-height): at most 680px, otherwise what the window
+ * leaves below the sticky header (16px above, 16px below), minus the one-line summary and its 12px gap. The tier
+ * drawer adds its 36px close row to the same bound. There is no floor: a 440px one once pushed the pinned box past
+ * the window's bottom in short windows (1100x700 at 200% text), where focus scrolling can't reach it, so a focused
+ * control at its bottom stayed partly off screen. Reading room in that window is asserted on the answer itself
+ * (MIN_ANSWER_HEIGHT, READING_ROOM_ROOTS) rather than on the box. A window too short for the box to hold its header
+ * and a readable answer (assistant.css --rec-pin-min) flows it in the page instead (SHORT_WINDOWS).
  */
 export const ANALYSIS_MAX_HEIGHT = 680;
-export const ANALYSIS_MIN_HEIGHT = 440;
 /** The summary above the analysis: next turn and queue, who picks before you, and the roster-context note. */
 export const RAIL_SUMMARY_HEIGHT = 48;
 export const SIDE_GAP = 12;

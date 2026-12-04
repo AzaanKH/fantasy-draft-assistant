@@ -155,16 +155,16 @@ export default tseslint.config(
     rules: { 'agent/no-domain-clock': 'error' },
   },
   {
-    // Banned decorations (pills, accent stripes) in UI class strings and stylesheets; see docs/design-system/README.md.
+    // Banned decorations (pills, accent stripes) and px type sizes in UI class strings and stylesheets; see docs/design-system/README.md.
     files: uiDirectories.map((directory) => `${directory}/src/**/*.{ts,tsx}`),
     ignores: ['**/*.test.{ts,tsx}'],
     plugins: { agent: agentRules },
-    rules: { 'agent/no-pill-shape': 'error', 'agent/no-accent-stripe': 'error' },
+    rules: { 'agent/no-pill-shape': 'error', 'agent/no-accent-stripe': 'error', 'agent/no-px-type': 'error' },
   },
   {
     files: uiDirectories.map((directory) => `${directory}/src/**/*.css`),
     languageOptions: { parser: cssParser },
     plugins: { agent: agentRules },
-    rules: { 'agent/no-pill-shape': 'error', 'agent/no-accent-stripe': 'error' },
+    rules: { 'agent/no-pill-shape': 'error', 'agent/no-accent-stripe': 'error', 'agent/no-px-type': 'error' },
   },
 );

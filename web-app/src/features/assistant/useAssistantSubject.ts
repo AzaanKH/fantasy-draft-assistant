@@ -1,6 +1,7 @@
 import * as React from 'react';
 import type { Player, Position } from '@fantasy-draft/shared/league';
 import { DECISION_LENS_LABELS, orderAnalysedRecommendations, type DecisionLens, type DraftDecisionOutput, type DraftDecisionView, type Recommendation } from '@fantasy-draft/shared/draft';
+import { getReducedMotionPreference } from '@/components/motion';
 import type { NextPickAvailability } from '@/lib/next-pick-availability';
 import { modelDepth } from './assistant-pool';
 import { isMissingSelection, resolveViewedPlayer, type AssistantLens, type ViewedPlayer } from './assistant-navigation';
@@ -63,6 +64,28 @@ export interface AssistantSubjectState {
   readonly analysisRef: React.RefObject<HTMLElement | null>;
 }
 
+/**
+ * Brings the analysis back on screen after a selection while it flows in the page (a window too short to pin it): the
+ * reader may have scrolled past it to a row lower in the list, and the new player would change out of sight. When the
+ * player's name is not wholly on screen below the sticky header, the box scrolls to the top of the window (html's
+ * scroll-padding keeps it clear of the header), instantly under reduced motion; when the summary above the name would
+ * then push the name's foot past the window's bottom edge (a two-line name at 200% text in a 400px window), the name
+ * takes the top instead. Focus stays on the control that selected. Pinned, the analysis is always on screen and nothing
+ * moves.
+ */
+function revealAnalysisInFlow(analysis: HTMLElement): void {
+  const box = analysis.closest<HTMLElement>('[data-in-flow]');
+  if (!box) return;
+  const root = getComputedStyle(document.documentElement);
+  const headerBottom = Number.parseFloat(root.getPropertyValue('--draft-header-height')) || 0;
+  const nameElement = analysis.querySelector<HTMLElement>('.rec-analysis-name') ?? analysis;
+  const name = nameElement.getBoundingClientRect();
+  if (name.top >= headerBottom - 1 && name.bottom <= window.innerHeight + 1) return;
+  const restingTop = Number.parseFloat(root.scrollPaddingTop) || headerBottom;
+  const target = restingTop + name.bottom - box.getBoundingClientRect().top <= window.innerHeight ? box : nameElement;
+  target.scrollIntoView({ block: 'start', behavior: getReducedMotionPreference() ? 'instant' : 'smooth' });
+}
+
 const UNESTIMATED: NextPickAvailability = { kind: 'unestimated' };
 const NO_NEXT_PICK: NextPickAvailability = { kind: 'no-next-pick' };
 
@@ -102,21 +125,27 @@ export function useAssistantSubject({
   const [comparisonPlayerId, setComparisonPlayerId] = React.useState<string | null>(null);
   const [tab, setTab] = React.useState<AnalysisTab>(toAnalysisTab(initialLens));
   const [focusRequest, setFocusRequest] = React.useState({ count: 0, reveal: true });
+  const [revealRequest, setRevealRequest] = React.useState(0);
   const [expandRequest, setExpandRequest] = React.useState<{ readonly playerId: string | null; readonly count: number }>({ playerId: null, count: 0 });
   const analysisRef = React.useRef<HTMLElement>(null);
 
-  const select = React.useCallback((playerId: string): void => {
+  const choose = React.useCallback((playerId: string): void => {
     setSelectedPlayerId(playerId);
     setComparisonPlayerId(null);
     setExpandRequest((current) => ({ playerId: null, count: current.count }));
   }, []);
+  /** Select from a card, list row or search result, keeping focus there; an analysis in the page's flow comes on screen. */
+  const select = React.useCallback((playerId: string): void => {
+    choose(playerId);
+    setRevealRequest((current) => current + 1);
+  }, [choose]);
   /** Select, open Why this player? and move focus into the analysis (a card's Full reasoning, a tier row). */
   const explain = React.useCallback((playerId: string, { expand = false, reveal = true }: { readonly expand?: boolean; readonly reveal?: boolean } = {}): void => {
-    select(playerId);
+    choose(playerId);
     setTab('why');
     if (expand) setExpandRequest((current) => ({ playerId, count: current.count + 1 }));
     setFocusRequest((current) => ({ count: current.count + 1, reveal }));
-  }, [select]);
+  }, [choose]);
   const reset = React.useCallback((): void => {
     setSelectedPlayerId(null);
     setComparisonPlayerId(null);
@@ -127,6 +156,10 @@ export function useAssistantSubject({
     analysisRef.current?.focus({ preventScroll: true });
     if (focusRequest.reveal) analysisRef.current?.scrollIntoView({ block: 'nearest' });
   }, [focusRequest]);
+  React.useEffect(() => {
+    if (revealRequest === 0 || !analysisRef.current) return;
+    revealAnalysisInFlow(analysisRef.current);
+  }, [revealRequest]);
 
   const leader = overall.preferred;
   const viewed = resolveViewedPlayer({ selectedPlayerId, recommendationById, playerById, draftedPlayerIds, leader });

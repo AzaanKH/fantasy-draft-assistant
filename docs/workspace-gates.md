@@ -40,6 +40,7 @@ The lint wrapper allows exact occurrence fingerprints only for `agent/no-json-ca
 | `agent/no-node-in-browser` | Rejects imports, re-exports, and supported module loads of @fantasy-draft/shared/node or the server workspace, including its local sync token, in browser source. Specifiers resolve with TypeScript module resolution for the importing tsconfig, then through symlinks and on-disk casing, before the containment check. | Use browser-safe shared subpaths and keep Node I/O in Node entry points. | No allowance |
 | `agent/no-pill-shape` | Rejects pill-shaped radii on UI elements that are not circles. | Use rounded-xs to rounded-lg; give a circle equal sides with size-* or aspect-square. | Occurrences in eslint-baseline.json |
 | `agent/no-position-array` | Rejects arrays containing at least two distinct position literals without repeats, and quoted comma-separated position lists in strings or templates. Use league position groups. | Use the named position groups from @fantasy-draft/shared/league. | Occurrences in eslint-baseline.json |
+| `agent/no-px-type` | Rejects px font sizes and line heights in UI stylesheets and Tailwind class strings. | Use a --text-* token, rem at the 16px root, or a unitless line height. | No allowance |
 | `agent/no-unit-cast` | Rejects as and angle-bracket casts whose type contains Probability, Percent, Rank, or Vor. Use the unit constructors. | Construct the unit with its validated constructor from shared/units. | No allowance |
 | `agent/reasoned-disable` | Requires a written -- reason on agent rule suppressions, including array severities, and blanket ESLint disable comments, even when diagnostics are suppressed. | Add -- followed by the concrete reason for this exception, or remove the suppression. | No allowance |
 
@@ -56,6 +57,7 @@ The following scopes come from `eslint.config.js`. Global ESLint ignores also ap
 - `agent/no-node-in-browser` applies to `{web-app,extension}/src/**/*.{ts,tsx,js,mjs,cjs}`.
 - `agent/no-pill-shape` applies to `web-app/src/**/*.{ts,tsx}`, `extension/src/**/*.{ts,tsx}`, excluding `**/*.test.{ts,tsx}`; `web-app/src/**/*.css`, `extension/src/**/*.css`.
 - `agent/no-position-array` applies to `shared/src/**/*.{ts,tsx}`, `web-app/src/**/*.{ts,tsx}`, `server/src/**/*.{ts,tsx}`, `extension/src/**/*.{ts,tsx}`, `scripts/src/**/*.{ts,tsx}`, `cli/src/**/*.{ts,tsx}`, excluding `**/*.test.{ts,tsx}`, `shared/src/league/**`, `shared/src/http/**`.
+- `agent/no-px-type` applies to `web-app/src/**/*.{ts,tsx}`, `extension/src/**/*.{ts,tsx}`, excluding `**/*.test.{ts,tsx}`; `web-app/src/**/*.css`, `extension/src/**/*.css`.
 - `agent/no-unit-cast` applies to `shared/src/**/*.{ts,tsx}`, `web-app/src/**/*.{ts,tsx}`, `server/src/**/*.{ts,tsx}`, `extension/src/**/*.{ts,tsx}`, `scripts/src/**/*.{ts,tsx}`, `cli/src/**/*.{ts,tsx}`, excluding `shared/src/units/**`.
 - `agent/reasoned-disable` applies to `shared/**/*.{ts,tsx,js,mjs,cjs}`, `web-app/**/*.{ts,tsx,js,mjs,cjs}`, `server/**/*.{ts,tsx,js,mjs,cjs}`, `extension/**/*.{ts,tsx,js,mjs,cjs}`, `scripts/**/*.{ts,tsx,js,mjs,cjs}`, `cli/**/*.{ts,tsx,js,mjs,cjs}`.
 <!-- generated:workspace-rules:end -->

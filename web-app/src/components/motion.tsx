@@ -8,7 +8,7 @@ export const MOTION_EASE_CSS = `cubic-bezier(${MOTION_EASE.join(', ')})`;
 /** Every UI transition stays at or under 200ms; only the 600ms turn pulse is longer (useTurnStartPulse). */
 export const MOTION_MS = { feedback: 150, content: 180, layout: 200, exit: 100 } as const;
 
-function getReducedMotionPreference(): boolean {
+export function getReducedMotionPreference(): boolean {
   return isMotionDisabled() || (
     typeof window !== 'undefined' &&
     window.matchMedia('(prefers-reduced-motion: reduce)').matches

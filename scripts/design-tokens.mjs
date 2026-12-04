@@ -11,6 +11,15 @@ function formatValue(token) {
   return token.type === 'fontFamily' ? `"${token.value}", sans-serif` : String(token.value);
 }
 
+/**
+ * Paper stores type sizes and line heights in px; the web gets them in rem at the 16px default root (11px is
+ * 0.6875rem), so they render identically at the default font size and follow the reader's chosen font size.
+ */
+function webValue(token) {
+  const px = /^(\d*\.?\d+)px$/.exec(String(token.value));
+  return px && (token.type === 'fontSize' || token.type === 'lineHeight') ? `${String(Number(px[1]) / 16)}rem` : formatValue(token);
+}
+
 /** Paper's Tailwind theme: every token in order, with each font size's matching leading as a line height after the last size. */
 function renderPaperTheme(tokens) {
   const sizes = tokens.filter(({ type }) => type === 'fontSize');
@@ -28,7 +37,7 @@ function renderPaperTheme(tokens) {
 }
 
 function renderWebThemes(json) {
-  const paper = new Map(json.tokens.map((token) => [token.name, formatValue(token)]));
+  const paper = new Map(json.tokens.map((token) => [token.name, webValue(token)]));
   const resolve = (value, name) => String(value).replace(/\{([^}]*)\}/g, (_, reference) => {
     if (!paper.has(reference)) throw new Error(`${tokenSource}: ${name} refers to unknown Paper token ${reference}.`);
     return paper.get(reference);
@@ -51,7 +60,7 @@ function renderWebThemes(json) {
  */
 function renderExtensionTokens(json) {
   const { output, light, dark, names } = json.extension;
-  const paper = new Map(json.tokens.map((token) => [token.name, formatValue(token)]));
+  const paper = new Map(json.tokens.map((token) => [token.name, webValue(token)]));
   const block = (selector) => {
     const found = json.web.blocks.find((candidate) => candidate.selector === selector);
     if (!found) throw new Error(`${tokenSource}: extension block ${selector} is not a web block.`);

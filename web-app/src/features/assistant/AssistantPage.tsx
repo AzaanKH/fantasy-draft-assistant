@@ -26,6 +26,7 @@ import { PositionTiersView } from './PositionTiersView';
 import { AssistantDataProvider, type AssistantData } from './AssistantDataContext';
 import { DecisionHero } from './DecisionHero';
 import { useTierDrawer } from './useTierDrawer';
+import { AnalysisPinProbe } from './AnalysisPinProbe';
 import { useAssistantSubject } from './useAssistantSubject';
 import { useAssistantDock } from './assistant-dock-preference';
 import { RosterNeeds } from './RosterNeeds';
@@ -289,6 +290,7 @@ export function AssistantPage({
                 <X className="size-4" aria-hidden="true" /> Close analysis
               </Button>
               {analysisSection}
+              <AnalysisPinProbe />
             </aside>
           ) : null}
         </div>
