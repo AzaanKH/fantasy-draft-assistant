@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { COMMANDS } from '../cli/src/commands.ts';
 import { catalogMetadata, catalogRetentionMetadata, catalogDataClassification } from '../shared/src/catalog/manifest.ts';
 import agentRules, { baselineRuleIds } from './agent-lint-rules.mjs';
-import { documentationSections, generateDocs, replaceGeneratedSection } from './generate-docs.mjs';
+import { documentationSections, generateDocs, generatedNotice, renderGeneratedFile } from './generate-docs.mjs';
 
 const projectRoot = path.resolve(import.meta.dirname, '..');
 const temporaryRoots = [];
@@ -24,14 +24,16 @@ async function fixture() {
   return root;
 }
 
+const generatedSection = marker => documentationSections().find(entry => entry.file === `docs/reference/${marker}.md`);
+
 describe('documentation metadata ownership', () => {
   it('documents every command, catalog path, and agent rule from its owner', () => {
     const sections = documentationSections();
-    const commands = sections.find(section => section.marker === 'cli-commands').content;
+    const commands = sections.find(section => section.file.endsWith('/cli-commands.md')).content;
     for (const name of Object.keys(COMMANDS)) expect(commands).toContain(`draft ${name}`);
-    const catalog = sections.find(section => section.marker === 'data-catalog').content;
+    const catalog = sections.find(section => section.file.endsWith('/data-catalog.md')).content;
     for (const entry of catalogMetadata()) expect(catalog).toContain(entry.path);
-    const rules = sections.find(section => section.marker === 'agent-rules').content;
+    const rules = sections.find(section => section.file.endsWith('/lint-rules.md')).content;
     for (const [name, rule] of Object.entries(agentRules.rules)) {
       expect(rules).toContain(`agent/${name}`);
       expect(rules).toContain(rule.meta.docs.description);
@@ -41,7 +43,7 @@ describe('documentation metadata ownership', () => {
   });
 
   it('generates retention exceptions and prefixes from the classifier owner', () => {
-    const section = documentationSections().find(section => section.marker === 'data-catalog').content;
+    const section = generatedSection('data-catalog').content;
     const retention = catalogRetentionMetadata();
     for (const path of retention.trackedPaths) {
       expect(section).toContain(`| \`${path}\` | Exact path | tracked |`);
@@ -60,7 +62,7 @@ describe('documentation metadata ownership', () => {
         { files: ['disabled.ts'], rules: { 'agent/example': setting } },
         { files: ['enabled.ts'], rules: { 'agent/example': 'error' } },
       ],
-    }).find(section => section.marker === 'workspace-rules').content;
+    }).find(section => section.file.endsWith('/lint-rules.md')).content;
     expect(section).toContain('`enabled.ts`');
     expect(section).not.toContain('`disabled.ts`');
   });
@@ -83,49 +85,48 @@ describe('documentation metadata ownership', () => {
 
   it('derives baseline allowances from the wrapper IDs', () => {
     const section = documentationSections({ baselineIds: [...baselineRuleIds, 'agent/no-domain-clock'] })
-      .find(section => section.marker === 'agent-rules');
-    expect(section.content.split('\n').find(line => line.includes('`agent/no-domain-clock`'))).toMatch(/\| Occurrences in eslint-baseline\.json \|$/);
+      .find(section => section.file.endsWith('/lint-rules.md'));
+    expect(section.content.split('\n').find(line => line.startsWith('| `agent/no-domain-clock` |'))).toMatch(/\| Occurrences in eslint-baseline\.json \|$/);
   });
 });
 
-describe('bounded generated sections', () => {
-  const section = { file: 'fixture.md', marker: 'fixture', content: 'new' };
-  const start = '<!-- generated:fixture:start -->';
-  const end = '<!-- generated:fixture:end -->';
-
-  it.each(['', `${start}\nold`, `old\n${end}`, `${end}\n${start}`,
-    `${start}\n${start}\n${end}`, `${start}\n${end}\n${end}`])('rejects missing, duplicate, or reversed markers: %s', document => {
-    expect(() => replaceGeneratedSection(document, section)).toThrow('fixture.md must contain exactly one ordered pair');
+describe('whole generated reference files', () => {
+  it('writes one generated file per section under docs/reference with the notice first', () => {
+    const files = documentationSections().map(entry => entry.file);
+    expect(files).toEqual(['cli-commands', 'data-catalog', 'repository-policy', 'lint-rules'].map(name => `docs/reference/${name}.md`));
+    for (const entry of documentationSections()) expect(renderGeneratedFile(entry).split('\n')[0]).toBe(generatedNotice);
   });
 
-  it('preserves text outside the markers and is idempotent', () => {
-    const generated = replaceGeneratedSection(`before\n${start}\nold\n${end}\nafter`, section);
-    expect(generated).toBe(`before\n${start}\nnew\n${end}\nafter`);
-    expect(replaceGeneratedSection(generated, section)).toBe(generated);
+  it('keeps the agent rule table and the eslint scopes together in lint-rules.md', () => {
+    const content = generatedSection('lint-rules').content;
+    expect(content).toContain('| `agent/no-bare-fetch` |');
+    expect(content).toMatch(/- `agent\/no-bare-fetch` applies to /);
   });
 
-  it('fails hand-edited generated content without writing, then repairs only the section', async () => {
+  it('fails a hand edit without writing, then regenerates the whole file', async () => {
     const root = await fixture();
-    const target = path.join(root, 'docs/cli.md');
+    const target = path.join(root, 'docs/reference/cli-commands.md');
     const original = await readFile(target, 'utf8');
-    const edited = 'handwritten introduction\n' + original.replace('<!-- generated:cli-commands:start -->', '<!-- generated:cli-commands:start -->\nhand edit');
+    const edited = original.replace('Check readiness', 'Hand edit');
     await writeFile(target, edited);
-    await expect(generateDocs({ root, check: true })).rejects.toThrow('Generated documentation drift in docs/cli.md. Run pnpm docs:generate');
+    await expect(generateDocs({ root, check: true })).rejects.toThrow('Generated documentation drift in docs/reference/cli-commands.md. Run pnpm docs:generate');
     expect(await readFile(target, 'utf8')).toBe(edited);
-    expect(await generateDocs({ root })).toEqual(['docs/cli.md']);
-    expect(await readFile(target, 'utf8')).toBe('handwritten introduction\n' + original);
+    expect(await generateDocs({ root })).toEqual(['docs/reference/cli-commands.md']);
+    expect(await readFile(target, 'utf8')).toBe(original);
     expect(await generateDocs({ root, check: true })).toEqual([]);
-    expect(await generateDocs({ root })).toEqual([]);
   });
 
-  it('validates every document before writing any generated changes', async () => {
+  it('fails the check when a generated file is missing and recreates it on generate', async () => {
     const root = await fixture();
-    const cli = path.join(root, 'docs/cli.md');
-    const edited = (await readFile(cli, 'utf8')).replace('Check readiness', 'Hand edit');
-    await writeFile(cli, edited);
-    const agents = path.join(root, 'AGENTS.md');
-    await writeFile(agents, (await readFile(agents, 'utf8')).replace('<!-- generated:agent-rules:end -->', ''));
-    await expect(generateDocs({ root })).rejects.toThrow('AGENTS.md must contain exactly one ordered pair');
-    expect(await readFile(cli, 'utf8')).toBe(edited);
+    const target = path.join(root, 'docs/reference/lint-rules.md');
+    const original = await readFile(target, 'utf8');
+    await rm(target);
+    await expect(generateDocs({ root, check: true })).rejects.toThrow('docs/reference/lint-rules.md (missing)');
+    expect(await generateDocs({ root })).toEqual(['docs/reference/lint-rules.md']);
+    expect(await readFile(target, 'utf8')).toBe(original);
+  });
+
+  it('checks that the committed reference files are current', async () => {
+    expect(await generateDocs({ check: true })).toEqual([]);
   });
 });
