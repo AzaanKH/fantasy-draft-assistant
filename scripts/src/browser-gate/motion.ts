@@ -26,8 +26,35 @@ export const MOTION_RECORDER = `(() => {
     const count = Math.max(1, ...entries.map(([, value]) => Array.isArray(value) ? value.length : 1));
     return Array.from({ length: count }, (_, index) => Object.fromEntries(entries.map(([key, value]) => [key, Array.isArray(value) ? value[index] : value])));
   };
-  const frameValues = (keyframes) => frameList(keyframes).map((frame) => Object.fromEntries(Object.entries(frame)
-    .filter(([key, value]) => !timingKeys.has(key) && value !== undefined).map(([key, value]) => [key, String(value)])));
+  // Shadow lengths written in rem, em, calc(), var() and the like hide how far a shadow travels, and WAAPI keeps its
+  // keyframes as written. So each shadow keyframe is resolved to its computed px value: custom properties from the
+  // target, then a hidden probe with the target's font size computes the rest. Anything that cannot be resolved is
+  // recorded as unresolved(...), which the gate fails.
+  const shadowName = (key) => { const name = key.replace(/[A-Z]/g, (letter) => '-' + letter.toLowerCase()); return name === 'box-shadow' || name === 'text-shadow' ? name : ''; };
+  const customRef = /var\\(\\s*(--[\\w-]+)\\s*(?:,([^()]*))?\\)/;
+  const resolveShadow = (element, pseudo, name, raw) => {
+    const unresolved = 'unresolved(' + raw + ')';
+    if (!(element instanceof Element)) return unresolved;
+    const style = getComputedStyle(element, pseudo || null);
+    let value = raw;
+    for (let guard = 0; customRef.test(value); guard += 1) {
+      if (guard > 32) return unresolved;
+      value = value.replace(customRef, (_, custom, fallback) => style.getPropertyValue(custom).trim() || (fallback === undefined ? 'unresolved()' : fallback.trim()));
+    }
+    if (/var\\(|unresolved\\(/.test(value)) return unresolved;
+    const probe = document.createElement('div');
+    probe.style.cssText = 'display:none;transition:none;animation:none';
+    probe.style.fontSize = style.fontSize;
+    probe.style.setProperty(name, value);
+    if (!probe.style.getPropertyValue(name)) return unresolved;
+    document.documentElement.appendChild(probe);
+    const resolved = getComputedStyle(probe).getPropertyValue(name);
+    probe.remove();
+    return resolved || unresolved;
+  };
+  const frameValues = (keyframes, element, pseudo) => frameList(keyframes).map((frame) => Object.fromEntries(Object.entries(frame)
+    .filter(([key, value]) => !timingKeys.has(key) && value !== undefined)
+    .map(([key, value]) => [key, shadowName(key) ? resolveShadow(element, pseudo, shadowName(key), String(value)) : String(value)])));
   const propsOf = (frames) => [...new Set(frames.flatMap((frame) => Object.keys(frame)))];
   const timing = (animation) => {
     if (!animation) return { duration: -1, iterations: 1, delay: 0 };
@@ -39,18 +66,18 @@ export const MOTION_RECORDER = `(() => {
   const animate = Element.prototype.animate;
   Element.prototype.animate = function (keyframes, options) {
     const animation = animate.call(this, keyframes, options);
-    const frames = frameValues(keyframes);
+    const frames = frameValues(keyframes, this, options && options.pseudoElement);
     records.push({ kind: 'waapi', name: '', target: ancestry(this), pseudo: (options && options.pseudoElement) || '', props: propsOf(frames), frames, ...timing(animation) });
     return animation;
   };
   document.addEventListener('animationstart', (event) => {
     const animation = running(event.target, event.pseudoElement, (candidate) => candidate.animationName === event.animationName);
-    const frames = animation ? frameValues(animation.effect.getKeyframes()) : [];
+    const frames = animation ? frameValues(animation.effect.getKeyframes(), event.target, event.pseudoElement) : [];
     records.push({ kind: 'animation', name: event.animationName, target: ancestry(event.target), pseudo: event.pseudoElement || '', props: animation ? propsOf(frames) : ['unknown'], frames, ...timing(animation) });
   }, true);
   document.addEventListener('transitionrun', (event) => {
     const animation = running(event.target, event.pseudoElement, (candidate) => candidate.transitionProperty === event.propertyName);
-    const frames = animation ? frameValues(animation.effect.getKeyframes()) : [];
+    const frames = animation ? frameValues(animation.effect.getKeyframes(), event.target, event.pseudoElement) : [];
     records.push({ kind: 'transition', name: event.propertyName, target: ancestry(event.target), pseudo: event.pseudoElement || '', props: [event.propertyName], frames, ...timing(animation) });
   }, true);
   window.__motionRecords = records;
@@ -118,25 +145,48 @@ export const SHADOW_FEEDBACK_MAX_PX = 2;
 export const REDUCED_FADE_MAX_MS = 200;
 
 export interface ShadowGeometry { readonly inset: boolean; readonly lengths: readonly number[] }
-/** A computed shadow list without its colours: each shadow's inset flag and [x, y, blur, spread] in px. */
-export function shadowGeometry(value: string): readonly ShadowGeometry[] {
+/** Functions a computed shadow may hold: colours only. Any other (calc, var, min, clamp, unresolved, ...) is unknown. */
+const COLOUR_FUNCTION = /^(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color|color-mix|light-dark)$/i;
+/** A px length or a bare zero; any other unit (rem, em, vw, ...) is unknown. */
+const PX_LENGTH = /^[-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?px$/i;
+const BARE_ZERO = /^[-+]?(?:0+\.?0*|\.0+)$/;
+
+/**
+ * A computed shadow list without its colours: each shadow's inset flag and [x, y, blur, spread] in px. Undefined when
+ * the value is not plain px (another unit, a calc() or var(), an unresolved keyframe), so it can never pass as small.
+ */
+export function shadowGeometry(value: string): readonly ShadowGeometry[] | undefined {
   if (value.trim() === 'none') return [];
   let stripped = value;
+  let unknown = false;
   // Colour functions, innermost first so color-mix(in srgb, rgb(...) 50%, ...) goes too.
-  for (let previous = ''; previous !== stripped;) { previous = stripped; stripped = stripped.replace(/[a-z-]+\([^()]*\)/gi, ' '); }
-  return stripped.split(',').map((shadow) => {
-    const tokens = shadow.replace(/#[0-9a-f]+/gi, ' ').split(/\s+/);
-    const lengths = tokens.filter((token) => /^-?[\d.]/.test(token)).map((token) => Number.parseFloat(token));
-    return { inset: tokens.includes('inset'), lengths: [0, 1, 2, 3].map((index) => lengths[index] ?? 0) };
-  });
+  for (let previous = ''; previous !== stripped;) {
+    previous = stripped;
+    stripped = stripped.replace(/([a-z-]+)\([^()]*\)/gi, (_, name: string) => { if (!COLOUR_FUNCTION.test(name)) unknown = true; return ' '; });
+  }
+  if (unknown || /[()]/.test(stripped)) return undefined;
+  const shadows: ShadowGeometry[] = [];
+  for (const shadow of stripped.split(',')) {
+    const tokens = shadow.replace(/#[0-9a-f]+/gi, ' ').split(/\s+/).filter(Boolean);
+    const lengths: number[] = [];
+    for (const token of tokens) {
+      if (PX_LENGTH.test(token) || BARE_ZERO.test(token)) lengths.push(Number.parseFloat(token));
+      else if (/^[-+.\d]/.test(token) || !/^[a-z]+$/i.test(token)) return undefined;
+    }
+    if (lengths.length < 2 || lengths.length > 4) return undefined;
+    shadows.push({ inset: tokens.includes('inset'), lengths: [0, 1, 2, 3].map((index) => lengths[index] ?? 0) });
+  }
+  return shadows;
 }
 
 /**
  * The furthest any shadow length moves between two keyframes, padding the shorter list with zero shadows as CSS
- * interpolation does. A shadow that switches between inset and outset does not interpolate smoothly: Infinity.
+ * interpolation does. A shadow that switches between inset and outset does not interpolate smoothly, and one whose
+ * lengths are not plain px cannot be measured: both are Infinity.
  */
 export function shadowShiftPx(from: string, to: string): number {
   const [a, b] = [shadowGeometry(from), shadowGeometry(to)];
+  if (!a || !b) return Number.POSITIVE_INFINITY;
   let shift = 0;
   for (let index = 0; index < Math.max(a.length, b.length); index += 1) {
     const [left, right] = [a[index], b[index]];

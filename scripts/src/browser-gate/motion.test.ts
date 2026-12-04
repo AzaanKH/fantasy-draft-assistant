@@ -60,6 +60,29 @@ describe('reduced motion allow-list', () => {
       .toEqual([{ inset: true, lengths: [0, 2, 4, 0] }, { inset: false, lengths: [1, 1, 0, 3] }]);
     expect(shadowShiftPx('none', 'rgb(0, 0, 0) 0px 8px 24px 0px')).toBe(24);
   });
+
+  it('fails a shadow it cannot measure in px: other units, functions and unresolved keyframes', () => {
+    const zero = 'rgb(0, 0, 0) 0px 0px 0px 0px';
+    const unmeasurable = {
+      rem: 'rgb(0, 0, 0) 0px 2rem 0px 0px',
+      em: 'rgb(0, 0, 0) 0px 0.1em 0px 0px',
+      calc: 'rgb(0, 0, 0) 0px calc(40px) 0px 0px',
+      var: 'rgb(0, 0, 0) 0px var(--x) 0px 0px',
+      min: 'rgb(0, 0, 0) 0px min(1px, 40px) 0px 0px',
+      'mixed-unit list': 'rgb(0, 0, 0) 0px 0px 0px 2px, rgb(0, 0, 0) 0px 1rem 0px 0px',
+      'unitless length': 'rgb(0, 0, 0) 0 2 0 0',
+      unresolved: 'unresolved(0px var(--missing) 0px red)',
+      'no lengths': 'inherit',
+    };
+    for (const [name, value] of Object.entries(unmeasurable)) {
+      expect(shadowGeometry(value), name).toBeUndefined();
+      expect(shadowShiftPx(zero, value), name).toBe(Number.POSITIVE_INFINITY);
+      expect(movingProps(transition('box-shadow', zero, value)), name).toEqual(['box-shadow']);
+      expect(movingProps(record({ kind: 'waapi', props: ['textShadow'], frames: [{ textShadow: value }, { textShadow: zero }] })), name).toEqual(['textShadow']);
+    }
+    // Plain px, bare zeros and colour keywords still measure.
+    expect(shadowGeometry('0 0 0 2px red, inset 0 1px currentcolor')).toEqual([{ inset: false, lengths: [0, 0, 0, 2] }, { inset: true, lengths: [0, 1, 0, 0] }]);
+  });
 });
 
 describe('reduced fade length', () => {
