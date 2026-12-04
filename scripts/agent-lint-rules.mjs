@@ -402,33 +402,80 @@ export default {
       meta: {
         docs: {
           hint: 'Return the Effect to the caller and run it in an entry file listed in effectRunnerEntries in eslint.config.js.',
-          description: 'Rejects Effect.runPromise, runSync, runFork, runPromiseExit, runSyncExit and runCallback calls, including aliased Effect imports, outside the configured entry files and tests.',
+          description: 'Rejects Effect run* and run*With calls bound to imports from effect or effect/Effect, including aliases, namespace imports and destructured runners, outside the configured entry files and tests.',
         },
         type: 'problem', schema: [],
         messages: { runner: 'Effect.{{name}} runs an Effect outside an entry point. Return the Effect and run it where the program starts.' },
       },
       create(context) {
-        const runners = new Set(['runPromise', 'runSync', 'runFork', 'runPromiseExit', 'runSyncExit', 'runCallback']);
-        const effectNamespaces = new Set(['Effect']);
+        const runners = new Set(['runPromise', 'runSync', 'runFork', 'runPromiseExit', 'runSyncExit', 'runCallback']
+          .flatMap(name => [name, `${name}With`]));
+        const sourceCode = context.sourceCode;
+        // Bindings resolved through scope analysis: the effect module namespace, the Effect namespace, and runner functions.
+        const moduleNamespaces = new Set();
+        const effectNamespaces = new Set();
         const runnerBindings = new Map();
+        const declarators = [];
+        const calls = [];
         const propertyName = member => member.computed ? staticModuleName(member.property) : member.property.name;
+        const keyName = property => property.computed ? staticModuleName(property.key) : property.key.name ?? property.key.value;
+        const variableOf = (node, name) => sourceCode.getDeclaredVariables(node).find(variable => variable.name === name);
+        function resolve(identifier) {
+          const scope = sourceCode.getScope(identifier);
+          const reference = scope.references.find(candidate => candidate.identifier === identifier);
+          if (reference) return reference.resolved;
+          for (let current = scope; current; current = current.upper) {
+            const variable = current.set.get(identifier.name);
+            if (variable) return variable;
+          }
+          return null;
+        }
+        const isModuleNamespace = node => node?.type === 'Identifier' && moduleNamespaces.has(resolve(node));
+        const isEffectNamespace = node => node?.type === 'Identifier' ? effectNamespaces.has(resolve(node))
+          : node?.type === 'MemberExpression' && propertyName(node) === 'Effect' && isModuleNamespace(node.object);
+        const runnerName = node => node?.type === 'Identifier' ? runnerBindings.get(resolve(node))
+          : node?.type === 'MemberExpression' && runners.has(propertyName(node)) && isEffectNamespace(node.object) ? propertyName(node) : undefined;
+        function bindDeclarator(node) {
+          const before = moduleNamespaces.size + effectNamespaces.size + runnerBindings.size;
+          if (node.id.type === 'Identifier') {
+            const variable = variableOf(node, node.id.name);
+            if (isModuleNamespace(node.init)) moduleNamespaces.add(variable);
+            else if (isEffectNamespace(node.init)) effectNamespaces.add(variable);
+            else if (runnerName(node.init)) runnerBindings.set(variable, runnerName(node.init));
+          } else if (node.id.type === 'ObjectPattern' && (isModuleNamespace(node.init) || isEffectNamespace(node.init))) {
+            const fromModule = isModuleNamespace(node.init);
+            for (const property of node.id.properties) {
+              if (property.type !== 'Property') continue;
+              const target = property.value.type === 'AssignmentPattern' ? property.value.left : property.value;
+              if (target.type !== 'Identifier') continue;
+              const name = keyName(property);
+              if (fromModule && name === 'Effect') effectNamespaces.add(variableOf(node, target.name));
+              if (!fromModule && runners.has(name)) runnerBindings.set(variableOf(node, target.name), name);
+            }
+          }
+          return moduleNamespaces.size + effectNamespaces.size + runnerBindings.size !== before;
+        }
         return {
           ImportDeclaration(node) {
+            if (node.importKind === 'type') return;
             for (const specifier of node.specifiers) {
-              if (node.source.value === 'effect' && specifier.type === 'ImportSpecifier' && specifier.imported.name === 'Effect') effectNamespaces.add(specifier.local.name);
-              if (node.source.value === 'effect/Effect' && specifier.type === 'ImportNamespaceSpecifier') effectNamespaces.add(specifier.local.name);
-              if (node.source.value === 'effect/Effect' && specifier.type === 'ImportSpecifier' && runners.has(specifier.imported.name)) {
-                runnerBindings.set(specifier.local.name, specifier.imported.name);
-              }
+              const variable = variableOf(node, specifier.local.name);
+              const imported = specifier.type === 'ImportSpecifier' ? specifier.imported.name ?? specifier.imported.value : undefined;
+              if (node.source.value === 'effect' && specifier.type === 'ImportNamespaceSpecifier') moduleNamespaces.add(variable);
+              if (node.source.value === 'effect' && imported === 'Effect') effectNamespaces.add(variable);
+              if (node.source.value === 'effect/Effect' && specifier.type === 'ImportNamespaceSpecifier') effectNamespaces.add(variable);
+              if (node.source.value === 'effect/Effect' && runners.has(imported)) runnerBindings.set(variable, imported);
             }
           },
-          CallExpression(node) {
-            const callee = node.callee;
-            if (callee.type === 'MemberExpression' && callee.object.type === 'Identifier' &&
-                effectNamespaces.has(callee.object.name) && runners.has(propertyName(callee))) {
-              context.report({ node, messageId: 'runner', data: { name: propertyName(callee) } });
-            } else if (callee.type === 'Identifier' && runnerBindings.has(callee.name)) {
-              context.report({ node, messageId: 'runner', data: { name: runnerBindings.get(callee.name) } });
+          VariableDeclarator(node) { if (node.init) declarators.push(node); },
+          CallExpression(node) { calls.push(node); },
+          'Program:exit'() {
+            // Declarations can alias each other in any order, so bind until nothing new resolves.
+            let changed = true;
+            while (changed) changed = declarators.map(bindDeclarator).some(Boolean);
+            for (const node of calls) {
+              const name = runnerName(node.callee);
+              if (name) context.report({ node, messageId: 'runner', data: { name } });
             }
           },
         };
