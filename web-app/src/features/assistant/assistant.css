@@ -63,13 +63,19 @@
 .rec-side { display: grid; gap: 16px; align-content: start; align-items: start; min-width: 0; }
 .rec-side-summary { display: none; }
 @media (min-width: 1100px) {
-  /* The tab answer is the analysis's scroller; everything above it keeps its height. Enlarged text can make that
-     header taller than the window-bounded analysis, so the answer keeps a floor that grows with the text (20rem less
-     320px: none at the default 16px root, so the layout there is unchanged, 320px at 200%) and the analysis itself
-     scrolls once header plus floor overflow it, which keeps the tabs and the answer reachable. */
+  /* At the default 16px root the tab answer is the analysis's scroller and everything above it keeps its height.
+     Enlarged text makes that header outgrow the window-bounded analysis, so from any root above 16px the analysis
+     becomes the one scroller: the answer's floor is its own content height, so it never scrolls itself and the
+     header, tabs and answer read top to bottom in one scroll ((1rem - 16px) * 10000 is 0 at the default root, so the
+     layout there is unchanged). Without calc-size() the floor is the analysis's whole height instead, so the answer
+     still gets a full panel to read in. Scroll chains on at both ends: answer to analysis to page. */
   .rec-analysis { display: flex; flex-direction: column; overflow-y: auto; scrollbar-width: thin; }
   .rec-analysis > * { flex-shrink: 0; }
-  .rec-analysis > .rec-answer { flex: 1 1 0; min-height: max(0px, 20rem - 320px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+  .rec-analysis > .rec-answer {
+    flex: 1 1 0; overflow-y: auto; scrollbar-width: thin;
+    min-height: clamp(0px, (1rem - 16px) * 10000, 100%);
+    min-height: calc-size(max-content, min(size, (1rem - 16px) * 10000));
+  }
   /* Cards in the center, the analysis pinned at the right. DraftHeader measures its sticky height into
      --draft-header-height. The column is the analysis plus a one-line summary, sized to fit the window, and the dock
      (Roster needs, or the queue and roster) sits below the player list at the main column's full width. */

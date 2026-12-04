@@ -45,6 +45,13 @@ export const LARGE_TEXT_ROOT = '200%';
 export const PINNED_ANALYSIS_WIDTH = 1100;
 export const LARGE_TEXT_WIDTHS = [768, 1000, 1100, 1280, 1440] as const;
 export const LARGE_TEXT_DATASETS = ['demo', 'worst'] as const;
+/**
+ * Root sizes the pinned analysis is read at in the short laptop window: the tab answer keeps MIN_ANSWER_HEIGHT (or its
+ * whole text) on screen at every enlarged size, and wheel input over it scrolls on to the page's end and back with no
+ * trapped scroller, the default size included. 125% once left an 80px answer; a contained answer stopped the wheel.
+ */
+export const READING_ROOM_ROOTS = ['100%', '125%', '150%', '200%'] as const;
+export const READING_ROOM_VIEWPORT = { width: 1100, height: 700 } as const;
 /** Cheat-sheet names keep at least this width with the tier analysis open or closed. */
 export const MIN_TIER_NAME_WIDTH = 120;
 /** Extension side panel widths whose turn banner must never clip. */

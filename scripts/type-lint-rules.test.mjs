@@ -57,6 +57,10 @@ describe('px type lint', () => {
     '<span className="text-sm/[18px]">QB</span>;',
     '<span className="md:hover:!text-[13px] lg:text-[13px]!">QB</span>;',
     '<span className={`${base} group-data-[open]:leading-[1.5px]`}>QB</span>;',
+    '<span className="text-[13px]/6">QB</span>;',
+    '<span className="text-[13px]/tight">QB</span>;',
+    '<span className="sm:text-[13px]/(--leading-row)">QB</span>;',
+    '<span className="text-[0.8125rem]/[18px]">QB</span>;',
   ])('rejects Tailwind px type: %s', (source) => {
     expect(tsx(source)).toEqual(['agent/no-px-type']);
   });
@@ -67,6 +71,7 @@ describe('px type lint', () => {
     '<span className="min-[400px]:text-sm max-[13px]:leading-none">QB</span>;',
     '<span className="data-[size=13px]:text-xs [&>span]:w-[13px] [&_svg]:size-[13px]">QB</span>;',
     '<span className="text-[calc(1rem_+_2vw)] leading-[calc(20/14)] text-sm/[1.25rem] text-sm/6">QB</span>;',
+    '<span className="text-[0.8125rem]/6 text-[0.8125rem]/tight text-xs/(--leading-row) text-[length:var(--text-xs)]/5">QB</span>;',
     '<span className="text-[#13a] text-[length:var(--text-xs)] text-(length:--text-xs) context-[13px]">QB</span>;',
   ])('accepts Tailwind scale and rem type: %s', (source) => {
     expect(tsx(source)).toEqual([]);

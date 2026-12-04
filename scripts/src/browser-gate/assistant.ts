@@ -2,7 +2,7 @@
  * Browser gate: the Assistant's suggestions, analysis geometry, cold load and failure recovery.
  */
 import { type Browser, type Page } from 'playwright';
-import { ANALYSIS_MAX_HEIGHT, ANALYSIS_MIN_HEIGHT, CARD_CHIP_SELECTOR, CARD_HEIGHT, LARGE_TEXT_DATASETS, LARGE_TEXT_ROOT, LARGE_TEXT_WIDTHS, LEAD_CARD_HEIGHT, MAX_CARD_CHIPS, MAX_COLD_LOAD_CLS, MIN_ANSWER_HEIGHT, MIN_CARD_NAME_WIDTH, MIN_POOL_ROWS_ABOVE_FOLD, MOCK_TIMEOUT_MS, ORIGIN, PINNED_ANALYSIS_WIDTH, RAIL_SUMMARY_HEIGHT, ROW_MAX_HEIGHT, ROW_MIN_HEIGHT, SIDE_GAP, SUGGESTION_CARDS, TIER_CLOSE_HEIGHT, type GateTheme } from './config.js';
+import { ANALYSIS_MAX_HEIGHT, ANALYSIS_MIN_HEIGHT, CARD_CHIP_SELECTOR, CARD_HEIGHT, LARGE_TEXT_DATASETS, LARGE_TEXT_ROOT, LARGE_TEXT_WIDTHS, LEAD_CARD_HEIGHT, MAX_CARD_CHIPS, MAX_COLD_LOAD_CLS, MIN_ANSWER_HEIGHT, MIN_CARD_NAME_WIDTH, MIN_POOL_ROWS_ABOVE_FOLD, MOCK_TIMEOUT_MS, ORIGIN, PINNED_ANALYSIS_WIDTH, RAIL_SUMMARY_HEIGHT, READING_ROOM_ROOTS, READING_ROOM_VIEWPORT, ROW_MAX_HEIGHT, ROW_MIN_HEIGHT, SIDE_GAP, SUGGESTION_CARDS, TIER_CLOSE_HEIGHT, type GateTheme } from './config.js';
 import { GateFailure, activateStorage, advanceMockToRound, assert, assertNoConsoleErrors, clippedText, forEachTheme, gateContext, gatePage, openPausedMockAssistant, startMockUntilOnClock, watchErrors } from './harness.js';
 
 /** How often the page states the analysis subject's timing facts, and whether the analysis follows the selected card. */
@@ -647,12 +647,36 @@ export async function checkPhoneAssistant(browser: Browser, width: number): Prom
 }
 
 /** Sets the root font size, as a reader's enlarged browser text does, and waits for the relaid page. */
-async function enlargeText(page: Page): Promise<void> {
+async function enlargeText(page: Page, root: string = LARGE_TEXT_ROOT): Promise<void> {
   await page.evaluate(async (size) => {
     document.documentElement.style.fontSize = size;
     await document.fonts.ready;
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-  }, LARGE_TEXT_ROOT);
+  }, root);
+}
+
+/**
+ * How much of the selected tab answer a reader sees at once, and how tall its text is. The answer is read inside
+ * whichever box scrolls it: the answer itself when it is the scroller (the default size), otherwise the analysis that
+ * scrolls header, tabs and answer as one (enlarged text). Its box can be taller than its text, so the room never
+ * counts more than the text.
+ */
+async function answerReadingRoom(page: Page, scope: string): Promise<{ readonly room: number; readonly text: number }> {
+  return page.locator(`${scope} .rec-answer`).first().evaluate((answer) => {
+    const analysis = answer.closest('.rec-analysis') ?? answer;
+    const top = answer.getBoundingClientRect().top;
+    const text = Math.max(0, ...[...answer.children].map((child) => child.getBoundingClientRect().bottom)) + answer.scrollTop - top;
+    const scrollsItself = answer.scrollHeight > answer.clientHeight + 1;
+    const viewport = scrollsItself ? answer.clientHeight : Math.min(answer.getBoundingClientRect().height, analysis.clientHeight);
+    return { room: Math.min(viewport, text), text };
+  });
+}
+
+/** Whether the answer leaves too little to read: MIN_ANSWER_HEIGHT on screen at once, or all of a shorter answer. */
+async function crampedAnswer(page: Page, scope: string): Promise<string | null> {
+  const { room, text } = await answerReadingRoom(page, scope);
+  const needed = Math.min(MIN_ANSWER_HEIGHT, text);
+  return room < needed - 0.5 ? `answer shows ${String(Math.round(room))}px at once; needs ${String(Math.round(needed))}px` : null;
 }
 
 /**
@@ -677,8 +701,8 @@ async function unreachableAnalysisTabs(page: Page, scope: string, pinnedAnswer: 
     }
     if (await tab.getAttribute('aria-selected') !== 'true') failures.push(`${name} (click did not select it)`);
     if (!pinnedAnswer) continue;
-    const answer = await page.locator(`${scope} .rec-answer`).first().evaluate((element) => element.getBoundingClientRect().height);
-    if (answer < MIN_ANSWER_HEIGHT - 0.5) failures.push(`${name} (answer ${String(Math.round(answer))}px tall; needs ${String(MIN_ANSWER_HEIGHT)}px)`);
+    const cramped = await crampedAnswer(page, scope);
+    if (cramped) failures.push(`${name} (${cramped})`);
   }
   return failures;
 }
@@ -718,6 +742,90 @@ export async function checkTierDrawerTabsAtLargeText(browser: Browser): Promise<
     const failures = await unreachableAnalysisTabs(page, '.rec-tiers-analysis', true);
     assert(failures.length === 0, `${label}: ${failures.join(', ')}`);
     assertNoConsoleErrors(errors, label);
+  } finally {
+    await page.close();
+  }
+}
+
+/** Scroll positions along the chain a wheel over the analysis walks: answer, analysis, page. */
+async function scrollChain(page: Page, analysisSelector: string): Promise<{ answer: number; analysis: number; page: number; pageEnd: number }> {
+  return page.locator(analysisSelector).evaluate((analysis) => {
+    const answer = analysis.querySelector('.rec-answer');
+    return {
+      answer: answer?.scrollTop ?? 0, analysis: analysis.scrollTop,
+      page: window.scrollY, pageEnd: document.documentElement.scrollHeight - window.innerHeight,
+    };
+  });
+}
+
+/** Wheels with the pointer at (x, y) until the scroll chain stops moving, and returns where it stopped. */
+async function wheelUntilStill(page: Page, analysisSelector: string, point: { x: number; y: number }, deltaY: number): Promise<Awaited<ReturnType<typeof scrollChain>>> {
+  await page.mouse.move(point.x, point.y);
+  let last = await scrollChain(page, analysisSelector);
+  for (let still = 0, step = 0; still < 3 && step < 80; step += 1) {
+    await page.mouse.wheel(0, deltaY);
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    const next = await scrollChain(page, analysisSelector);
+    still = JSON.stringify(next) === JSON.stringify(last) ? still + 1 : 0;
+    last = next;
+  }
+  return last;
+}
+
+/**
+ * A point inside the analysis and on screen: near the answer's top when `edge` is 'answer' (scrolling the analysis to
+ * the answer first if the header hides it), or near the analysis's visible bottom.
+ */
+async function analysisPoint(page: Page, analysisSelector: string, edge: 'answer' | 'bottom'): Promise<{ x: number; y: number }> {
+  return page.locator(analysisSelector).evaluate((analysis, at) => {
+    const answer = analysis.querySelector('.rec-answer');
+    const box = analysis.getBoundingClientRect();
+    if (at === 'answer' && answer) {
+      const offset = answer.getBoundingClientRect().top - box.top - analysis.clientHeight / 2;
+      if (offset > 0) analysis.scrollTop += offset;
+    }
+    const visibleBottom = Math.min(box.bottom, window.innerHeight);
+    const y = at === 'answer' && answer ? Math.max(answer.getBoundingClientRect().top, box.top, 0) + 24 : visibleBottom - 24;
+    return { x: box.left + box.width / 2, y: Math.min(y, visibleBottom - 8) };
+  }, edge);
+}
+
+/**
+ * The pinned analysis in the short laptop window, at default and enlarged text, beside the cards or in the tier
+ * drawer: every tab answer keeps room to read (enlarged sizes), and a wheel over the answer scrolls on through the
+ * analysis to the page's end, then back to the analysis's top. At 125% the answer was once 80px; with the answer
+ * containing its overscroll inside a scrolling analysis, the wheel stopped at the answer's ends.
+ */
+export async function checkAnalysisReadingRoomAndWheel(browser: Browser, view: 'suggestions' | 'drawer'): Promise<void> {
+  const page = await gatePage(browser, { viewport: READING_ROOM_VIEWPORT, reducedMotion: 'reduce' });
+  const analysisSelector = view === 'drawer' ? '.rec-tiers-analysis > .rec-analysis' : '.rec-side > .rec-analysis';
+  try {
+    const errors = watchErrors(page);
+    for (const root of READING_ROOM_ROOTS) for (const data of LARGE_TEXT_DATASETS) {
+      const label = `${view === 'drawer' ? 'Tier drawer' : 'Analysis'} @ ${String(READING_ROOM_VIEWPORT.width)}x${String(READING_ROOM_VIEWPORT.height)}, ${root} text, ${data} data`;
+      await page.goto(`${ORIGIN}/__visual/assistant?state=roster&data=${data}`);
+      await page.waitForSelector('html[data-visual-ready]', { timeout: 20_000 });
+      await enlargeText(page, root);
+      if (view === 'drawer') {
+        await page.locator('#rec-view-tiers').click();
+        await page.locator('.rec-tier-row:not([data-drafted="true"]) .rec-tier-identity').first().click();
+        await page.locator('.rec-tiers-analysis').waitFor();
+      }
+      const tabs = page.locator(`${analysisSelector} [role="tab"]`);
+      const count = await tabs.count();
+      assert(count > 0, `${label}: no analysis tabs rendered`);
+      for (let index = 0; index < count; index += 1) {
+        await tabs.nth(index).click({ timeout: 3_000 });
+        if (root === '100%') continue; // main's own answer is under the floor in this window at the default size
+        const cramped = await crampedAnswer(page, analysisSelector);
+        assert(cramped === null, `${label}, ${(await tabs.nth(index).textContent() ?? '').trim()}: ${cramped ?? ''}`);
+      }
+      const end = await wheelUntilStill(page, analysisSelector, await analysisPoint(page, analysisSelector, 'answer'), 240);
+      assert(end.page >= end.pageEnd - 1, `${label}: a wheel over the answer stopped with the page at ${String(Math.round(end.page))} of ${String(Math.round(end.pageEnd))}px (answer ${String(Math.round(end.answer))}px, analysis ${String(Math.round(end.analysis))}px down)`);
+      const start = await wheelUntilStill(page, analysisSelector, await analysisPoint(page, analysisSelector, 'bottom'), -240);
+      assert(start.answer === 0 && start.analysis === 0, `${label}: a wheel back up stopped with the answer ${String(Math.round(start.answer))}px and the analysis ${String(Math.round(start.analysis))}px down`);
+    }
+    assertNoConsoleErrors(errors, `${view} reading room with enlarged text`);
   } finally {
     await page.close();
   }

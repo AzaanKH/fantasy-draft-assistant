@@ -6,7 +6,7 @@ import { checkAssistantGlance } from './glance.js';
 import { checkAssistantAxe, checkDialogFocusReturn, checkDraftAxe, checkSidePanelShellAxe } from './accessibility.js';
 import { checkHungPickSave, checkHungQueueSave } from './recovery.js';
 import {
-  checkAnalysisTabsAtLargeText, checkAssistantAnswerRoom, checkAssistantColdLoad, checkAssistantColdLoadSleeperLate,
+  checkAnalysisReadingRoomAndWheel, checkAnalysisTabsAtLargeText, checkAssistantAnswerRoom, checkAssistantColdLoad, checkAssistantColdLoadSleeperLate,
   checkAssistantSuggestions, checkPartlyHiddenCardRetry, checkPhoneAssistant, checkTierDrawerTabsAtLargeText,
 } from './assistant.js';
 import { checkAppearanceThenFullBoard, checkBoardFollowsLiveOnResize, checkBoardHeightFollowsResize, checkDockRosterHotkeys, checkLaterRoundBoard } from './board.js';
@@ -53,6 +53,8 @@ export function gateChecks(): readonly GateCheck[] {
   add('assistant cold load with Sleeper late never warns @ 1280x800', checkAssistantColdLoadSleeperLate);
   add('analysis tabs clickable with 200% text @ 768-1440px', checkAnalysisTabsAtLargeText, 'smoke');
   add('tier drawer tabs clickable with 200% text @ 1100x900', checkTierDrawerTabsAtLargeText);
+  add('analysis answer room and wheel hand-off at 100-200% text @ 1100x700', (browser) => checkAnalysisReadingRoomAndWheel(browser, 'suggestions'));
+  add('tier drawer answer room and wheel hand-off at 100-200% text @ 1100x700', (browser) => checkAnalysisReadingRoomAndWheel(browser, 'drawer'));
   for (const viewport of LAPTOP_VIEWPORTS) {
     const size = `${String(viewport.width)}x${String(viewport.height)}`;
     add(`assistant cold load shows skeleton @ ${size}`, (browser) => checkAssistantColdLoad(browser, viewport), viewport.width === 1280 ? 'smoke' : 'full');

@@ -3,7 +3,7 @@
  * (var(--text-*), var(--text-display-*)), never px. A px size stays put when the browser font size is raised, so
  * body text outgrows the headings around it and fixed line boxes clip. The rule reads declarations in CSS (through
  * cssParser) and Tailwind arbitrary sizes such as `text-[13px]`, `leading-[18px]` or the line-height modifier
- * `text-sm/[18px]` in TS/TSX class strings, behind any variants (`data-[state=open]:`, `[&>span]:`, `min-[400px]:`).
+ * `text-sm/[18px]` in TS/TSX class strings, with any line-height modifier after a px size (`text-[13px]/6`), behind any variants (`data-[state=open]:`, `[&>span]:`, `min-[400px]:`).
  */
 
 const message = 'Size type in rem, not px, so it follows the reader\'s font size: use a --text-* token (fluid display sizes are --text-display-*), rem at the 16px root (13px is 0.8125rem), or a unitless line height.';
@@ -11,8 +11,9 @@ const message = 'Size type in rem, not px, so it follows the reader\'s font size
 const PX = /(?<![\w.-])\d*\.?\d+px\b/i;
 const TYPE_PROPERTY = /(?<![-\w])(font-size|line-height|font|--text-[\w-]+|--leading-[\w-]+)\s*:\s*([^;}]+)/gi;
 // A type utility once its variants and important marks are gone: an arbitrary text-[..] or leading-[..] size, and
-// text-*'s optional /[..] line height. Group 1 and 2 are the arbitrary values.
-const TYPE_UTILITY = /^(?:text|leading)-(?:\[([^\]]*)\]|[\w.-]+)(?:\/\[([^\]]*)\])?$/;
+// text-*'s optional line-height modifier in any form (/[18px], /6, /tight, /(--leading)). Group 1 and 2 are the
+// arbitrary values; a scale or variable modifier has no px of its own, but must not hide a px size before it.
+const TYPE_UTILITY = /^(?:text|leading)-(?:\[([^\]]*)\]|[\w.-]+)(?:\/(?:\[([^\]]*)\]|\([^)]*\)|[\w.-]+))?$/;
 
 function stripComments(text) {
   return text.replace(/\/\*[\s\S]*?\*\//g, (comment) => ' '.repeat(comment.length));
