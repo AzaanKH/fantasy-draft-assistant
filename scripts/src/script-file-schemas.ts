@@ -64,16 +64,54 @@ const rehearsalEvidence = openStruct({
   completion: openStruct({ canonicalPicks: Schema.Finite, providerPicks: Schema.Finite, keeperPicks: Schema.Finite }),
   failures: Schema.Array(Schema.String),
 });
+/**
+ * The connected Sleeper rehearsal a release needs, one exercise per step of the procedure: connect the
+ * designated draft, confirm settings and keepers, follow provider picks, run a sync outage under Manual
+ * Continuity with one matching, one conflicting and one extra Provisional Pick, then reconcile on restore
+ * and check the final slots and rosters. Fixture tests and opening the connection dialog do not count.
+ */
+export const REAL_PROVIDER_REHEARSAL_EXERCISES = {
+  'draft-connection': 'Connect the draft designated in data/primary-league-rehearsal.json and confirm the manager\'s draft slot.',
+  'settings-confirmation': 'Check the provider scoring, roster limits and round count against the intended profile.',
+  'keeper-confirmation': 'Check the provider keeper assignments against data/league-history/current-keepers.json.',
+  'provider-pick-tracking': 'Follow provider picks through draft completion; the local draft records each pick once.',
+  'outage-manual-continuity': 'Disconnect local synchronization and record Provisional Picks under Manual Continuity without submitting picks to Sleeper.',
+  'matching-pick-confirmation': 'A Provisional Pick that matches Sleeper is confirmed on reconciliation.',
+  'conflicting-pick-correction': 'A conflicting Provisional Pick is corrected to the Sleeper pick on reconciliation.',
+  'extra-pick-removal': 'An extra local pick absent from Sleeper history is removed on reconciliation.',
+  'reconciliation': 'Restore synchronization; the reconciliation summary shows, and rosters and the available-player pool are corrected.',
+  'final-slot-and-roster-count': 'The final canonical slot count and roster sizes match the confirmed profile.',
+} as const;
+export type RealProviderRehearsalExercise = keyof typeof REAL_PROVIDER_REHEARSAL_EXERCISES;
+export const realProviderRehearsalExercises = Object.keys(REAL_PROVIDER_REHEARSAL_EXERCISES) as RealProviderRehearsalExercise[];
+
+const rehearsalExerciseRecord = Schema.Struct({
+  result: Schema.Literals(['passed', 'failed']),
+  /** What was observed, such as the summary text, slot numbers or a screenshot path under data/rehearsal-evidence/. */
+  evidence: Schema.NonEmptyString,
+});
+const realProviderRehearsalPass = Schema.Struct({
+  status: Schema.Literal('passed'),
+  completedAt: Schema.String,
+  /** The entry points actually exercised, such as the web app draft room or the extension side panel. */
+  entryPoints: Schema.NonEmptyArray(Schema.NonEmptyString),
+  exercises: Schema.Struct(Object.fromEntries(realProviderRehearsalExercises.map(key => [key, rehearsalExerciseRecord])) as
+    Record<RealProviderRehearsalExercise, typeof rehearsalExerciseRecord>),
+  notes: Schema.optional(Schema.String),
+});
+export type RealProviderRehearsalPass = typeof realProviderRehearsalPass.Type;
+export const isRealProviderRehearsalExerciseRecord = Schema.is(rehearsalExerciseRecord);
+/** Decodes a recorded real-provider pass; rejects a record missing any required exercise. */
+export const decodeRealProviderRehearsalPass = Schema.decodeUnknownSync(realProviderRehearsalPass);
+
 const operationalEvidence = openStruct({
   season: Schema.optional(Schema.Finite), provider: Schema.optional(Schema.String),
   draftId: Schema.optional(Schema.String), leagueId: Schema.optional(Schema.String),
   recordedAt: Schema.optional(Schema.String), scheduledStartAt: Schema.optional(Schema.String),
   timezone: Schema.optional(Schema.String), pickTimerSeconds: Schema.optional(Schema.Finite),
   providerStatus: Schema.optional(Schema.String),
-  realProviderRehearsal: Schema.optional(openStruct({
-    status: Schema.optional(Schema.String), completedAt: Schema.optional(Schema.NullOr(Schema.String)),
-    notes: Schema.optional(Schema.String),
-  })),
+  // Kept as recorded so the gate can name the missing exercises; decodeRealProviderRehearsalPass checks it.
+  realProviderRehearsal: Schema.optional(Schema.Unknown),
 });
 
 export const decodeModelReport = Schema.decodeUnknownSync(modelReport);

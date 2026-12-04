@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { decodeRealProviderRehearsalPass, realProviderRehearsalExercises } from './script-file-schemas.js';
 import {
   RELEASE_CHECKS,
   buildPrimaryLeagueReleaseGateReport, runReleaseCommand,
@@ -19,6 +20,18 @@ function passingOutcomes(): ReleaseCheckOutcome[] {
   }));
 }
 
+/** A recorded connected rehearsal with every required exercise passed. */
+function recordedPass(completedAt: unknown = '2026-09-05T19:45:00.000Z', omit: readonly string[] = []) {
+  return {
+    status: 'passed',
+    completedAt,
+    entryPoints: ['web app draft room'],
+    exercises: Object.fromEntries(realProviderRehearsalExercises
+      .filter(key => !omit.includes(key))
+      .map(key => [key, { result: 'passed', evidence: `Observed ${key}.` }])),
+  };
+}
+
 describe('Primary League release gate report', () => {
   it('activates feature freeze only after every check and live rehearsal pass', () => {
     const report = buildPrimaryLeagueReleaseGateReport({
@@ -33,7 +46,7 @@ describe('Primary League release gate report', () => {
       operational: {
         draftId: 'primary-draft',
         scheduledStartAt: '2026-09-05T18:00:40.000Z',
-        realProviderRehearsal: { status: 'passed', completedAt: '2026-09-05T19:45:00.000Z' },
+        realProviderRehearsal: recordedPass(),
       },
     });
 
@@ -81,7 +94,7 @@ describe('Primary League release gate report', () => {
         readiness: { productBlockingFailures: [] },
         rehearsal: { status: 'passed', failures: [] },
         operational: {
-          realProviderRehearsal: { status: 'passed', completedAt },
+          realProviderRehearsal: recordedPass(completedAt),
         },
       });
 
@@ -92,6 +105,59 @@ describe('Primary League release gate report', () => {
       ]);
     }
   );
+
+  it('blocks a recorded pass that lacks required exercises and names them', () => {
+    const report = buildPrimaryLeagueReleaseGateReport({
+      now: Date.parse('2026-09-05T20:00:00.000Z'),
+      outcomes: passingOutcomes(),
+      readiness: { productBlockingFailures: [] },
+      rehearsal: { status: 'passed', failures: [] },
+      operational: {
+        realProviderRehearsal: recordedPass(undefined, ['conflicting-pick-correction', 'extra-pick-removal']),
+      },
+    });
+    expect(report.status).toBe('blocked');
+    expect(report.productBlockingFailures).toEqual([expect.objectContaining({
+      key: 'real-provider-rehearsal',
+      message: expect.stringContaining('missing exercises with a result and evidence: conflicting-pick-correction, extra-pick-removal'),
+    })]);
+  });
+
+  it('blocks the legacy status-only record and names every exercise', () => {
+    const report = buildPrimaryLeagueReleaseGateReport({
+      now: Date.parse('2026-09-05T20:00:00.000Z'),
+      outcomes: passingOutcomes(),
+      readiness: { productBlockingFailures: [] },
+      rehearsal: { status: 'passed', failures: [] },
+      operational: { realProviderRehearsal: { status: 'passed', completedAt: '2026-09-05T19:45:00.000Z' } },
+    });
+    const [failure] = report.productBlockingFailures as { message: string }[];
+    for (const key of realProviderRehearsalExercises) expect(failure?.message).toContain(key);
+  });
+
+  it('blocks a failed exercise and a pass without exercised entry points', () => {
+    const failedExercise = recordedPass();
+    failedExercise.exercises['reconciliation'] = { result: 'failed', evidence: 'Summary never appeared.' };
+    const noEntryPoints = { ...recordedPass(), entryPoints: [] };
+    for (const [record, expected] of [[failedExercise, 'failed exercises: reconciliation'], [noEntryPoints, 'rehearsal contract']] as const) {
+      const report = buildPrimaryLeagueReleaseGateReport({
+        now: Date.parse('2026-09-05T20:00:00.000Z'),
+        outcomes: passingOutcomes(),
+        readiness: { productBlockingFailures: [] },
+        rehearsal: { status: 'passed', failures: [] },
+        operational: { realProviderRehearsal: record },
+      });
+      expect(report.productBlockingFailures).toEqual([expect.objectContaining({ message: expect.stringContaining(expected) })]);
+    }
+  });
+
+  it('decodes a complete pass and rejects a record missing any exercise', () => {
+    expect(decodeRealProviderRehearsalPass(recordedPass())).toEqual(recordedPass());
+    for (const key of realProviderRehearsalExercises) {
+      expect(() => decodeRealProviderRehearsalPass(recordedPass(undefined, [key])), key).toThrow(key);
+    }
+    expect(() => decodeRealProviderRehearsalPass({ ...recordedPass(), exercises: { ...recordedPass().exercises, reconciliation: { result: 'passed', evidence: '' } } })).toThrow();
+  });
 
   it.each([null, undefined, {}, [], 'unparseable JSON',
     { productBlockingFailures: null },
@@ -104,7 +170,7 @@ describe('Primary League release gate report', () => {
       readiness,
       rehearsal: { status: 'passed', failures: [] },
       operational: {
-        realProviderRehearsal: { status: 'passed', completedAt: '2026-09-05T19:45:00.000Z' },
+        realProviderRehearsal: recordedPass(),
       },
     });
 

@@ -23,7 +23,7 @@ Browser exposure is `all` for local and demo builds, `local` for local builds on
 | `data/model-report.json` | DuckDB prediction pipeline | Model versions, source responsibilities, fitted position features, and table counts. | `none` | tracked |
 | `data/web-bundle-report.json` | Web bundle measurement | Raw and gzip sizes, chunks, and budget checks. | `none` | tracked |
 | `data/primary-league-deterministic-rehearsal-report.json` | Deterministic product rehearsal | Transition checks, reconciliation outcomes, final pick integrity, rosters, and remaining availability. | `none` | tracked |
-| `data/primary-league-rehearsal.json` | Sleeper draft metadata plus operator confirmation | Exact draft and league IDs, scheduled timing, confirmed 14-round configuration, and real-provider rehearsal status. Deterministic tests do not depend on this file. | `none` | private |
+| `data/primary-league-rehearsal.json` | Sleeper draft metadata plus operator confirmation | Exact draft and league IDs, scheduled timing, confirmed 14-round configuration, and the recorded real-provider rehearsal: realProviderRehearsal must match decodeRealProviderRehearsalPass in scripts/src/script-file-schemas.ts, with a result and evidence for every required exercise. Deterministic tests do not depend on this file. | `none` | private |
 | `data/primary-league-release-gate-report.json` | Release-gate runner | Separate engineering, data-quality, deterministic product, real-provider, warning, and Optional Signal outcomes. | `none` | private |
 | `data/draft-prep-report.json` | Generated report | Machine-readable draft-week summary. | `none` | private |
 | `data/historical-snapshot-report.json` | Historical snapshot builder | As-of-draft source coverage and leakage checks. | `none` | private |

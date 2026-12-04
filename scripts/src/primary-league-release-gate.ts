@@ -4,7 +4,10 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Schema } from 'effect';
-import { decodeReadinessEvidence, decodeRehearsalEvidence, decodeOperationalEvidence } from './script-file-schemas.js';
+import {
+  decodeOperationalEvidence, decodeReadinessEvidence, decodeRealProviderRehearsalPass, decodeRehearsalEvidence,
+  isRealProviderRehearsalExerciseRecord, realProviderRehearsalExercises,
+} from './script-file-schemas.js';
 
 const REPO_ROOT = resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const RELEASE_REPORT_PATH = join(REPO_ROOT, catalogPath(CATALOG.releaseReport));
@@ -66,11 +69,8 @@ interface OperationalEvidence {
   readonly pickTimerSeconds?: number;
   readonly providerStatus?: string;
   readonly expectedConfiguration?: unknown;
-  readonly realProviderRehearsal?: {
-    readonly status?: string;
-    readonly completedAt?: string | null;
-    readonly notes?: string;
-  };
+  /** A recorded pass must satisfy decodeRealProviderRehearsalPass: every required exercise with its result and evidence. */
+  readonly realProviderRehearsal?: unknown;
 }
 
 interface PrimaryLeagueReleaseGateReport {
@@ -243,6 +243,34 @@ const isReadinessEvidence = Schema.is(Schema.Struct({
   optionalSignalDegradations: Schema.optional(Schema.Array(Schema.Unknown)),
 }));
 
+/** Why the recorded real-provider rehearsal does not count as a pass; empty when it does. */
+export function realProviderRehearsalProblems(record: unknown, now: number): string[] {
+  if (typeof record !== 'object' || record === null || Array.isArray(record)) {
+    return ['no realProviderRehearsal is recorded in data/primary-league-rehearsal.json'];
+  }
+  const fields = record as Record<string, unknown>;
+  const exercises = typeof fields.exercises === 'object' && fields.exercises !== null
+    ? fields.exercises as Record<string, unknown> : {};
+  const missing = realProviderRehearsalExercises.filter(key => !isRealProviderRehearsalExerciseRecord(exercises[key]));
+  const failed = realProviderRehearsalExercises.filter(key => {
+    const exercise = exercises[key];
+    return isRealProviderRehearsalExerciseRecord(exercise) && exercise.result === 'failed';
+  });
+  const problems: string[] = [];
+  if (missing.length) problems.push(`missing exercises with a result and evidence: ${missing.join(', ')}`);
+  if (failed.length) problems.push(`failed exercises: ${failed.join(', ')}`);
+  if (fields.status !== 'passed') problems.push(`status is ${JSON.stringify(fields.status ?? null)}, not "passed"`);
+  const completionTime = typeof fields.completedAt === 'string' ? Date.parse(fields.completedAt) : Number.NaN;
+  if (!Number.isFinite(completionTime) || completionTime > now) problems.push('completedAt is not a valid time that has passed');
+  if (problems.length) return problems;
+  try {
+    decodeRealProviderRehearsalPass(record);
+  } catch (error) {
+    problems.push(`the record does not match the rehearsal contract: ${error instanceof Error ? error.message : String(error)}`);
+  }
+  return problems;
+}
+
 export function buildPrimaryLeagueReleaseGateReport(input: {
   readonly now: number;
   readonly outcomes: readonly ReleaseCheckOutcome[];
@@ -257,12 +285,7 @@ export function buildPrimaryLeagueReleaseGateReport(input: {
         unavailableOutcome(definition.key, definition.label),
     ])
   ) as Record<ReleaseCheckKey, ReleaseCheckOutcome>;
-  const completedAt = input.operational?.realProviderRehearsal?.completedAt;
-  const completionTime = typeof completedAt === 'string' ? Date.parse(completedAt) : Number.NaN;
-  const realProviderRehearsalPassed =
-    input.operational?.realProviderRehearsal?.status === 'passed' &&
-    Number.isFinite(completionTime) &&
-    completionTime <= input.now;
+  const rehearsalProblems = realProviderRehearsalProblems(input.operational?.realProviderRehearsal, input.now);
   const readiness = isReadinessEvidence(input.readiness) ? input.readiness : null;
   const productBlockingFailures = [
     ...(readiness?.productBlockingFailures ?? [{
@@ -277,12 +300,12 @@ export function buildPrimaryLeagueReleaseGateReport(input: {
           label: 'Deterministic product rehearsal',
           message: 'The complete deterministic Primary League rehearsal has not passed.',
         }]),
-    ...(realProviderRehearsalPassed
+    ...(rehearsalProblems.length === 0
       ? []
       : [{
           key: 'real-provider-rehearsal',
           label: 'Real-provider rehearsal',
-          message: 'The real-provider Sleeper rehearsal has not completed successfully.',
+          message: `The real-provider Sleeper rehearsal has not completed successfully: ${rehearsalProblems.join('; ')}.`,
         }]),
   ];
   const releaseBlockingFailures = Object.values(outcomes)
