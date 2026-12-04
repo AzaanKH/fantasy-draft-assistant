@@ -398,9 +398,11 @@ describe('Effect import boundaries', () => {
     return new Linter().verify(source, [{
       files: ['**/*.{ts,tsx}'],
       languageOptions: { parser: tseslint.parser },
+      plugins: { agent },
       rules: {
         'no-restricted-imports': config.rules['no-restricted-imports'] ?? 'off',
         'no-restricted-syntax': config.rules['no-restricted-syntax'] ?? 'off',
+        'agent/no-banned-require': config.rules['agent/no-banned-require'] ?? 'off',
       },
     }], { filename: filePath });
   }

@@ -398,6 +398,35 @@ export default {
         return { TSAsExpression: check, TSTypeAssertion: check };
       },
     },
+    'no-banned-require': {
+      meta: {
+        docs: {
+          hint: 'Use a static import, which no-restricted-imports checks, or remove the banned module.',
+          description: 'Rejects calls of the unshadowed global require with a literal module name matching a configured ban; local functions or parameters named require are not checked.',
+        },
+        type: 'problem',
+        schema: [{ type: 'array', items: { type: 'object', properties: { pattern: { type: 'string' }, message: { type: 'string' } }, required: ['pattern', 'message'], additionalProperties: false } }],
+        messages: { banned: '{{message}}' },
+      },
+      create(context) {
+        const bans = (context.options[0] ?? []).map(({ pattern, message }) => ({ pattern: new RegExp(pattern, 'u'), message }));
+        const sourceCode = context.sourceCode;
+        const isGlobalRequire = callee => {
+          const reference = sourceCode.getScope(callee).references.find(candidate => candidate.identifier === callee);
+          const variable = reference?.resolved;
+          return !variable || (variable.scope.type === 'global' && variable.defs.length === 0);
+        };
+        return {
+          CallExpression(node) {
+            if (node.callee.type !== 'Identifier' || node.callee.name !== 'require') return;
+            const name = staticModuleName(node.arguments[0]);
+            if (typeof name !== 'string') return;
+            const ban = bans.find(({ pattern }) => pattern.test(name));
+            if (ban && isGlobalRequire(node.callee)) context.report({ node, messageId: 'banned', data: { message: ban.message } });
+          },
+        };
+      },
+    },
     'effect-runner-at-entry': {
       meta: {
         docs: {

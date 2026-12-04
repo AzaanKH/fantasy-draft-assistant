@@ -33,23 +33,30 @@ const effectOwners = [
   'scripts/src/season-review/inputs.ts',
 ];
 
-/** no-restricted-syntax entries for dynamic import() and require() of modules matching an esquery regex literal. */
-const dynamicModuleBan = (pattern, message) => [
-  `ImportExpression[source.value=${pattern}]`,
-  `ImportExpression[source.expressions.length=0][source.quasis.0.value.cooked=${pattern}]`,
-  `CallExpression[callee.name='require'][arguments.0.value=${pattern}]`,
-  `CallExpression[callee.name='require'][arguments.0.expressions.length=0][arguments.0.quasis.0.value.cooked=${pattern}]`,
-].map(selector => ({ selector, message }));
+/**
+ * no-restricted-syntax entries for dynamic import() of modules matching `pattern`, plus the
+ * agent/no-banned-require option, which checks require() through scope analysis.
+ */
+const dynamicModuleBan = (pattern, message) => {
+  const literal = `/${pattern.replaceAll('/', '\\x2f')}/`;
+  return {
+    syntax: [
+      `ImportExpression[source.value=${literal}]`,
+      `ImportExpression[source.expressions.length=0][source.quasis.0.value.cooked=${literal}]`,
+    ].map(selector => ({ selector, message })),
+    require: { pattern, message },
+  };
+};
 
 const effectImportBan = { group: ['effect', 'effect/*'], message: effectBoundaryMessage };
-const effectDynamicImportBan = dynamicModuleBan('/^effect($|\\x2f)/', effectBoundaryMessage);
+const effectDynamicImportBan = dynamicModuleBan('^effect($|/)', effectBoundaryMessage);
 const animationLibraryMessage = 'No animation library. Use CSS transitions with the motion tokens (--motion-duration-*, --motion-ease-*) from the design system.';
 const animationLibraryBan = {
   // Anchored so local modules such as @/components/motion stay allowed.
   regex: '^(motion|framer-motion|react-spring|gsap)(/.*)?$|^@react-spring/',
   message: animationLibraryMessage,
 };
-const animationDynamicImportBan = dynamicModuleBan('/^(motion|framer-motion|react-spring|gsap)(\\x2f.*)?$|^@react-spring\\x2f/', animationLibraryMessage);
+const animationDynamicImportBan = dynamicModuleBan('^(motion|framer-motion|react-spring|gsap)(/.*)?$|^@react-spring/', animationLibraryMessage);
 const uiSource = '{web-app,extension}/src/**/*.{ts,tsx,js,mjs,cjs}';
 
 /** The only non-test files that may run an Effect; everything else returns Effects to these entry points. */
@@ -119,7 +126,8 @@ export default tseslint.config(
     ignores: effectOwners,
     rules: {
       'no-restricted-imports': ['error', { patterns: [effectImportBan] }],
-      'no-restricted-syntax': ['error', ...draftOrderRules, ...effectDynamicImportBan],
+      'no-restricted-syntax': ['error', ...draftOrderRules, ...effectDynamicImportBan.syntax],
+      'agent/no-banned-require': ['error', [effectDynamicImportBan.require]],
     },
   },
   {
@@ -128,7 +136,8 @@ export default tseslint.config(
     files: [uiSource],
     rules: {
       'no-restricted-imports': ['error', { patterns: [animationLibraryBan] }],
-      'no-restricted-syntax': ['error', ...draftOrderRules, ...animationDynamicImportBan],
+      'no-restricted-syntax': ['error', ...draftOrderRules, ...animationDynamicImportBan.syntax],
+      'agent/no-banned-require': ['error', [animationDynamicImportBan.require]],
     },
   },
   {
@@ -136,7 +145,8 @@ export default tseslint.config(
     ignores: effectOwners,
     rules: {
       'no-restricted-imports': ['error', { patterns: [effectImportBan, animationLibraryBan] }],
-      'no-restricted-syntax': ['error', ...draftOrderRules, ...effectDynamicImportBan, ...animationDynamicImportBan],
+      'no-restricted-syntax': ['error', ...draftOrderRules, ...effectDynamicImportBan.syntax, ...animationDynamicImportBan.syntax],
+      'agent/no-banned-require': ['error', [effectDynamicImportBan.require, animationDynamicImportBan.require]],
     },
   },
   {
