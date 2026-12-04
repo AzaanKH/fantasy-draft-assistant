@@ -85,16 +85,17 @@ export const REAL_PROVIDER_REHEARSAL_EXERCISES = {
 export type RealProviderRehearsalExercise = keyof typeof REAL_PROVIDER_REHEARSAL_EXERCISES;
 export const realProviderRehearsalExercises = Object.keys(REAL_PROVIDER_REHEARSAL_EXERCISES) as RealProviderRehearsalExercise[];
 
+const nonBlankString = Schema.String.check(Schema.makeFilter((value: string) => value.trim().length > 0 || 'must not be blank'));
 const rehearsalExerciseRecord = Schema.Struct({
   result: Schema.Literals(['passed', 'failed']),
   /** What was observed, such as the summary text, slot numbers or a screenshot path under data/rehearsal-evidence/. */
-  evidence: Schema.NonEmptyString,
+  evidence: nonBlankString,
 });
 const realProviderRehearsalPass = Schema.Struct({
   status: Schema.Literal('passed'),
   completedAt: Schema.String,
   /** The entry points actually exercised, such as the web app draft room or the extension side panel. */
-  entryPoints: Schema.NonEmptyArray(Schema.NonEmptyString),
+  entryPoints: Schema.NonEmptyArray(nonBlankString),
   exercises: Schema.Struct(Object.fromEntries(realProviderRehearsalExercises.map(key => [key, rehearsalExerciseRecord])) as
     Record<RealProviderRehearsalExercise, typeof rehearsalExerciseRecord>),
   notes: Schema.optional(Schema.String),

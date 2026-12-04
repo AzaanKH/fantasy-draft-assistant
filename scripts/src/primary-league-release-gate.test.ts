@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { decodeRealProviderRehearsalPass, realProviderRehearsalExercises } from './script-file-schemas.js';
 import {
   RELEASE_CHECKS,
-  buildPrimaryLeagueReleaseGateReport, runReleaseCommand,
+  buildPrimaryLeagueReleaseGateReport, realProviderRehearsalProblems, runReleaseCommand,
   type ReleaseCheckOutcome,
 } from './primary-league-release-gate.js';
 
@@ -157,6 +157,14 @@ describe('Primary League release gate report', () => {
       expect(() => decodeRealProviderRehearsalPass(recordedPass(undefined, [key])), key).toThrow(key);
     }
     expect(() => decodeRealProviderRehearsalPass({ ...recordedPass(), exercises: { ...recordedPass().exercises, reconciliation: { result: 'passed', evidence: '' } } })).toThrow();
+  });
+
+  it.each(['', ' ', '\t\n '])('rejects blank rehearsal evidence and entry points %j', blank => {
+    expect(() => decodeRealProviderRehearsalPass({ ...recordedPass(), exercises: { ...recordedPass().exercises, reconciliation: { result: 'passed', evidence: blank } } })).toThrow('blank');
+    expect(() => decodeRealProviderRehearsalPass({ ...recordedPass(), entryPoints: [blank] })).toThrow('blank');
+    expect(() => decodeRealProviderRehearsalPass({ ...recordedPass(), entryPoints: ['web app draft room', blank] })).toThrow('blank');
+    const record = { ...recordedPass(), exercises: { ...recordedPass().exercises, reconciliation: { result: 'passed', evidence: blank } } };
+    expect(realProviderRehearsalProblems(record, Date.now()).join(' ')).toContain('reconciliation');
   });
 
   it.each([null, undefined, {}, [], 'unparseable JSON',
