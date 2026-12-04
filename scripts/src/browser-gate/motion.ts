@@ -17,6 +17,13 @@ export const PROBE_SAFE_UNITS: ReadonlySet<string> = new Set([
 ]);
 /** CSS-wide keywords resolve against the probe's place in the cascade (inherit reads <html>), not the target's. */
 export const CSS_WIDE_KEYWORD = /(?:^|[\s,(])(?:inherit|initial|unset|revert-layer|revert)(?![\w-])/i;
+/**
+ * Functions that read the target element itself and can yield a length, so the probe would compute them from its own
+ * attributes, place in the tree or custom properties: attr(), sibling-index(), sibling-count(), if() (its style()
+ * queries), inherit(), container-progress() and custom functions (--name(), whose bodies read the caller's var()s).
+ * env() reads only the document, so it resolves on the probe as on the target.
+ */
+export const TARGET_FUNCTION = /(?<![\w-])(?:attr|sibling-index|sibling-count|if|inherit|container-progress|--[\w-]+)\(/i;
 /** Colour calls and hex colours may hold % and angles; they carry no geometry, so the unit scan skips them. */
 export const COLOUR_CALL = /\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color|color-mix|light-dark)\([^()]*\)/gi;
 export const HEX_COLOUR = /#[0-9a-f]+/gi;
@@ -25,10 +32,11 @@ export const DIMENSION = /(?:\d*\.)?\d+(?:e[-+]?\d+)?([a-z]+|%)/gi;
 
 /**
  * Whether a shadow value (custom properties already substituted) needs the target's own context to resolve: a
- * CSS-wide keyword, or a unit outside PROBE_SAFE_UNITS. The recorder marks such a value unresolved, which fails.
+ * CSS-wide keyword, a TARGET_FUNCTION, or a unit outside PROBE_SAFE_UNITS. The recorder marks such a value unresolved,
+ * which fails.
  */
 export function shadowNeedsTargetContext(value: string): boolean {
-  if (CSS_WIDE_KEYWORD.test(value)) return true;
+  if (CSS_WIDE_KEYWORD.test(value) || TARGET_FUNCTION.test(value)) return true;
   let stripped = value.replace(HEX_COLOUR, ' ');
   for (let previous = ''; previous !== stripped;) {
     previous = stripped;
@@ -61,16 +69,17 @@ export const MOTION_RECORDER = `(() => {
   // Shadow lengths written in rem, em, calc(), var() and the like hide how far a shadow travels, and WAAPI keeps its
   // keyframes as written. So each shadow keyframe is resolved to its computed px value: custom properties from the
   // target, then a hidden probe with the target's font size computes the rest. A value the probe cannot compute as the
-  // target would (a CSS-wide keyword, or a unit outside PROBE_SAFE_UNITS: lh, %, cq*, ex, ...) and anything else that
-  // cannot be resolved is recorded as unresolved(...), which the gate fails. needsTargetContext mirrors
-  // shadowNeedsTargetContext with the same patterns.
+  // target would (a CSS-wide keyword, a function that reads the target such as attr(), or a unit outside
+  // PROBE_SAFE_UNITS: lh, %, cq*, ex, ...) and anything else that cannot be resolved is recorded as unresolved(...),
+  // which the gate fails. needsTargetContext mirrors shadowNeedsTargetContext with the same patterns.
   const cssWide = ${String(CSS_WIDE_KEYWORD)};
+  const targetFunction = ${String(TARGET_FUNCTION)};
   const colourCall = ${String(COLOUR_CALL)};
   const hexColour = ${String(HEX_COLOUR)};
   const dimension = ${String(DIMENSION)};
   const safeUnits = new Set(${JSON.stringify([...PROBE_SAFE_UNITS])});
   const needsTargetContext = (value) => {
-    if (cssWide.test(value)) return true;
+    if (cssWide.test(value) || targetFunction.test(value)) return true;
     let stripped = value.replace(hexColour, ' ');
     for (let previous = ''; previous !== stripped;) { previous = stripped; stripped = stripped.replace(colourCall, ' '); }
     return [...stripped.matchAll(dimension)].some(([, unit]) => !safeUnits.has(unit.toLowerCase()));

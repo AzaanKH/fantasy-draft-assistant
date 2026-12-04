@@ -102,6 +102,18 @@ describe('shadow values the probe cannot resolve as the target would', () => {
     }
   });
 
+  it('fails closed on attr(), alone or inside calc(), whatever its case', () => {
+    for (const value of ['0 attr(data-offset px, 0) 0 red', '0 calc(attr(data-offset px, 0) + 1px) 0 red', '0 calc(2 * ATTR(data-offset px)) 0 red', '0 0 0 2px red, 0 attr(data-y px) 0 red']) {
+      expect(shadowNeedsTargetContext(value), value).toBe(true);
+    }
+  });
+
+  it('fails closed on the other functions that read the target: sibling-index(), if(), inherit(), custom functions', () => {
+    for (const value of ['0 calc(sibling-index() * 4px) 0 red', '0 calc(sibling-count() * 1px) 0 red', '0 if(style(--lifted: 1): 8px; else: 0px) 0 red', '0 inherit(--y, 0px) 0 red', '0 container-progress(width from 0px to 100px) 0 red', '0 --lift(2) 0 red']) {
+      expect(shadowNeedsTargetContext(value), value).toBe(true);
+    }
+  });
+
   it('resolves the units the probe shares with the target, and ignores % and angles inside colours', () => {
     const safe = [
       '0 0 0 2px red',
@@ -115,6 +127,7 @@ describe('shadow values the probe cannot resolve as the target would', () => {
       '0 1px 2px rgb(0 0 0 / 5%)',
       '0 0 0 2px color-mix(in oklab, oklch(70% 0.1 250deg) 50%, transparent)',
       '0 0 0 2px light-dark(hsl(210 40% 50%), rgb(0 0 0 / 10%))',
+      '0 env(safe-area-inset-top, 0px) 0 red',
       'none',
     ];
     for (const value of safe) expect(shadowNeedsTargetContext(value), value).toBe(false);
@@ -126,7 +139,7 @@ describe('shadow values the probe cannot resolve as the target would', () => {
     expect(start).toBeGreaterThan(0);
     expect(MOTION_RECORDER).toContain('needsTargetContext(value)) return unresolved');
     const inPage = runInNewContext(`${MOTION_RECORDER.slice(start, end)}; needsTargetContext`) as (value: string) => boolean;
-    for (const value of ['0 0.05lh 0 red', '0 10% 0 red', '0 2cqi 0 red', 'inherit', 'revert-layer', '0 0 0 0.125rem red', '0 1px 2px rgb(0 0 0 / 5%)', '0 0.1em 0 oklch(62.3% 0.2 259)']) {
+    for (const value of ['0 0.05lh 0 red', '0 10% 0 red', '0 2cqi 0 red', 'inherit', 'revert-layer', '0 attr(data-offset px, 0) 0 red', '0 calc(attr(data-offset px, 0) + 1px) 0 red', '0 calc(sibling-index() * 4px) 0 red', '0 --lift(2) 0 red', '0 env(safe-area-inset-top, 0px) 0 red', '0 0 0 0.125rem red', '0 1px 2px rgb(0 0 0 / 5%)', '0 0.1em 0 oklch(62.3% 0.2 259)']) {
       expect(inPage(value), value).toBe(shadowNeedsTargetContext(value));
     }
   });
