@@ -38,7 +38,7 @@ describe('lint baseline growth', () => {
   });
 
   it('fails a PR that grows the baseline and passes one that shrinks it', async () => {
-    const { root, commit } = await repository();
+    const { root, git, commit } = await repository();
     const base = await commit({ 'x.ts': entry('agent/no-json-cast', a) }, 'base');
     const grown = await commit({ 'x.ts': entry('agent/no-json-cast', a, b) }, 'grow');
     await expect(checkLintBaselineGrowth(['--base', base, '--head', grown], { root })).rejects.toThrow('grew by 1 occurrence, for example agent/no-json-cast in x.ts');
@@ -50,7 +50,34 @@ describe('lint baseline growth', () => {
     const event = path.join(root, '..', `${path.basename(root)}-event.json`);
     temporaryRoots.push(event);
     await writeFile(event, JSON.stringify({ pull_request: { base: { sha: base }, head: { sha: grown } } }));
+    git('checkout', '-q', '--detach', grown);
     await expect(checkLintBaselineGrowth([], { root, env: { GITHUB_EVENT_NAME: 'pull_request', GITHUB_EVENT_PATH: event } })).rejects.toThrow('grew by 1');
+  });
+
+  it('fails a stale PR whose merge commit restores an allowance main already removed', async () => {
+    const { root, git, commit } = await repository();
+    await commit({ 'x.ts': entry('agent/no-json-cast', a, b) }, 'both allowances');
+    git('branch', 'stale-pr');
+    const main = await commit({ 'x.ts': entry('agent/no-json-cast', a) }, 'main removes b');
+    git('checkout', '-q', 'stale-pr');
+    await writeFile(path.join(root, 'other.ts'), 'export {};\n');
+    git('add', '.'); git('commit', '-qm', 'unrelated PR work');
+    const prHead = git('rev-parse', 'HEAD');
+    // GitHub's merge ref: the PR merged into current main, here resolving to the PR's stale baseline.
+    git('checkout', '-q', '--detach', main);
+    git('merge', '-q', '--no-ff', '-s', 'ours', '--no-commit', prHead);
+    git('checkout', prHead, '--', 'eslint-baseline.json', 'other.ts');
+    git('commit', '-qm', 'merge PR');
+    expect(git('show', 'HEAD:eslint-baseline.json')).toContain(b);
+    // The merge-base view sees no growth, which is how the stale allowance slipped through.
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    expect(await checkLintBaselineGrowth(['--base', main, '--head', prHead], { root })).toBe(0);
+    const event = path.join(root, '..', `${path.basename(root)}-stale-event.json`);
+    temporaryRoots.push(event);
+    await writeFile(event, JSON.stringify({ pull_request: { base: { sha: main }, head: { sha: prHead } } }));
+    await expect(checkLintBaselineGrowth([], { root, env: { GITHUB_EVENT_NAME: 'pull_request', GITHUB_EVENT_PATH: event } }))
+      .rejects.toThrow('grew by 1 occurrence, for example agent/no-json-cast in x.ts');
+    log.mockRestore();
   });
 
   it('treats a base without a baseline file as empty', async () => {

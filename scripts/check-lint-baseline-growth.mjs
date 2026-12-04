@@ -46,11 +46,14 @@ export async function checkLintBaselineGrowth(args = process.argv.slice(2), { ro
     if (args[index] === '--base') base = args[index + 1];
     else head = args[index + 1];
   }
+  // A pull_request run checks out the PR merge commit, which is what would land on main. Compare it with the
+  // event's base commit directly: a merge-base comparison lets a stale PR restore an allowance main already removed.
+  let direct = false;
   if (!base && !head && env.GITHUB_EVENT_NAME === 'pull_request') {
     const event = JSON.parse(await readFile(env.GITHUB_EVENT_PATH, 'utf8'));
     base = event.pull_request?.base?.sha;
-    head = event.pull_request?.head?.sha;
-    if (!base || !head) throw new Error('PR event is missing base/head commits.');
+    if (!base) throw new Error('PR event is missing the base commit.');
+    direct = true;
   }
   if (!base) {
     if (head) throw new Error('Supply --base <commit> with --head.');
@@ -60,9 +63,12 @@ export async function checkLintBaselineGrowth(args = process.argv.slice(2), { ro
   head ??= 'HEAD';
   let ancestor;
   try {
-    ancestor = execFileSync('git', ['merge-base', base, head], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+    ancestor = execFileSync('git', direct ? ['rev-parse', '--verify', `${base}^{commit}`] : ['merge-base', base, head],
+      { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
   } catch {
-    throw new Error('Cannot compare base/head. Fetch both commits and their merge-base history, then retry.');
+    throw new Error(direct
+      ? `Cannot find the PR base commit ${base}. Check out with full history (fetch-depth: 0), then retry.`
+      : 'Cannot compare base/head. Fetch both commits and their merge-base history, then retry.');
   }
   const added = baselineGrowth(baselineAt({ root, commit: ancestor }), baselineAt({ root, commit: head }));
   if (added.length) {
