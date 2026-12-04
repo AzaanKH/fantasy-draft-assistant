@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { COMMANDS } from '../cli/src/commands.ts';
 import { catalogMetadata, catalogRetentionMetadata, catalogDataClassification } from '../shared/src/catalog/manifest.ts';
 import agentRules, { baselineRuleIds } from './agent-lint-rules.mjs';
-import { documentationSections, generateDocs, generatedNotice, renderGeneratedFile } from './generate-docs.mjs';
+import { documentationSections, generateDocs, generatedNotice, headingAnchors, markdownLinkFailures, renderGeneratedFile } from './generate-docs.mjs';
 
 const projectRoot = path.resolve(import.meta.dirname, '..');
 const temporaryRoots = [];
@@ -128,5 +128,78 @@ describe('whole generated reference files', () => {
 
   it('checks that the committed reference files are current', async () => {
     expect(await generateDocs({ check: true })).toEqual([]);
+  });
+});
+
+describe('markdown link check', () => {
+  async function tree(files) {
+    const root = await mkdtemp(path.join(tmpdir(), 'draft-links-'));
+    temporaryRoots.push(root);
+    for (const [file, content] of Object.entries(files)) {
+      await mkdir(path.dirname(path.join(root, file)), { recursive: true });
+      await writeFile(path.join(root, file), content);
+    }
+    return root;
+  }
+
+  it('slugs headings the way GitHub does, numbering duplicates', () => {
+    const anchors = headingAnchors([
+      '# Draft Prep: `pnpm draft` (Week 1)',
+      '## Draft Prep: `pnpm draft` (Week 1)',
+      '### [Linked](x.md) *heading* — 2026_11',
+      'Setext heading',
+      '---',
+      '```',
+      '# not a heading',
+      '```',
+      '<a id="custom-anchor"></a>',
+    ].join('\n'));
+    expect([...anchors]).toEqual(['draft-prep-pnpm-draft-week-1', 'draft-prep-pnpm-draft-week-1-1', 'linked-heading--2026_11', 'setext-heading', 'custom-anchor']);
+  });
+
+  it('accepts relative files, directories, images, anchors, and external links', async () => {
+    const root = await tree({
+      'README.md': [
+        '# Top',
+        '[guide](docs/guide.md#second-part) [self](#top) [dir](docs/) ![shot](docs/shot.png "title")',
+        '[![badge](docs/shot.png)](docs/guide.md) [web](https://example.com/x.md) [mail](mailto:a@b.c)',
+        '[spaced](<docs/a file.md>) [encoded](docs/a%20file.md)',
+        '`[code](missing.md)`',
+        '[ref]: docs/guide.md',
+      ].join('\n'),
+      'docs/guide.md': '# Guide\n\n## Second part\n',
+      'docs/a file.md': 'text\n',
+      'docs/shot.png': '',
+    });
+    expect(await markdownLinkFailures({ root, files: ['README.md', 'docs/guide.md'] })).toEqual([]);
+  });
+
+  it('names the file, line, and target of every broken link', async () => {
+    const root = await tree({
+      'docs/guide.md': [
+        '# Guide',
+        '',
+        'See [gone](../gone.md) and ![missing](./missing.png).',
+        '[bad heading](../README.md#nowhere) [bad self](#guide-1)',
+        '```md',
+        '[inside a fence](ignored.md)',
+        '```',
+        '[outside](../../outside.md)',
+        '[ref]: ./also-gone.md',
+      ].join('\n'),
+      'README.md': '# Readme\n',
+    });
+    expect(await markdownLinkFailures({ root, files: ['docs/guide.md'] })).toEqual([
+      'docs/guide.md:3: ../gone.md names a missing file',
+      'docs/guide.md:3: ./missing.png names a missing file',
+      'docs/guide.md:4: ../README.md#nowhere names a missing heading',
+      'docs/guide.md:4: #guide-1 names a missing heading',
+      'docs/guide.md:8: ../../outside.md points outside the repository',
+      'docs/guide.md:9: ./also-gone.md names a missing file',
+    ]);
+  });
+
+  it('finds no broken links in the tracked markdown files', async () => {
+    expect(await markdownLinkFailures()).toEqual([]);
   });
 });

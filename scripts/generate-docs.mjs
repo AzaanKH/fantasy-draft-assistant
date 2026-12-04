@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { COMMANDS } from '../cli/src/commands.ts';
@@ -7,6 +7,7 @@ import agentRules, { baselineRuleIds } from './agent-lint-rules.mjs';
 import eslintConfig from '../eslint.config.js';
 import { jsonAllowances, referenceImages, goldenSnapshots, sourceAssets, maxTrackedBytes } from './check-tracked-data.mjs';
 import { maxPrFiles } from './check-pr-size.mjs';
+import { trackedFiles } from './tracked-files.mjs';
 
 const projectRoot = path.resolve(import.meta.dirname, '..');
 const cell = value => String(value).replaceAll('|', '\\|').replaceAll('\n', ' ');
@@ -93,11 +94,131 @@ export async function generateDocs({ root = projectRoot, check = false, sections
   return changed.map(update => update.file);
 }
 
+const fencePattern = /^ {0,3}(`{3,}|~{3,})/;
+const linkPattern = /!?\[((?:[^[\]\\]|\\.|\[(?:[^[\]\\]|\\.)*\])*)\]\(\s*(<[^>\n]*>|[^\s()]*(?:\([^\s()]*\)[^\s()]*)*)(?:\s+(?:"[^"]*"|'[^']*'|\([^)]*\)))?\s*\)/g;
+const definitionPattern = /^ {0,3}\[[^\]]+\]:\s*(<[^>\n]*>|\S+)/;
+
+/** Lines outside fenced code blocks, with inline code spans blanked so their contents are not parsed. */
+function proseLines(text) {
+  const lines = [];
+  let fence = null;
+  text.split('\n').forEach((line, index) => {
+    const opener = line.match(fencePattern);
+    if (fence) {
+      if (opener && opener[1][0] === fence[0] && opener[1].length >= fence.length && !line.slice(opener[0].length).trim()) fence = null;
+      return;
+    }
+    if (opener) {
+      fence = opener[1];
+      return;
+    }
+    lines.push({ number: index + 1, raw: line, text: line.replace(/(`+)(?:(?!\1)[\s\S])+?\1/g, span => ' '.repeat(span.length)) });
+  });
+  return lines;
+}
+
+/** GitHub's heading anchor: rendered text, lowercased, punctuation dropped, spaces to hyphens, duplicates numbered. */
+export function headingAnchors(text) {
+  const anchors = new Set();
+  const counts = new Map();
+  const add = heading => {
+    const base = heading
+      .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
+      .replace(/<[^>]+>/g, '')
+      .replace(/[*`]/g, '')
+      .trim()
+      .toLowerCase()
+      .replace(/[^\p{L}\p{M}\p{N}\p{Pc} -]/gu, '')
+      .replace(/ /g, '-');
+    const seen = counts.get(base) ?? 0;
+    counts.set(base, seen + 1);
+    anchors.add(seen ? `${base}-${seen}` : base);
+  };
+  const lines = proseLines(text);
+  lines.forEach((line, index) => {
+    const atx = line.raw.match(/^ {0,3}#{1,6}(?:\s+(.*?))?(?:\s+#+)?\s*$/);
+    if (atx) return add(atx[1] ?? '');
+    const previous = lines[index - 1];
+    if (/^ {0,3}(=+|-+)\s*$/.test(line.text) && previous?.number === line.number - 1 && previous.raw.trim() &&
+        !/^ {0,3}(#|>|[-*+]\s|\d+[.)]\s|\|)/.test(previous.raw)) add(previous.raw.trim());
+    for (const match of line.text.matchAll(/<a\s[^>]*\b(?:name|id)=["']([^"']+)["']/gi)) anchors.add(match[1]);
+  });
+  return anchors;
+}
+
+function linkTargets(line) {
+  const targets = [];
+  const scan = text => {
+    for (const match of text.matchAll(linkPattern)) {
+      targets.push(match[2]);
+      scan(match[1]);
+    }
+  };
+  scan(line);
+  const definition = line.match(definitionPattern);
+  if (definition) targets.push(definition[1]);
+  return targets.map(target => target.replace(/^<(.*)>$/, '$1'));
+}
+
+const isExternal = target => /^[a-z][a-z0-9+.-]*:/i.test(target) || target.startsWith('//');
+
+/** Every relative markdown link or image in `files` (repo-relative paths) that names a missing file or heading. */
+export async function markdownLinkFailures({ root = projectRoot, files } = {}) {
+  const sources = files ?? (await trackedFiles(root)).map(file => file.path)
+    .filter(file => file.endsWith('.md') && !file.split('/').includes('node_modules'));
+  const texts = new Map();
+  const read = async file => {
+    if (!texts.has(file)) texts.set(file, readFile(path.join(root, file), 'utf8').catch(() => null));
+    return texts.get(file);
+  };
+  const failures = [];
+  for (const file of sources) {
+    const text = await read(file);
+    for (const line of proseLines(text ?? '')) {
+      for (const target of linkTargets(line.text)) {
+        if (!target || isExternal(target)) continue;
+        const hash = target.indexOf('#');
+        const rawPath = hash === -1 ? target : target.slice(0, hash);
+        const anchor = hash === -1 ? null : decodeURIComponent(target.slice(hash + 1));
+        let decodedPath;
+        try {
+          decodedPath = decodeURIComponent(rawPath.split('?')[0]);
+        } catch {
+          decodedPath = rawPath;
+        }
+        const resolved = decodedPath
+          ? path.relative(root, decodedPath.startsWith('/') ? path.join(root, decodedPath) : path.resolve(root, path.dirname(file), decodedPath))
+          : file;
+        const where = `${file}:${line.number}`;
+        if (resolved.startsWith('..') || path.isAbsolute(resolved)) {
+          failures.push(`${where}: ${target} points outside the repository`);
+          continue;
+        }
+        const info = await stat(path.join(root, resolved)).catch(() => null);
+        if (!info) {
+          failures.push(`${where}: ${target} names a missing file`);
+          continue;
+        }
+        if (anchor && info.isFile() && resolved.endsWith('.md') && !headingAnchors(await read(resolved) ?? '').has(anchor.toLowerCase())) {
+          failures.push(`${where}: ${target} names a missing heading`);
+        }
+      }
+    }
+  }
+  return failures;
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
     if (process.argv.slice(2).some(argument => argument !== '--check')) throw new Error('Usage: pnpm docs:generate [--check]');
-    const changed = await generateDocs({ check: process.argv.includes('--check') });
+    const check = process.argv.includes('--check');
+    const changed = await generateDocs({ check });
     console.log(changed.length ? `Generated ${changed.join(', ')}.` : 'Generated documentation is current.');
+    if (check) {
+      const broken = await markdownLinkFailures();
+      if (broken.length) throw new Error(`Broken markdown links:\n${broken.join('\n')}\nFix or remove each link.`);
+      console.log('Markdown links resolve.');
+    }
   } catch (error) {
     console.error(error.message);
     process.exitCode = 1;
