@@ -199,6 +199,50 @@ describe('markdown link check', () => {
     ]);
   });
 
+  it('ignores links in HTML comments and indented code blocks', async () => {
+    const root = await tree({
+      'README.md': [
+        '# Top',
+        '<!-- [commented](gone.md) -->',
+        '<!--',
+        '[multi-line comment](gone.md)',
+        '-->',
+        'Kept `<!--` literal [real](docs/guide.md).',
+        '',
+        '    [indented code](gone.md)',
+        '',
+        '- list item',
+        '',
+        '    [list continuation](docs/guide.md)',
+        '',
+        'Paragraph',
+        '    [lazy continuation](docs/guide.md)',
+      ].join('\n'),
+      'docs/guide.md': '# Guide\n',
+    });
+    expect(await markdownLinkFailures({ root, files: ['README.md'] })).toEqual([]);
+  });
+
+  it('checks links split across lines and reports the line they start on', async () => {
+    const root = await tree({
+      'README.md': ['# Top', '', 'See [a link', 'that wraps](gone.md) and [another](', '  also-gone.md "title', 'continues") here.'].join('\n'),
+    });
+    expect(await markdownLinkFailures({ root, files: ['README.md'] })).toEqual([
+      'README.md:3: gone.md names a missing file',
+      'README.md:4: also-gone.md names a missing file',
+    ]);
+  });
+
+  it('reports a malformed percent escape in a fragment and keeps checking', async () => {
+    const root = await tree({
+      'README.md': ['# Top', '[bad](#bad%zzescape)', '[gone](gone.md)'].join('\n'),
+    });
+    expect(await markdownLinkFailures({ root, files: ['README.md'] })).toEqual([
+      'README.md:2: #bad%zzescape has a malformed percent escape in its fragment',
+      'README.md:3: gone.md names a missing file',
+    ]);
+  });
+
   it('finds no broken links in the tracked markdown files', async () => {
     expect(await markdownLinkFailures()).toEqual([]);
   });

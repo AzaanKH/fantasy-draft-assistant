@@ -98,22 +98,80 @@ const fencePattern = /^ {0,3}(`{3,}|~{3,})/;
 const linkPattern = /!?\[((?:[^[\]\\]|\\.|\[(?:[^[\]\\]|\\.)*\])*)\]\(\s*(<[^>\n]*>|[^\s()]*(?:\([^\s()]*\)[^\s()]*)*)(?:\s+(?:"[^"]*"|'[^']*'|\([^)]*\)))?\s*\)/g;
 const definitionPattern = /^ {0,3}\[[^\]]+\]:\s*(<[^>\n]*>|\S+)/;
 
-/** Lines outside fenced code blocks, with inline code spans blanked so their contents are not parsed. */
+const listMarkerPattern = /^( *)([-*+]|\d{1,9}[.)])( {1,4}|$)/;
+const indentWidth = line => {
+  let width = 0;
+  for (const character of line) {
+    if (character === ' ') width += 1;
+    else if (character === '\t') width += 4 - width % 4;
+    else break;
+  }
+  return width;
+};
+/** Blank inline code spans, keeping length and newlines so offsets and line numbers hold. */
+const blankCodeSpans = text => text.replace(/(`+)(?:(?!\1)[\s\S])+?\1/g, span => span.replace(/[^\n]/g, ' '));
+
+/**
+ * Prose lines: outside fenced and indented code blocks and HTML comments, with inline code
+ * spans blanked (across the lines of a paragraph) so their contents are not parsed.
+ * Consecutive non-blank lines share a `paragraph` id so links split across lines resolve.
+ */
 function proseLines(text) {
   const lines = [];
   let fence = null;
-  text.split('\n').forEach((line, index) => {
-    const opener = line.match(fencePattern);
-    if (fence) {
-      if (opener && opener[1][0] === fence[0] && opener[1].length >= fence.length && !line.slice(opener[0].length).trim()) fence = null;
-      return;
+  let inComment = false;
+  let listIndent = 0;
+  let previous = 'blank';
+  let paragraph = 0;
+  text.split('\n').forEach((raw, index) => {
+    const blank = !raw.trim();
+    if (!inComment) {
+      const opener = raw.match(fencePattern);
+      if (fence) {
+        if (opener && opener[1][0] === fence[0] && opener[1].length >= fence.length && !raw.slice(opener[0].length).trim()) fence = null;
+        previous = 'code';
+        return;
+      }
+      if (opener) {
+        fence = opener[1];
+        previous = 'code';
+        return;
+      }
+      const indent = indentWidth(raw);
+      const marker = raw.match(listMarkerPattern);
+      if (!blank && indent >= listIndent + 4 && previous !== 'prose' && !(marker && indent < listIndent + 4)) {
+        previous = 'code';
+        return;
+      }
+      if (marker && marker[1].length < listIndent + 4) listIndent = marker[1].length + marker[2].length + Math.max(marker[3].length, 1);
+      else if (!blank && previous !== 'prose' && indent < listIndent) listIndent = 0;
     }
-    if (opener) {
-      fence = opener[1];
-      return;
+    // HTML comments, which may span lines; code spans may hide a literal <!--.
+    let visible = '';
+    let rest = raw;
+    while (rest) {
+      if (inComment) {
+        const close = rest.indexOf('-->');
+        if (close === -1) { visible += ' '.repeat(rest.length); rest = ''; break; }
+        visible += ' '.repeat(close + 3);
+        rest = rest.slice(close + 3);
+        inComment = false;
+        continue;
+      }
+      const open = blankCodeSpans(rest).indexOf('<!--');
+      if (open === -1) { visible += rest; rest = ''; break; }
+      visible += rest.slice(0, open);
+      rest = rest.slice(open);
+      inComment = true;
     }
-    lines.push({ number: index + 1, raw: line, text: line.replace(/(`+)(?:(?!\1)[\s\S])+?\1/g, span => ' '.repeat(span.length)) });
+    const prose = !blank && visible.trim() !== '';
+    if (prose && previous !== 'prose') paragraph += 1;
+    previous = blank ? 'blank' : prose ? 'prose' : previous;
+    if (prose) lines.push({ number: index + 1, raw, text: visible, paragraph });
   });
+  for (const group of Object.values(Object.groupBy(lines, line => line.paragraph))) {
+    blankCodeSpans(group.map(line => line.text).join('\n')).split('\n').forEach((text, index) => { group[index].text = text; });
+  }
   return lines;
 }
 
@@ -146,18 +204,30 @@ export function headingAnchors(text) {
   return anchors;
 }
 
-function linkTargets(line) {
+/** Link and image targets in a paragraph's lines, with the line each starts on. */
+function linkTargets(lines) {
+  const text = lines.map(line => line.text).join('\n');
+  const starts = [];
+  let offset = 0;
+  for (const line of lines) {
+    starts.push(offset);
+    offset += line.text.length + 1;
+  }
+  const lineAt = position => lines[starts.findLastIndex(start => start <= position)].number;
   const targets = [];
-  const scan = text => {
-    for (const match of text.matchAll(linkPattern)) {
-      targets.push(match[2]);
-      scan(match[1]);
+  const scan = (part, base) => {
+    for (const match of part.matchAll(linkPattern)) {
+      targets.push({ offset: base + match.index, target: match[2] });
+      scan(match[1], base + match.index + 1);
     }
   };
-  scan(line);
-  const definition = line.match(definitionPattern);
-  if (definition) targets.push(definition[1]);
-  return targets.map(target => target.replace(/^<(.*)>$/, '$1'));
+  scan(text, 0);
+  lines.forEach((line, index) => {
+    const definition = line.text.match(definitionPattern);
+    if (definition) targets.push({ offset: starts[index], target: definition[1] });
+  });
+  return targets.sort((a, b) => a.offset - b.offset)
+    .map(({ offset: position, target }) => ({ line: lineAt(position), target: target.replace(/^<(.*)>$/, '$1') }));
 }
 
 const isExternal = target => /^[a-z][a-z0-9+.-]*:/i.test(target) || target.startsWith('//');
@@ -174,12 +244,21 @@ export async function markdownLinkFailures({ root = projectRoot, files } = {}) {
   const failures = [];
   for (const file of sources) {
     const text = await read(file);
-    for (const line of proseLines(text ?? '')) {
-      for (const target of linkTargets(line.text)) {
+    for (const paragraph of Object.values(Object.groupBy(proseLines(text ?? ''), line => line.paragraph))) {
+      for (const { line: lineNumber, target } of linkTargets(paragraph)) {
         if (!target || isExternal(target)) continue;
+        const where = `${file}:${lineNumber}`;
         const hash = target.indexOf('#');
         const rawPath = hash === -1 ? target : target.slice(0, hash);
-        const anchor = hash === -1 ? null : decodeURIComponent(target.slice(hash + 1));
+        let anchor = null;
+        if (hash !== -1) {
+          try {
+            anchor = decodeURIComponent(target.slice(hash + 1));
+          } catch {
+            failures.push(`${where}: ${target} has a malformed percent escape in its fragment`);
+            continue;
+          }
+        }
         let decodedPath;
         try {
           decodedPath = decodeURIComponent(rawPath.split('?')[0]);
@@ -189,7 +268,6 @@ export async function markdownLinkFailures({ root = projectRoot, files } = {}) {
         const resolved = decodedPath
           ? path.relative(root, decodedPath.startsWith('/') ? path.join(root, decodedPath) : path.resolve(root, path.dirname(file), decodedPath))
           : file;
-        const where = `${file}:${line.number}`;
         if (resolved.startsWith('..') || path.isAbsolute(resolved)) {
           failures.push(`${where}: ${target} points outside the repository`);
           continue;
