@@ -33,12 +33,23 @@ const effectOwners = [
   'scripts/src/season-review/inputs.ts',
 ];
 
+/** no-restricted-syntax entries for dynamic import() and require() of modules matching an esquery regex literal. */
+const dynamicModuleBan = (pattern, message) => [
+  `ImportExpression[source.value=${pattern}]`,
+  `ImportExpression[source.expressions.length=0][source.quasis.0.value.cooked=${pattern}]`,
+  `CallExpression[callee.name='require'][arguments.0.value=${pattern}]`,
+  `CallExpression[callee.name='require'][arguments.0.expressions.length=0][arguments.0.quasis.0.value.cooked=${pattern}]`,
+].map(selector => ({ selector, message }));
+
 const effectImportBan = { group: ['effect', 'effect/*'], message: effectBoundaryMessage };
+const effectDynamicImportBan = dynamicModuleBan('/^effect($|\\x2f)/', effectBoundaryMessage);
+const animationLibraryMessage = 'No animation library. Use CSS transitions with the motion tokens (--motion-duration-*, --motion-ease-*) from the design system.';
 const animationLibraryBan = {
   // Anchored so local modules such as @/components/motion stay allowed.
   regex: '^(motion|framer-motion|react-spring|gsap)(/.*)?$|^@react-spring/',
-  message: 'No animation library. Use CSS transitions with the motion tokens (--motion-duration-*, --motion-ease-*) from the design system.',
+  message: animationLibraryMessage,
 };
+const animationDynamicImportBan = dynamicModuleBan('/^(motion|framer-motion|react-spring|gsap)(\\x2f.*)?$|^@react-spring\\x2f/', animationLibraryMessage);
 const uiSource = '{web-app,extension}/src/**/*.{ts,tsx,js,mjs,cjs}';
 
 /** The only non-test files that may run an Effect; everything else returns Effects to these entry points. */
@@ -108,23 +119,25 @@ export default tseslint.config(
     ignores: effectOwners,
     rules: {
       'no-restricted-imports': ['error', { patterns: [effectImportBan] }],
-      'no-restricted-syntax': ['error', ...draftOrderRules,
-        { selector: "ImportExpression[source.value=/^effect($|\\x2f)/]", message: effectBoundaryMessage },
-        { selector: "ImportExpression[source.expressions.length=0][source.quasis.0.value.cooked=/^effect($|\\x2f)/]", message: effectBoundaryMessage },
-        { selector: "CallExpression[callee.name='require'][arguments.0.value=/^effect($|\\x2f)/]", message: effectBoundaryMessage },
-        { selector: "CallExpression[callee.name='require'][arguments.0.expressions.length=0][arguments.0.quasis.0.value.cooked=/^effect($|\\x2f)/]", message: effectBoundaryMessage },
-      ],
+      'no-restricted-syntax': ['error', ...draftOrderRules, ...effectDynamicImportBan],
     },
   },
   {
-    // A later block replaces earlier no-restricted-imports options, so UI files restate the Effect ban where it applies.
+    // A later block replaces earlier no-restricted-imports and no-restricted-syntax options,
+    // so UI files restate the draft-order rules and the Effect ban where they apply.
     files: [uiSource],
-    rules: { 'no-restricted-imports': ['error', { patterns: [animationLibraryBan] }] },
+    rules: {
+      'no-restricted-imports': ['error', { patterns: [animationLibraryBan] }],
+      'no-restricted-syntax': ['error', ...draftOrderRules, ...animationDynamicImportBan],
+    },
   },
   {
     files: [uiSource],
     ignores: effectOwners,
-    rules: { 'no-restricted-imports': ['error', { patterns: [effectImportBan, animationLibraryBan] }] },
+    rules: {
+      'no-restricted-imports': ['error', { patterns: [effectImportBan, animationLibraryBan] }],
+      'no-restricted-syntax': ['error', ...draftOrderRules, ...effectDynamicImportBan, ...animationDynamicImportBan],
+    },
   },
   {
     files: [uiSource],
