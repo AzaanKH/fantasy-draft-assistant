@@ -106,17 +106,18 @@ function walk(node, visit) {
   for (const child of node.children ?? []) walk(child, visit);
 }
 
-/** GitHub's heading anchor: rendered text, lowercased, punctuation dropped, spaces to hyphens, duplicates numbered. */
+/** GitHub's heading anchor: rendered text without inline HTML, lowercased, punctuation dropped, spaces to hyphens, duplicates numbered. */
 export function headingAnchors(text) {
   const anchors = new Set();
   const counts = new Map();
   walk(parseMarkdown(text), node => {
     if (node.type === 'html') {
-      for (const match of node.value.matchAll(/<a\s[^>]*\b(?:name|id)=["']([^"']+)["']/gi)) anchors.add(match[1]);
+      const live = node.value.replace(/<!--[\s\S]*?(?:-->|$)/g, '');
+      for (const match of live.matchAll(/<a\s[^>]*\b(?:name|id)=["']([^"']+)["']/gi)) anchors.add(match[1]);
       return;
     }
     if (node.type !== 'heading') return;
-    const base = toString(node).trim().toLowerCase()
+    const base = toString(node, { includeHtml: false }).trim().toLowerCase()
       .replace(/[^\p{L}\p{M}\p{N}\p{Pc} -]/gu, '')
       .replace(/ /g, '-');
     const seen = counts.get(base) ?? 0;

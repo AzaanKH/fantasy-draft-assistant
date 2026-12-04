@@ -157,6 +157,19 @@ describe('markdown link check', () => {
     expect([...anchors]).toEqual(['draft-prep-pnpm-draft-week-1', 'draft-prep-pnpm-draft-week-1-1', 'linked-heading--2026_11', 'setext-heading', 'custom-anchor']);
   });
 
+  it('leaves inline HTML tags out of heading slugs', async () => {
+    expect([...headingAnchors('# Install <em>and run</em>\n')]).toEqual(['install-and-run']);
+    const root = await tree({ 'README.md': '# Install <em>and run</em>\n\n[run](#install-and-run)\n' });
+    expect(await markdownLinkFailures({ root, files: ['README.md'] })).toEqual([]);
+  });
+
+  it('ignores anchors inside HTML comments', async () => {
+    expect([...headingAnchors('<!-- <a id="old-block"></a> -->\n\nText <!-- <a name="old-inline"></a> --> here\n\n<a id="live"></a>\n')])
+      .toEqual(['live']);
+    const root = await tree({ 'README.md': '<!--\n<a id="retired"></a>\n-->\n\n[retired](#retired)\n' });
+    expect(await markdownLinkFailures({ root, files: ['README.md'] })).toEqual(['README.md:5: #retired names a missing heading']);
+  });
+
   it('accepts relative files, directories, images, anchors, and external links', async () => {
     const root = await tree({
       'README.md': [
