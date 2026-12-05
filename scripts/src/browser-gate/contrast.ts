@@ -3,7 +3,7 @@
  */
 import { type Browser, type Page } from 'playwright';
 import { CONTRAST_SELECTOR, MIN_TEXT_CONTRAST, ORIGIN } from './config.js';
-import { activateStorage, assert, assertNoConsoleErrors, gateContext, openPausedMockAssistant, startMockUntilOnClock, watchErrors } from './harness.js';
+import { activateStorage, assert, assertNoConsoleErrors, gateContext, openPausedMockAssistant, startMockUntilOnClock, waitForAnimations, watchErrors } from './harness.js';
 
 /** Composited text contrast of every visible chip (and the turn banner headline), via a 1px canvas. */
 export async function lowContrastChips(page: Page, minimum: number): Promise<readonly string[]> {
@@ -99,7 +99,7 @@ export async function checkFocusRingContrast(browser: Browser, theme: 'light' | 
       // A key press first, so the programmatic focus that follows counts as keyboard focus (:focus-visible).
       await page.keyboard.press('Shift');
       await control.focus();
-      await page.waitForTimeout(220);
+      await waitForAnimations(page);
       const ratio = await control.evaluate((element) => {
         const canvas = document.createElement('canvas');
         canvas.width = 1; canvas.height = 1;

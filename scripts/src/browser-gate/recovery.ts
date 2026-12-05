@@ -22,12 +22,13 @@ export async function checkHungPickSave(browser: Browser): Promise<void> {
     const before = await page.locator('.draft-session-pick').first().textContent();
     await page.evaluate(() => { Object.assign(window, { __draftHangNextPickSave: true }); });
     await card.getByRole('button', { name: `Draft ${name}`, exact: true }).click();
+    // Observe Saving for a full second: a hung write must keep feedback visible while it waits.
     await page.waitForTimeout(1_000);
     assert(await card.getByText('Saving…').count() === 1, `${label}: the hung save does not show Saving… while it waits`);
     // Before the timeout nothing offers Retry; after it the card's own Draft has become Retry with the reason.
-    await page.waitForTimeout(HUNG_SAVE_WAIT_MS - 1_000);
     const retry = card.getByRole('button', { name: `Retry drafting ${name}`, exact: true })
       .or(page.locator('aside[aria-label="Pick not saved"]').getByRole('button', { name: 'Retry' }));
+    await retry.first().waitFor({ timeout: HUNG_SAVE_WAIT_MS - 1_000 });
     assert(await retry.count() > 0, `${label}: no Retry after ${String(HUNG_SAVE_WAIT_MS / 1000)}s for the hung save of ${name}`);
     assert(await page.getByText(/may not have been saved\. The save did not finish within 15 seconds/).count() > 0, `${label}: the timeout does not say the save may not have finished`);
     await retry.first().click();
@@ -52,10 +53,10 @@ export async function checkHungQueueSave(browser: Browser): Promise<void> {
     const queue = card.getByRole('button', { name: `Add ${name} to queue`, exact: true });
     await page.evaluate(() => { Object.assign(window, { __draftHangNextQueueSave: true }); });
     await queue.click();
-    await page.waitForTimeout(HUNG_SAVE_WAIT_MS);
     const notice = page.locator('[data-sonner-toast]').filter({ hasText: `${name} may not have been added to your queue` });
+    await notice.waitFor({ timeout: HUNG_SAVE_WAIT_MS });
     assert(await notice.count() === 1, `${label}: no notice after ${String(HUNG_SAVE_WAIT_MS / 1000)}s for the hung queue save of ${name}`);
-    // The notice stays past the toasts' usual 6 seconds, with Retry and Dismiss, until one is chosen.
+    // Observe beyond the usual 6s toast lifetime: persistence of Retry and Dismiss has no positive readiness signal.
     await page.waitForTimeout(6_500);
     assert(await notice.count() === 1, `${label}: the failure notice timed out and took its Retry with it`);
     assert(await notice.getByRole('button', { name: 'Dismiss', exact: true }).count() === 1, `${label}: the notice has no Dismiss`);

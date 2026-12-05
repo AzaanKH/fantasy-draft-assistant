@@ -3,7 +3,7 @@
  */
 import { type Browser, type Page } from 'playwright';
 import { DESKTOP, MIN_BOARD_ROUNDS, MIN_POOL_ROWS_AT_1366, MIN_POOL_ROWS_WITH_CHECKLIST, MOCK_TIMEOUT_MS, ORIGIN, PHONE, POOL_COLUMNS } from './config.js';
-import { activateStorage, assert, assertHeaderStatus, assertNoConsoleErrors, assertNoPageOverflow, assertOneRowHeader, forEachTheme, assertPoolFooterVisible, assertReadableChecklist, gatePage, startMockUntilOnClock, visibleDensity, watchErrors } from './harness.js';
+import { activateStorage, assert, assertHeaderStatus, assertNoConsoleErrors, assertNoPageOverflow, assertOneRowHeader, assertPoolFooterVisible, assertReadableChecklist, forEachTheme, gatePage, startMockUntilOnClock, visibleDensity, watchErrors } from './harness.js';
 
 /**
  * Draft room at laptop and desktop sizes: one-row header, unclipped turn banner, a fully visible pool footer,
@@ -122,7 +122,8 @@ export async function checkDraftFlow(browser: Browser): Promise<void> {
     await queue.waitFor();
 
     await page.getByRole('button', { name: 'Start mock', exact: true }).click();
-    // CPU teams pick automatically until the user's slot.
+    // CPU teams still make every pick; Instant removes only their presentation delay during setup.
+    await page.getByRole('button', { name: 'Instant', exact: true }).click();
     await page.getByRole('button', { name: 'Start mock draft' }).click();
     const draft = pool.getByRole('button', { name: `Draft ${target}` });
     await draft.and(page.locator(':enabled')).waitFor({ timeout: MOCK_TIMEOUT_MS });

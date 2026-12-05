@@ -4,7 +4,7 @@
 import { type Browser, type Page } from 'playwright';
 import { LATER_ROUND, LATER_ROUND_VIEWPORTS, MIN_BOARD_ROUNDS, MOCK_TIMEOUT_MS, ORIGIN } from './config.js';
 import { statusArrowOverlaps } from './draft-room.js';
-import { GateFailure, activateStorage, assert, assertNoConsoleErrors, forEachTheme, gatePage, startMockUntilOnClock, visibleDensity, watchErrors } from './harness.js';
+import { GateFailure, activateStorage, assert, assertNoConsoleErrors, forEachTheme, gatePage, startMockUntilOnClock, visibleDensity, waitForPaint, waitForScrollSettled, watchErrors } from './harness.js';
 
 /** Late in the draft the board still shows the live round and the next two whole at laptop heights. */
 export async function checkLaterRoundBoard(browser: Browser): Promise<void> {
@@ -16,11 +16,11 @@ export async function checkLaterRoundBoard(browser: Browser): Promise<void> {
     await page.locator('html[data-visual-ready]').waitFor({ timeout: 20_000 });
     assert((await page.locator('.board-current-pick').first().innerText()).includes('11.05'), `${label}: fixture is not at pick 11.05`);
     assert(await page.locator('.board-team-header').count() === 12, `${label}: fixture is not a 12-team board`);
-    // Let the follow-live smooth scroll settle.
-    await page.waitForTimeout(800);
+    // Wait for the follow-live smooth scroll to stop before measuring.
+    await waitForScrollSettled(page, '.board-scroll');
     for (const viewport of LATER_ROUND_VIEWPORTS) {
       await page.setViewportSize(viewport);
-      await page.waitForTimeout(800);
+      await waitForScrollSettled(page, '.board-scroll');
       await forEachTheme(page, async (theme) => {
         const themed = `${label} @ ${String(viewport.width)}x${String(viewport.height)} ${theme}`;
         const density = await visibleDensity(page);
@@ -78,9 +78,6 @@ export async function checkBoardHeightFollowsResize(browser: Browser): Promise<v
     const errors = watchErrors(page);
     await page.goto(`${ORIGIN}/draft`);
     await activateStorage(page);
-    await page.evaluate(() => { window.localStorage.removeItem('draft-board-height'); });
-    await page.reload();
-    await activateStorage(page);
     await page.locator('.draft-pool-footer').getByText(/players shown/).waitFor({ timeout: 20_000 });
     const measure = () => page.evaluate(() => ({
       board: Math.round(Number.parseFloat(document.querySelector<HTMLElement>('.board-scroll')?.style.getPropertyValue('--draft-board-height') ?? '0')),
@@ -89,7 +86,7 @@ export async function checkBoardHeightFollowsResize(browser: Browser): Promise<v
     const heights: number[] = [];
     for (const size of [{ width: 1280, height: 800 }, { width: 1440, height: 900 }, { width: 1920, height: 1080 }]) {
       await page.setViewportSize(size);
-      await page.waitForTimeout(150);
+      await waitForPaint(page);
       const { board, expected } = await measure();
       assert(board === expected, `Board height @ ${String(size.width)}x${String(size.height)} is ${String(board)}px; the window default is ${String(expected)}px`);
       heights.push(board);
@@ -120,14 +117,28 @@ export async function liveSlotPlacement(page: Page): Promise<{ readonly visible:
   });
 }
 
+/** A temporarily still compositor scroll may not have reached its target yet; require the live slot itself. */
+async function waitForLiveSlot(page: Page): Promise<void> {
+  await page.waitForFunction(() => {
+    const board = document.querySelector<HTMLElement>('.board-scroll');
+    const slot = board?.querySelector('.board-slot.is-on-clock');
+    if (!board || !slot || document.querySelector('.board-jump-live')) return false;
+    const box = board.getBoundingClientRect();
+    const live = slot.getBoundingClientRect();
+    const left = box.left + (Number(board.dataset.roundColumnWidth) || 56);
+    return live.left >= left - 1 && live.right <= box.right + 1;
+  }, null, { polling: 'raf', timeout: 5_000 });
+  await waitForScrollSettled(page, '.board-scroll');
+}
+
 /** Shrinks the window the way a drag does, through many intermediate widths, then lets it settle. */
 export async function dragResize(page: Page, from: number, to: number, height: number): Promise<void> {
   for (let width = from; width > to; width -= 24) {
     await page.setViewportSize({ width, height });
-    await page.waitForTimeout(8);
+    await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => { resolve(); })));
   }
   await page.setViewportSize({ width: to, height });
-  await page.waitForTimeout(1000);
+  await waitForScrollSettled(page, '.board-scroll');
 }
 
 /**
@@ -144,6 +155,7 @@ export async function checkBoardFollowsLiveOnResize(browser: Browser): Promise<v
     await page.getByRole('button', { name: 'Start mock', exact: true }).click();
     await page.getByLabel('League teams').fill('14');
     await page.getByLabel('Your draft slot').fill('14');
+    await page.getByRole('button', { name: 'Instant', exact: true }).click();
     await page.getByRole('button', { name: 'Start mock draft' }).click();
     await page.locator('.draft-turn-banner[data-state="on-clock"]').first().waitFor({ timeout: MOCK_TIMEOUT_MS });
     await page.getByRole('button', { name: 'Pause' }).click();
@@ -152,8 +164,9 @@ export async function checkBoardFollowsLiveOnResize(browser: Browser): Promise<v
     for (const view of ['Current pick', 'Full board'] as const) {
       await page.setViewportSize({ width: 1920, height: 900 });
       await page.getByRole('button', { name: view }).click();
-      await page.waitForTimeout(800);
+      await waitForScrollSettled(page, '.board-scroll');
       await dragResize(page, 1920, 1280, 900);
+      await waitForLiveSlot(page);
       const placement = await liveSlotPlacement(page);
       assert(placement.visible && placement.scrollLeft > 0, `Board resize (${view}) 1920x900 -> 1280x900: ${placement.detail}`);
     }
@@ -162,23 +175,23 @@ export async function checkBoardFollowsLiveOnResize(browser: Browser): Promise<v
     await page.mouse.wheel(-2000, 0);
     await page.locator('.board-jump-live').waitFor({ timeout: 5_000 });
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.waitForTimeout(300);
+    await waitForScrollSettled(page, '.board-scroll');
     await dragResize(page, 1440, 1280, 900);
     const paused = await liveSlotPlacement(page);
     assert(paused.jump && !paused.visible, `Board resize after scrolling away: following resumed (${paused.detail})`);
     // Current pick keeps a deliberate scroll-away the same way, until Jump to live pick.
     await page.getByRole('button', { name: 'Current pick' }).click();
-    await page.waitForTimeout(800);
+    await waitForScrollSettled(page, '.board-scroll');
     await page.locator('.board-scroll').hover();
     await page.mouse.wheel(-2000, 0);
     await page.locator('.board-jump-live').waitFor({ timeout: 5_000 });
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.waitForTimeout(300);
+    await waitForScrollSettled(page, '.board-scroll');
     await dragResize(page, 1440, 1280, 900);
     const currentPaused = await liveSlotPlacement(page);
     assert(currentPaused.jump && !currentPaused.visible, `Board resize (Current pick) after scrolling away: following resumed (${currentPaused.detail})`);
     await page.locator('.board-jump-live').click();
-    await page.waitForTimeout(800);
+    await waitForLiveSlot(page);
     const resumed = await liveSlotPlacement(page);
     assert(resumed.visible && !resumed.jump, `Board (Current pick): Jump to live pick did not return to the live slot (${resumed.detail})`);
     assertNoConsoleErrors(errors, 'Board resize');
@@ -234,6 +247,7 @@ export async function checkAppearanceThenFullBoard(browser: Browser): Promise<vo
       await page.locator('button[aria-label^="Appearance"]').click();
       await page.getByRole('menuitemradio', { name: theme }).click();
       await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label')?.startsWith('Appearance') === true, null, { timeout: 3_000 });
+      // Observe beyond the 400ms tooltip delay: staying closed has no positive readiness signal.
       await page.waitForTimeout(600);
       assert(await page.locator('[data-slot="tooltip-content"]').count() === 0, `${label}: the Appearance tooltip reopened after choosing ${theme}`);
       const fullBoard = page.getByRole('button', { name: 'Full board' });

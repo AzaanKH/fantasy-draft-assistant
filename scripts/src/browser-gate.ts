@@ -4,6 +4,7 @@ import { chromium, type Browser } from 'playwright';
 import { io, runMain } from './effect-runtime.js';
 import { gateChecks, type GateCheck, type GateTier } from './browser-gate/checks.js';
 import { CHECK_TIMEOUT_MS, GATE_WORKERS, ORIGIN } from './browser-gate/config.js';
+import { scheduleChecks } from './browser-gate/scheduling.js';
 import { gatePage, openPausedMockAssistant, runWithDeadline } from './browser-gate/harness.js';
 import { GATE_MAX_RUN_MS, isConnectionFailure, isInfrastructureFailure, requireFreePorts, startGateServer, type GateServer } from './browser-gate/server.js';
 
@@ -39,6 +40,7 @@ async function runTier({ tier, checks, instance, server, started }: {
 }): Promise<readonly Failure[]> {
   const tierStarted = Date.now();
   const failures: Failure[] = [];
+  const timings: { readonly label: string; readonly ms: number }[] = [];
   const selected = checks.filter((check) => tier === 'full' || check.tier === 'smoke');
   console.log(`Starting ${tier}: ${String(selected.length)} checks, ${String(GATE_WORKERS)} workers.`);
   const run = async (check: GateCheck): Promise<void> => {
@@ -61,16 +63,18 @@ async function runTier({ tier, checks, instance, server, started }: {
         message = await attempt();
       }
     }
+    timings.push({ label: check.label, ms: Date.now() - checkStarted });
     const infrastructure = message !== null && isInfrastructureFailure(message);
     console.log(`${message === null ? 'ok  ' : infrastructure ? 'INFRA' : 'FAIL'} [${tier}] ${check.label}${message === null ? '' : `: ${message}`} (${formatDuration(Date.now() - checkStarted)})`);
     if (message !== null) failures.push({ label: check.label, message, infrastructure });
   };
   // Only the built extension checks share filesystem state. Keep those outside the parallel browser checks.
-  const pending = selected.filter((check) => !check.serial).values();
+  const pending = scheduleChecks(selected).values();
   await Promise.all(Array.from({ length: Math.min(GATE_WORKERS, selected.length) }, async () => {
     for (const check of pending) await run(check);
   }));
   for (const check of selected.filter((check) => check.serial)) await run(check);
+  console.log(`[${tier}] Slowest 15 checks:\n${[...timings].sort((a, b) => b.ms - a.ms).slice(0, 15).map((check) => `  ${formatDuration(check.ms)} ${check.label}`).join('\n')}`);
   const assertions = failures.filter((failure) => !failure.infrastructure);
   const infrastructure = failures.filter((failure) => failure.infrastructure);
   console.log(`[${tier}] Ran ${String(selected.length)} check(s) in ${formatDuration(Date.now() - tierStarted)}; Vite restarts: ${String(server.restarts)}.`);
