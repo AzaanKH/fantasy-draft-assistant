@@ -87,7 +87,7 @@ export const CATALOG = {
   }),
   rehearsal: file('primary-league-rehearsal', 'none', 'private', {
     source: 'Sleeper draft metadata plus operator confirmation',
-    notes: 'Exact draft and league IDs, scheduled timing, confirmed 14-round configuration, and real-provider rehearsal status. Deterministic tests do not depend on this file.',
+    notes: 'Exact draft and league IDs, scheduled timing, confirmed 14-round configuration, and the recorded real-provider rehearsal: realProviderRehearsal must match decodeRealProviderRehearsalPass in scripts/src/script-file-schemas.ts, with a result and evidence for every required exercise. Deterministic tests do not depend on this file.',
   }),
   releaseReport: file('primary-league-release-gate-report', 'none', 'private', {
     source: 'Release-gate runner',

@@ -75,6 +75,8 @@ data/model/**/*.parquet
 data/model/profile-report.json
 data/model/backtests/*.json
 data/shadow-logs/*.ndjson
+# What pnpm data:demo:install wrote, so later installs recognise their own demo copies:
+data/.demo-install.json
 
 # TypeScript
 *.tsbuildinfo

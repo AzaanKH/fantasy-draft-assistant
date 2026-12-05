@@ -1,6 +1,6 @@
 # Draft storage proofs
 
-These opt-in browser proofs exercise draft storage in the real app. None runs in `pnpm verify`. See [docs/storage-activation.md](../../docs/storage-activation.md) for how storage behaves.
+These opt-in browser proofs exercise draft storage in the real app. None runs in `pnpm verify`.
 
 | Script | What it proves | Runs in CI |
 | --- | --- | --- |

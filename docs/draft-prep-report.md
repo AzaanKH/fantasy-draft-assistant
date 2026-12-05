@@ -2,8 +2,6 @@
 
 Generated: 2026-11-09T03:00:26.373Z
 
-Canonical strategy principles: [draft-approach.md](./draft-approach.md)
-
 ## Artifact Freshness
 
 | Artifact | Source timestamp |

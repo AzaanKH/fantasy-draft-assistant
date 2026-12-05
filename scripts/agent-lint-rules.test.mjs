@@ -398,9 +398,11 @@ describe('Effect import boundaries', () => {
     return new Linter().verify(source, [{
       files: ['**/*.{ts,tsx}'],
       languageOptions: { parser: tseslint.parser },
+      plugins: { agent },
       rules: {
         'no-restricted-imports': config.rules['no-restricted-imports'] ?? 'off',
         'no-restricted-syntax': config.rules['no-restricted-syntax'] ?? 'off',
+        'agent/no-banned-require': config.rules['agent/no-banned-require'] ?? 'off',
       },
     }], { filename: filePath });
   }
@@ -438,5 +440,63 @@ describe('Effect import boundaries', () => {
 describe('native fetch across host globals', () => {
   it.each(['self.fetch(url);', 'global.fetch(url);', 'globalThis.window.fetch(url);'])('rejects %s', source => {
     expect(messages(source)).toEqual([expect.objectContaining({ ruleId: 'agent/no-bare-fetch' })]);
+  });
+});
+
+describe('Effect runners at entry points', () => {
+  function runnerMessages(source) {
+    return new Linter().verify(source, [{
+      files: ['**/*.ts'], languageOptions: { parser: tseslint.parser },
+      plugins: { agent }, rules: { 'agent/effect-runner-at-entry': 'error' },
+    }], { filename: 'server/src/probe.ts' });
+  }
+  it.each([
+    "import { Effect } from 'effect'; await Effect.runPromise(program);",
+    "import { Effect } from 'effect'; Effect.runSync(program);",
+    "import { Effect } from 'effect'; Effect.runFork(program);",
+    "import { Effect } from 'effect'; await Effect.runPromiseExit(program);",
+    "import { Effect } from 'effect'; Effect.runSyncExit(program);",
+    "import { Effect } from 'effect'; Effect.runCallback(program);",
+    "import { Effect } from 'effect'; Effect['runPromise'](program);",
+    "import { Effect as E } from 'effect'; E.runPromise(program);",
+    "import * as Eff from 'effect/Effect'; Eff.runSync(program);",
+    "import { runPromise as run } from 'effect/Effect'; run(program);",
+    "import * as Fx from 'effect'; await Fx.Effect.runPromise(program);",
+    "import * as Fx from 'effect'; const { Effect: E } = Fx; E.runSync(program);",
+    "import { Effect } from 'effect'; const { runPromise } = Effect; await runPromise(program);",
+    "import { Effect } from 'effect'; const run = Effect.runFork; run(program);",
+    "import { Effect } from 'effect'; Effect.runPromiseWith(services)(program);",
+    "import { Effect } from 'effect'; Effect.runSyncExitWith(services)(program);",
+    "import { runCallbackWith } from 'effect/Effect'; runCallbackWith(services)(program);",
+    "import { runSync } from 'effect/Effect'; const execute = runSync; execute(program);",
+    "import { runSync } from 'effect/Effect'; let execute = runSync; execute(program);",
+  ])('rejects a runner outside an entry point: %s', source => {
+    expect(runnerMessages(source)).toEqual([expect.objectContaining({ ruleId: 'agent/effect-runner-at-entry', message: expect.stringContaining('outside an entry point') })]);
+  });
+  it.each([
+    "const Effect = { runSync: () => 1 }; Effect.runSync();",
+    "Effect.runSync(program);",
+    "import { Effect } from 'effect'; function local(Effect) { return Effect.runSync(); }",
+    "import * as Fx from 'effect'; Fx.Stream.runCollect(stream);",
+    "import type { Effect } from 'effect'; declare const E: typeof Effect; E.runPromise(program);",
+    "import { runSync } from 'effect/Effect'; let execute = runSync; execute = () => 123; execute();",
+    "import { Effect } from 'effect'; let E = Effect; E = { runSync: () => 1 }; E.runSync();",
+    "import { Effect } from 'effect'; let { runSync } = Effect; ({ runSync } = { runSync: () => 1 }); runSync();",
+  ])('ignores runners not bound to an effect import: %s', source => {
+    expect(runnerMessages(source)).toEqual([]);
+  });
+  it('allows composing Effects and runtime-owned runners', () => {
+    expect(runnerMessages("import { Effect } from 'effect'; const p = Effect.gen(function* () {}); runtime.runFork(p); runtime.runPromiseExit(p);")).toEqual([]);
+  });
+  it('applies outside the entry allowlist and tests', async () => {
+    const eslint = new ESLint({ cwd: new URL('..', import.meta.url).pathname });
+    for (const [filePath, expected] of [
+      ['server/src/sync-server.ts', [2]], ['scripts/src/install-demo-data.ts', [2]], ['web-app/src/probe.tsx', [2]],
+      ['cli/src/run.ts', undefined], ['extension/src/background/snapshot-request-ledger.ts', undefined],
+      ['scripts/src/effect-runtime.ts', undefined], ['scripts/src/measure-effect-adoption.ts', undefined],
+      ['scripts/persistence/native-visibility.mjs', undefined], ['server/src/sync-server.test.ts', undefined],
+    ]) {
+      expect((await eslint.calculateConfigForFile(filePath)).rules['agent/effect-runner-at-entry'], filePath).toEqual(expected);
+    }
   });
 });

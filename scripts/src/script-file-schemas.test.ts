@@ -1,7 +1,7 @@
 import { POSITION_FEATURES } from './model/position-residual-model.js';
 import { readFile } from 'node:fs/promises';
 import { describe, expect, it } from 'vitest';
-import { decodeHistoricalSnapshotReport, decodeModelReport, decodeSourceMap, decodeLeagueHistory, decodeReadinessEvidence, decodeRehearsalEvidence, decodeOperationalEvidence, decodeTeamStatRows, decodeDemoPredictions, decodeHistoricalDraft, decodeHistoricalValidationRows, decodeHistoricalCoverageRows, decodeBacktestTrainingRows, decodeDemoByeWeekRows, decodeDemoComponentRows, decodePredictionOutputRows, decodeDuckDbTableCounts, decodeProfileCoverageRows, decodeProfilePositionRows, decodeResidualTrainingRows, decodeSurvivalHistory, decodeBacktestLeagueHistory } from './script-file-schemas.js';
+import { decodeHistoricalSnapshotReport, decodeModelReport, decodeSourceMap, decodeLeagueHistory, decodeReadinessEvidence, decodeRehearsalEvidence, decodeOperationalEvidence, decodeRealProviderRehearsalPass, decodeTeamStatRows, decodeDemoPredictions, decodeHistoricalDraft, decodeHistoricalValidationRows, decodeHistoricalCoverageRows, decodeBacktestTrainingRows, decodeDemoByeWeekRows, decodeDemoComponentRows, decodePredictionOutputRows, decodeDuckDbTableCounts, decodeProfileCoverageRows, decodeProfilePositionRows, decodeResidualTrainingRows, decodeSurvivalHistory, decodeBacktestLeagueHistory } from './script-file-schemas.js';
 import { clampName, isClampedName, MAX_PLAYER_NAME_LENGTH, MAX_TEAM_NAME_LENGTH } from '@fantasy-draft/shared/units';
 
 describe('generated script file readers', () => {
@@ -42,7 +42,8 @@ describe('generated script file readers', () => {
   it('rejects invalid release evidence at each producer file reader', () => {
     expect(() => decodeReadinessEvidence({ productBlockingFailures: [] })).toThrow();
     expect(() => decodeRehearsalEvidence({ status: 'passed', completion: 'complete' })).toThrow();
-    expect(() => decodeOperationalEvidence({ realProviderRehearsal: { status: 'passed', completedAt: 123 } })).toThrow();
+    expect(() => decodeOperationalEvidence({ season: '2026' })).toThrow();
+    expect(() => decodeRealProviderRehearsalPass({ status: 'passed', completedAt: 123 })).toThrow();
   });
   it('accepts actual readiness and deterministic rehearsal reports', async () => {
     for (const [file, decode] of [

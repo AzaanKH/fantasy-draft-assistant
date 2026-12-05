@@ -141,6 +141,11 @@ describe('catalog-owned tracked data and bounded assets', () => {
     'web-app/src/lib/calculations/__snapshots__/new.jsonl', 'source/model.duckdb.wal', 'other.sqlite', 'other.json', 'other/image.png', 'other/large.ts'])('rejects %s', file => {
     expect(trackedDataFailure(file, file.endsWith('large.ts') ? maxTrackedBytes + 1 : 100)).toBeTypeOf('string');
   });
+  it('keeps the demo install record untracked and ignored', () => {
+    expect(trackedDataFailure('data/.demo-install.json', 100)).toContain('must stay untracked');
+    const root = path.resolve(import.meta.dirname, '..');
+    expect(execFileSync('git', ['check-ignore', 'data/.demo-install.json'], { cwd: root, encoding: 'utf8' }).trim()).toBe('data/.demo-install.json');
+  });
   it('rejects binary content hidden behind source or unknown extensions', () => {
     expect(trackedDataFailure('source.ts', 100, true)).toContain('binary content');
     expect(trackedDataFailure('payload.dat', 100, true)).toContain('binary content');

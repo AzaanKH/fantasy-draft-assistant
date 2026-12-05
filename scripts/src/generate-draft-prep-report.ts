@@ -122,7 +122,6 @@ async function main(): Promise<void> {
     generatedAt: new Date().toISOString(),
     leagueName: history.leagueName,
     currentSeason: fantasyPros.metadata.season,
-    canonicalApproach: '../docs/draft-approach.md',
     keeperStatus: currentKeepers ?? {
       updatedAt: null,
       season: fantasyPros.metadata.season,
@@ -176,8 +175,6 @@ async function main(): Promise<void> {
     `# Draft Prep Report
 
 Generated: ${report.generatedAt}
-
-Canonical strategy principles: [draft-approach.md](./draft-approach.md)
 
 ## Artifact Freshness
 

@@ -33,9 +33,44 @@ const effectOwners = [
   'scripts/src/season-review/inputs.ts',
 ];
 
+/**
+ * no-restricted-syntax entries for dynamic import() of modules matching `pattern`, plus the
+ * agent/no-banned-require option, which checks require() through scope analysis.
+ */
+const dynamicModuleBan = (pattern, message) => {
+  const literal = `/${pattern.replaceAll('/', '\\x2f')}/`;
+  return {
+    syntax: [
+      `ImportExpression[source.value=${literal}]`,
+      `ImportExpression[source.expressions.length=0][source.quasis.0.value.cooked=${literal}]`,
+    ].map(selector => ({ selector, message })),
+    require: { pattern, message },
+  };
+};
+
+const effectImportBan = { group: ['effect', 'effect/*'], message: effectBoundaryMessage };
+const effectDynamicImportBan = dynamicModuleBan('^effect($|/)', effectBoundaryMessage);
+const animationLibraryMessage = 'No animation library. Use CSS transitions with the motion tokens (--motion-duration-*, --motion-ease-*) from the design system.';
+const animationLibraryBan = {
+  // Anchored so local modules such as @/components/motion stay allowed.
+  regex: '^(motion|framer-motion|react-spring|gsap)(/.*)?$|^@react-spring/',
+  message: animationLibraryMessage,
+};
+const animationDynamicImportBan = dynamicModuleBan('^(motion|framer-motion|react-spring|gsap)(/.*)?$|^@react-spring/', animationLibraryMessage);
+const uiSource = '{web-app,extension}/src/**/*.{ts,tsx,js,mjs,cjs}';
+
+/** The only non-test files that may run an Effect; everything else returns Effects to these entry points. */
+const effectRunnerEntries = [
+  'cli/src/run.ts',
+  'extension/src/background/snapshot-request-ledger.ts',
+  'scripts/src/effect-runtime.ts',
+  'scripts/src/measure-effect-adoption.ts',
+  'scripts/persistence/native-visibility.mjs',
+];
+
 const processExceptions = [
   '**/*.test.{ts,tsx,mjs}',
-  'scripts/{probe-source-condition,probe-workspace-gates,probe-agent-gates,audit-unused-exports,tracked-files,check-pr-size}.mjs',
+  'scripts/{probe-source-condition,probe-workspace-gates,probe-agent-gates,audit-unused-exports,tracked-files,check-pr-size,check-lint-baseline-growth,require-local-data}.mjs',
 ];
 
 /** Workspaces that render UI: the decoration rules cover their class strings and stylesheets. */
@@ -78,6 +113,11 @@ export default tseslint.config(
   },
   {
     files: gateWorkspaces.map(({ directory }) => `${directory}/**/*.{ts,tsx,js,mjs,cjs}`),
+    ignores: ['**/*.test.{ts,tsx,js,mjs,cjs}', ...effectRunnerEntries],
+    rules: { 'agent/effect-runner-at-entry': 'error' },
+  },
+  {
+    files: gateWorkspaces.map(({ directory }) => `${directory}/**/*.{ts,tsx,js,mjs,cjs}`),
     ignores: ['shared/src/node/**', ...processExceptions],
     rules: { 'agent/no-bare-child-process': 'error' },
   },
@@ -85,17 +125,32 @@ export default tseslint.config(
     files: gateWorkspaces.map(({ directory }) => `${directory}/**/*.{ts,tsx,js,mjs,cjs}`),
     ignores: effectOwners,
     rules: {
-      'no-restricted-imports': ['error', { patterns: [{ group: ['effect', 'effect/*'], message: effectBoundaryMessage }] }],
-      'no-restricted-syntax': ['error', ...draftOrderRules,
-        { selector: "ImportExpression[source.value=/^effect($|\\x2f)/]", message: effectBoundaryMessage },
-        { selector: "ImportExpression[source.expressions.length=0][source.quasis.0.value.cooked=/^effect($|\\x2f)/]", message: effectBoundaryMessage },
-        { selector: "CallExpression[callee.name='require'][arguments.0.value=/^effect($|\\x2f)/]", message: effectBoundaryMessage },
-        { selector: "CallExpression[callee.name='require'][arguments.0.expressions.length=0][arguments.0.quasis.0.value.cooked=/^effect($|\\x2f)/]", message: effectBoundaryMessage },
-      ],
+      'no-restricted-imports': ['error', { patterns: [effectImportBan] }],
+      'no-restricted-syntax': ['error', ...draftOrderRules, ...effectDynamicImportBan.syntax],
+      'agent/no-banned-require': ['error', [effectDynamicImportBan.require]],
     },
   },
   {
-    files: ['{web-app,extension}/src/**/*.{ts,tsx,js,mjs,cjs}'],
+    // A later block replaces earlier no-restricted-imports and no-restricted-syntax options,
+    // so UI files restate the draft-order rules and the Effect ban where they apply.
+    files: [uiSource],
+    rules: {
+      'no-restricted-imports': ['error', { patterns: [animationLibraryBan] }],
+      'no-restricted-syntax': ['error', ...draftOrderRules, ...animationDynamicImportBan.syntax],
+      'agent/no-banned-require': ['error', [animationDynamicImportBan.require]],
+    },
+  },
+  {
+    files: [uiSource],
+    ignores: effectOwners,
+    rules: {
+      'no-restricted-imports': ['error', { patterns: [effectImportBan, animationLibraryBan] }],
+      'no-restricted-syntax': ['error', ...draftOrderRules, ...effectDynamicImportBan.syntax, ...animationDynamicImportBan.syntax],
+      'agent/no-banned-require': ['error', [effectDynamicImportBan.require, animationDynamicImportBan.require]],
+    },
+  },
+  {
+    files: [uiSource],
     rules: { 'agent/no-node-in-browser': 'error' },
   },
   {

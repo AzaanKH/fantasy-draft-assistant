@@ -398,6 +398,122 @@ export default {
         return { TSAsExpression: check, TSTypeAssertion: check };
       },
     },
+    'no-banned-require': {
+      meta: {
+        docs: {
+          hint: 'Use a static import, which no-restricted-imports checks, or remove the banned module.',
+          description: 'Rejects calls of the unshadowed global require with a literal module name matching a configured ban; local functions or parameters named require are not checked.',
+        },
+        type: 'problem',
+        schema: [{ type: 'array', items: { type: 'object', properties: { pattern: { type: 'string' }, message: { type: 'string' } }, required: ['pattern', 'message'], additionalProperties: false } }],
+        messages: { banned: '{{message}}' },
+      },
+      create(context) {
+        const bans = (context.options[0] ?? []).map(({ pattern, message }) => ({ pattern: new RegExp(pattern, 'u'), message }));
+        const sourceCode = context.sourceCode;
+        const isGlobalRequire = callee => {
+          const reference = sourceCode.getScope(callee).references.find(candidate => candidate.identifier === callee);
+          const variable = reference?.resolved;
+          return !variable || (variable.scope.type === 'global' && variable.defs.length === 0);
+        };
+        return {
+          CallExpression(node) {
+            if (node.callee.type !== 'Identifier' || node.callee.name !== 'require') return;
+            const name = staticModuleName(node.arguments[0]);
+            if (typeof name !== 'string') return;
+            const ban = bans.find(({ pattern }) => pattern.test(name));
+            if (ban && isGlobalRequire(node.callee)) context.report({ node, messageId: 'banned', data: { message: ban.message } });
+          },
+        };
+      },
+    },
+    'effect-runner-at-entry': {
+      meta: {
+        docs: {
+          hint: 'Return the Effect to the caller and run it in an entry file listed in effectRunnerEntries in eslint.config.js.',
+          description: 'Rejects Effect run* and run*With calls bound to imports from effect or effect/Effect, including aliases, namespace imports and destructured runners, outside the configured entry files and tests.',
+        },
+        type: 'problem', schema: [],
+        messages: { runner: 'Effect.{{name}} runs an Effect outside an entry point. Return the Effect and run it where the program starts.' },
+      },
+      create(context) {
+        const runners = new Set(['runPromise', 'runSync', 'runFork', 'runPromiseExit', 'runSyncExit', 'runCallback']
+          .flatMap(name => [name, `${name}With`]));
+        const sourceCode = context.sourceCode;
+        // Bindings resolved through scope analysis: the effect module namespace, the Effect namespace, and runner functions.
+        const moduleNamespaces = new Set();
+        const effectNamespaces = new Set();
+        const runnerBindings = new Map();
+        const declarators = [];
+        const calls = [];
+        const propertyName = member => member.computed ? staticModuleName(member.property) : member.property.name;
+        const keyName = property => property.computed ? staticModuleName(property.key) : property.key.name ?? property.key.value;
+        const variableOf = (node, name) => sourceCode.getDeclaredVariables(node).find(variable => variable.name === name);
+        // Only bindings whose sole write is their initializer keep the alias they were declared with.
+        const neverReassigned = variable => variable !== undefined && variable.references.every(reference => !reference.isWrite() || reference.init);
+        function resolve(identifier) {
+          const scope = sourceCode.getScope(identifier);
+          const reference = scope.references.find(candidate => candidate.identifier === identifier);
+          if (reference) return reference.resolved;
+          for (let current = scope; current; current = current.upper) {
+            const variable = current.set.get(identifier.name);
+            if (variable) return variable;
+          }
+          return null;
+        }
+        const isModuleNamespace = node => node?.type === 'Identifier' && moduleNamespaces.has(resolve(node));
+        const isEffectNamespace = node => node?.type === 'Identifier' ? effectNamespaces.has(resolve(node))
+          : node?.type === 'MemberExpression' && propertyName(node) === 'Effect' && isModuleNamespace(node.object);
+        const runnerName = node => node?.type === 'Identifier' ? runnerBindings.get(resolve(node))
+          : node?.type === 'MemberExpression' && runners.has(propertyName(node)) && isEffectNamespace(node.object) ? propertyName(node) : undefined;
+        function bindDeclarator(node) {
+          const before = moduleNamespaces.size + effectNamespaces.size + runnerBindings.size;
+          if (node.id.type === 'Identifier') {
+            const variable = variableOf(node, node.id.name);
+            if (!neverReassigned(variable)) return false;
+            if (isModuleNamespace(node.init)) moduleNamespaces.add(variable);
+            else if (isEffectNamespace(node.init)) effectNamespaces.add(variable);
+            else if (runnerName(node.init)) runnerBindings.set(variable, runnerName(node.init));
+          } else if (node.id.type === 'ObjectPattern' && (isModuleNamespace(node.init) || isEffectNamespace(node.init))) {
+            const fromModule = isModuleNamespace(node.init);
+            for (const property of node.id.properties) {
+              if (property.type !== 'Property') continue;
+              const target = property.value.type === 'AssignmentPattern' ? property.value.left : property.value;
+              const variable = target.type === 'Identifier' ? variableOf(node, target.name) : undefined;
+              if (!neverReassigned(variable)) continue;
+              const name = keyName(property);
+              if (fromModule && name === 'Effect') effectNamespaces.add(variable);
+              if (!fromModule && runners.has(name)) runnerBindings.set(variable, name);
+            }
+          }
+          return moduleNamespaces.size + effectNamespaces.size + runnerBindings.size !== before;
+        }
+        return {
+          ImportDeclaration(node) {
+            if (node.importKind === 'type') return;
+            for (const specifier of node.specifiers) {
+              const variable = variableOf(node, specifier.local.name);
+              const imported = specifier.type === 'ImportSpecifier' ? specifier.imported.name ?? specifier.imported.value : undefined;
+              if (node.source.value === 'effect' && specifier.type === 'ImportNamespaceSpecifier') moduleNamespaces.add(variable);
+              if (node.source.value === 'effect' && imported === 'Effect') effectNamespaces.add(variable);
+              if (node.source.value === 'effect/Effect' && specifier.type === 'ImportNamespaceSpecifier') effectNamespaces.add(variable);
+              if (node.source.value === 'effect/Effect' && runners.has(imported)) runnerBindings.set(variable, imported);
+            }
+          },
+          VariableDeclarator(node) { if (node.init) declarators.push(node); },
+          CallExpression(node) { calls.push(node); },
+          'Program:exit'() {
+            // Declarations can alias each other in any order, so bind until nothing new resolves.
+            let changed = true;
+            while (changed) changed = declarators.map(bindDeclarator).some(Boolean);
+            for (const node of calls) {
+              const name = runnerName(node.callee);
+              if (name) context.report({ node, messageId: 'runner', data: { name } });
+            }
+          },
+        };
+      },
+    },
     'no-domain-clock': {
       meta: {
         docs: { hint: 'Pass now or a Clock into domain code.', description: 'Rejects Date.now() and zero-argument new Date(), including host-global Date forms. Pass now or a Clock to domain code.' },

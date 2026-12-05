@@ -1188,7 +1188,7 @@ async function loadProspectiveRows(
  * top-24 hits) has an unknown outcome, or any roster holds one, the comparison is incomplete even if every roster is
  * fully scored: an unknown player left on the board still shifts every known player's VOR and rank. The gate result is
  * then withheld the same way rather than reported as a pass or fail. Only the first prospective season, the first
- * scored after the declaration was frozen (docs/modeling-duckdb.md), can reopen the model.
+ * scored after the declaration was frozen, can reopen the model.
  */
 function prospectiveFoldStanding(
   fold: Pick<ProspectiveFoldInput, 'season' | 'complete' | 'boardPlayers'>,
@@ -1266,7 +1266,7 @@ function sqlString(value: string): string {
 
 /**
  * The information-time upper bound of a date-only scrape: the following midnight UTC, the same bound the historical
- * snapshots use (docs/modeling-duckdb.md). The zone is pinned in the expression rather than left to the session's
+ * snapshots use. The zone is pinned in the expression rather than left to the session's
  * TimeZone, which DuckDB takes from the host, so every machine selects the same draft-day snapshot.
  */
 function scrapeInformationBoundSql(scrapeDate: string): string {
@@ -2369,7 +2369,7 @@ ${Object.entries(fold.releaseGate.checks ?? {}).map(([check, passed]) => `| ${ch
 
 Seasons drafted after the ${POSITION_MODEL_CANDIDATE_SET_VERSION} declaration was frozen. Their outcomes could not
 shape the declaration, so a complete prospective season that passes the release gate is the only evidence that
-reopens the model (see [modeling-duckdb.md](./modeling-duckdb.md#status-frozen-as-shadow-recommendation-2026-11-24)).
+reopens the model.
 A fold stays provisional, and outside every gate and aggregate above, until all ${String(REGULAR_SEASON_GAMES)} of its
 regular-season games are scored and matched to weekly player stats; completeness comes from nflverse, not a flag. Refresh outcomes with \`pnpm model:prospective\`.
 
@@ -2416,7 +2416,7 @@ backtest version.
 
 Decision (2026-11-24): the prediction model failed this gate, so its feature-family work is frozen and it stays
 as Shadow Recommendation logging only. It may be reopened only if the unchanged declaration beats roster-aware
-ECR on every release check applied to the completed 2026 prospective fold alone. See [modeling-duckdb.md](./modeling-duckdb.md#status-frozen-as-shadow-recommendation-2026-11-24).
+ECR on every release check applied to the completed 2026 prospective fold alone.
 
 - Promoted: **${String(report.promotion.passed)}**
 - Decision: ${report.promotion.decision}

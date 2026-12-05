@@ -19,7 +19,7 @@ import { ProviderError, type DraftSyncAdapter } from './sync-adapter.js';
  * connected without a separate keepalive, so the gap between frames should stay under its 30 s idle timeout
  * (cli/src/client.ts idleMs). With this default and no failures, the gap is at most 15 s sleep + 10 s worst-case
  * request timeout = 25 s. Failure backoff (capped at 30 s) does not keep that bound: the gap can reach or pass the
- * idle timeout, so `draft watch` may reconnect while polls keep failing. See docs/effect-adoption.md.
+ * idle timeout, so `draft watch` may reconnect while polls keep failing.
  */
 const COMPLETED_DRAFT_POLL_INTERVAL_MS = 15_000;
 
