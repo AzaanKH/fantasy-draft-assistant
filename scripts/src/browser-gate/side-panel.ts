@@ -70,6 +70,7 @@ export async function checkFinalPickLabels(browser: Browser): Promise<void> {
     await page.getByRole('button', { name: 'Start mock', exact: true }).click();
     await page.getByLabel('League teams').fill('2');
     await page.getByLabel('Your draft slot').fill('2');
+    await page.getByRole('button', { name: 'Instant', exact: true }).click();
     await page.getByRole('button', { name: 'Start mock draft' }).click();
     const rounds = Number(/(\d+) rounds/.exec(await page.locator('.board-subtitle').first().innerText())?.[1] ?? 0);
     assert(rounds > 0, `${label}: could not read the draft's round count`);

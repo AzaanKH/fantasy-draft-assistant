@@ -3,7 +3,7 @@
  */
 import { type Browser } from 'playwright';
 import { MOCK_TIMEOUT_MS, ORIGIN } from './config.js';
-import { activateStorage, assert, assertNoConsoleErrors, gateContext, startMockUntilOnClock, watchErrors } from './harness.js';
+import { activateStorage, assert, assertNoConsoleErrors, gateContext, startMockUntilOnClock, waitForAnimations, watchErrors } from './harness.js';
 
 /**
  * Units the recorder's probe resolves as the target would. The probe takes the target's font size and shares its
@@ -328,7 +328,7 @@ export async function recordMotions(browser: Browser, reducedMotion: 'reduce' | 
     const errors = watchErrors(page);
     await page.goto(`${ORIGIN}/draft`);
     await activateStorage(page);
-    await startMockUntilOnClock(page);
+    await startMockUntilOnClock(page, 'Watch');
     const before = await page.locator('.board-current-pick').first().innerText();
     await page.locator('.draft-pool [data-player-row] button[aria-label^="Draft "]:enabled').first().click();
     await page.waitForFunction((previous) => document.querySelector('.board-current-pick')?.textContent !== previous, before, { timeout: MOCK_TIMEOUT_MS });
@@ -345,7 +345,7 @@ export async function recordMotions(browser: Browser, reducedMotion: 'reduce' | 
     await page.locator('.rec-tier-columns').waitFor({ timeout: 20_000 });
     await page.locator('.rec-tier-row:not([data-drafted="true"]) .rec-tier-identity').first().click();
     await page.locator('.rec-tiers-analysis').waitFor();
-    await page.waitForTimeout(400);
+    await waitForAnimations(page);
     assertNoConsoleErrors(errors, `Motion (${reducedMotion})`);
     return await page.evaluate(() => (window as unknown as { __motionRecords: MotionRecord[] }).__motionRecords);
   } finally {

@@ -7,7 +7,7 @@
 import { type Browser } from 'playwright';
 import { assertCardsKeepHeight, decisionFacts, scrollPastHero } from './assistant.js';
 import { MAX_CARD_CHIPS, SUGGESTION_CARDS } from './config.js';
-import { assert, assertHeaderStatus, assertNoConsoleErrors, forEachTheme, gatePage, openPausedMockAssistant, watchErrors } from './harness.js';
+import { assert, assertHeaderStatus, assertNoConsoleErrors, forEachTheme, gatePage, openPausedMockAssistant, waitForScrollSettled, watchErrors } from './harness.js';
 
 interface HeroFacts {
   readonly missing: readonly string[];
@@ -29,7 +29,7 @@ export async function checkAssistantGlance(browser: Browser, viewport: { readonl
     await page.locator('.suggestion-list .suggestion-row').nth(SUGGESTION_CARDS - 1).waitFor({ timeout: 20_000 });
     // openPausedMockAssistant clicks through the header; put focus and scroll back where a first load leaves them.
     await page.evaluate(() => { (document.activeElement as HTMLElement | null)?.blur(); window.scrollTo(0, 0); });
-    await page.waitForTimeout(300);
+    await waitForScrollSettled(page);
     await forEachTheme(page, async (theme) => {
       const label = `Assistant at a glance @ ${String(viewport.width)}x${String(viewport.height)} ${theme}`;
       const hero = await page.evaluate((): HeroFacts => {

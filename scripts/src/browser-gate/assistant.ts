@@ -3,7 +3,7 @@
  */
 import { type Browser, type Locator, type Page } from 'playwright';
 import { ANALYSIS_MAX_HEIGHT, CARD_CHIP_SELECTOR, CARD_HEIGHT, COMPARE_DEFAULT_PHONE, COMPARE_LABEL_WIDTHS, LARGE_TEXT_DATASETS, LARGE_TEXT_ROOT, LARGE_TEXT_WIDTHS, LEAD_CARD_HEIGHT, MAX_CARD_CHIPS, MAX_COLD_LOAD_CLS, MIN_ANSWER_HEIGHT, MIN_CARD_NAME_WIDTH, MIN_SHORT_ANSWER_HEIGHT, MIN_POOL_ROWS_ABOVE_FOLD, MOCK_TIMEOUT_MS, ORIGIN, PINNED_ANALYSIS_WIDTH, RAIL_SUMMARY_HEIGHT, READING_ROOM_ROOTS, READING_ROOM_VIEWPORT, ROW_MAX_HEIGHT, ROW_MIN_HEIGHT, SHORT_WINDOW_ROOTS, SHORT_WINDOWS, SIDE_GAP, SUGGESTION_CARDS, TIER_CLOSE_HEIGHT, type GateTheme } from './config.js';
-import { GateFailure, activateStorage, advanceMockToRound, assert, assertNoConsoleErrors, clippedText, forEachTheme, gateContext, gatePage, openPausedMockAssistant, startMockUntilOnClock, watchErrors } from './harness.js';
+import { GateFailure, activateStorage, advanceMockToRound, assert, assertNoConsoleErrors, clippedText, forEachTheme, gateContext, gatePage, openPausedMockAssistant, startMockUntilOnClock, waitForAnimations, waitForPaint, waitForScrollSettled, watchErrors } from './harness.js';
 
 /** How often the page states the analysis subject's timing facts, and whether the analysis follows the selected card. */
 export async function decisionFacts(page: Page): Promise<{
@@ -189,12 +189,12 @@ export async function checkAssistantSuggestions(browser: Browser): Promise<void>
       const clipped = await clippedText(page, '.rec-side-summary-line');
       assert(clipped.length === 0, `${label}, round ${String(round)}: summary lines are cut off: ${clipped.join(', ')}`);
       await page.setViewportSize({ width, height: width > 1280 ? 900 : 800 });
-      await page.waitForTimeout(150);
+      await waitForPaint(page);
       await assertSingleDecision(page, `${label}, round ${String(round)} after resizing to ${String(width)}px`);
     }
 
     await page.setViewportSize({ width: 1920, height: 1080 });
-    await page.waitForTimeout(150);
+    await waitForPaint(page);
     const truncated = await clippedText(page, '.suggestion-list .suggestion-select');
     assert(truncated.length === 0, `Assistant @ 1920x1080: card names are truncated: ${truncated.join(', ')}`);
     await assertSingleDecision(page, 'Assistant @ 1920x1080');
@@ -247,7 +247,7 @@ export async function checkAssistantColdLoad(browser: Browser, viewport: { reado
     });
     await page.goto(`${ORIGIN}/assistant`);
     await page.locator('.rec-workspace[aria-busy="true"] .suggestion-list > li').nth(SUGGESTION_CARDS - 1).waitFor({ timeout: 20_000 });
-    // Give a premature failure notice time to replace the skeleton before measuring.
+    // Observe pending data for 500ms: absence of a premature failure notice has no positive readiness signal.
     await page.waitForTimeout(500);
     assert(held.length > 0, `${label}: no data request was held`);
     assert(await page.locator('.rec-workspace[aria-busy="true"]').count() === 1, `${label}: the skeleton left while data was pending`);
@@ -279,6 +279,9 @@ export async function checkAssistantColdLoad(browser: Browser, viewport: { reado
       assert(Math.abs(skeleton.analysis - loaded.analysis) <= 1, `${themed}: analysis is ${String(skeleton.analysis)}px loading vs ${String(loaded.analysis)}px loaded`);
       console.log(`  ${themed}: cards ${loaded.cards.join('/')}px, analysis ${String(loaded.analysis)}px; skeleton parity passed`);
     });
+    await waitForAnimations(page);
+    // Keep observing 500ms after animations end: a late non-animated reflow (e.g. a text-size preference applied after
+    // load) has no readiness signal, and only this window lets the layout-shift observer record it.
     await page.waitForTimeout(500);
     const shifts = await page.evaluate(() => (window as unknown as { __layoutShifts?: { value: number; sources: string[] }[] }).__layoutShifts ?? null);
     assert(shifts !== null, `${label}: the layout-shift observer did not run`);
@@ -297,6 +300,7 @@ export async function openSlotTwelveAssistant(page: Page): Promise<void> {
   await activateStorage(page);
   await page.getByRole('button', { name: 'Start mock', exact: true }).click();
   await page.getByLabel('Your draft slot').fill('12');
+  await page.getByRole('button', { name: 'Instant', exact: true }).click();
   await page.getByRole('button', { name: 'Start mock draft' }).click();
   await page.locator('.draft-turn-banner[data-state="on-clock"]').first().waitFor({ timeout: MOCK_TIMEOUT_MS });
   await page.getByRole('button', { name: 'Pause' }).click();
@@ -354,7 +358,7 @@ export async function scrollPastHero(page: Page): Promise<void> {
     const bar = document.querySelector('.rec-workspace > .rec-context')?.getBoundingClientRect();
     if (hero && bar) window.scrollTo(0, window.scrollY + bar.top - hero.top);
   });
-  await page.waitForTimeout(100);
+  await waitForScrollSettled(page);
 }
 
 /** Best available rows wholly inside the window below the sticky header, before any scrolling. */
@@ -455,7 +459,7 @@ export async function checkPartlyHiddenCardRetry(browser: Browser, viewport: { r
       const card = document.querySelector('.suggestion-list .suggestion-row')?.getBoundingClientRect();
       if (card) window.scrollBy(0, card.bottom - (header + 13));
     });
-    await page.waitForTimeout(300);
+    await waitForScrollSettled(page);
     const placement = await page.evaluate(() => {
       const header = document.querySelector('.draft-app-header')?.getBoundingClientRect().bottom ?? 0;
       const card = document.querySelector('.suggestion-list .suggestion-row')?.getBoundingClientRect();
@@ -498,12 +502,13 @@ export async function checkAssistantColdLoadSleeperLate(browser: Browser): Promi
     await page.goto(`${ORIGIN}/draft`);
     await activateStorage(page);
     await page.route((url) => url.pathname.endsWith('/data/sleeper-adp.json'), async (route) => {
+      // The one-second response skew is the fault this check injects, not a readiness wait.
       await new Promise((resolve) => setTimeout(resolve, 1_000));
       await route.continue();
     });
     await page.goto(`${ORIGIN}/assistant`);
     await page.locator('.rec-workspace:not([aria-busy]) .suggestion-list > li').nth(SUGGESTION_CARDS - 1).waitFor({ timeout: 20_000 });
-    await page.waitForTimeout(500);
+    await waitForAnimations(page);
     assertNoConsoleErrors(errors, label);
     await assertCardsKeepHeight(page, label);
   } finally {

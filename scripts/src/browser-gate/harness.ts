@@ -13,9 +13,7 @@ export const NAME_SHIM = 'globalThis.__name = globalThis.__name || ((target) => 
 
 export async function gatePage(browser: Browser, options: Parameters<Browser['newPage']>[0]): Promise<Page> {
   const context = await gateContext(browser, options);
-  const page = await context.newPage();
-  await page.addInitScript(NAME_SHIM);
-  return page;
+  return context.newPage();
 }
 
 export async function gateContext(browser: Browser, options: Parameters<Browser['newContext']>[0]): Promise<BrowserContext> {
@@ -39,6 +37,41 @@ export async function gateThemedPage(browser: Browser, viewport: { readonly widt
 
 export class GateFailure extends Error {}
 
+/** Flush font layout and two paints, including effects queued by a resize or a theme change. */
+export async function waitForPaint(page: Page): Promise<void> {
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+    await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => { resolve(); })));
+  });
+}
+
+/** Wait for finite animations and transitions; the on-clock pulse intentionally runs forever. */
+export async function waitForAnimations(page: Page): Promise<void> {
+  await waitForPaint(page);
+  await page.waitForFunction(() => document.getAnimations().every((animation) =>
+    !Number.isFinite(animation.effect?.getComputedTiming().endTime) || (!animation.pending && animation.playState !== 'running')),
+  null, { polling: 'raf', timeout: 5_000 });
+}
+
+/** Require four unchanged frames of scroll position and geometry, including the board's resize-follow frames. */
+export async function waitForScrollSettled(page: Page, selector = 'html'): Promise<void> {
+  await waitForPaint(page);
+  await page.waitForFunction(async (target) => {
+    const element = document.querySelector(target);
+    if (!element) return false;
+    const measure = (): string => {
+      const box = element.getBoundingClientRect();
+      return JSON.stringify([element.scrollLeft, element.scrollTop, element.scrollWidth, element.scrollHeight, box.x, box.y, box.width, box.height]);
+    };
+    const before = measure();
+    for (let frame = 0; frame < 4; frame += 1) {
+      await new Promise<void>((resolve) => requestAnimationFrame(() => { resolve(); }));
+      if (measure() !== before) return false;
+    }
+    return true;
+  }, selector, { polling: 'raf', timeout: 5_000 });
+}
+
 /**
  * Runs `measure` once per theme on the same page: the app follows the system colour scheme live (the gate never
  * stores a theme choice), so flipping it re-themes the page without reloading or replaying the draft.
@@ -48,7 +81,7 @@ export async function forEachTheme(page: Page, measure: (theme: GateTheme) => Pr
     await page.emulateMedia({ colorScheme: theme });
     await page.waitForFunction((name) => document.documentElement.classList.contains(name), theme, { timeout: 5_000 })
       .catch(() => { throw new GateFailure(`the page did not switch to the ${theme} theme`); });
-    await page.waitForTimeout(100);
+    await waitForPaint(page);
     await measure(theme);
   }
 }
@@ -127,9 +160,10 @@ export async function activateStorage(page: Page): Promise<void> {
   await review.waitFor({ state: 'detached' });
 }
 
-/** Starts a mock and waits for the user's own pick, so the turn banner shows its loudest, longest copy. */
-export async function startMockUntilOnClock(page: Page): Promise<void> {
+/** Uses the app's Instant CPU pace for setup; the motion audit selects Watch to observe each pick's animation. */
+export async function startMockUntilOnClock(page: Page, pace: 'Instant' | 'Watch' = 'Instant'): Promise<void> {
   await page.getByRole('button', { name: 'Start mock', exact: true }).click();
+  await page.getByRole('button', { name: pace, exact: true }).click();
   await page.getByRole('button', { name: 'Start mock draft' }).click();
   await page.locator('.draft-turn-banner[data-state="on-clock"]').first().waitFor({ timeout: MOCK_TIMEOUT_MS });
 }

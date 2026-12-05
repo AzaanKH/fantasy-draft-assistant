@@ -9,7 +9,7 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { type Browser, type Page } from 'playwright';
 import { ORIGIN, REPO_ROOT, SUGGESTION_CARDS, type GateTheme } from './config.js';
-import { activateStorage, assert, assertNoConsoleErrors, gateContext, openPausedMockAssistant, startMockUntilOnClock, watchErrors } from './harness.js';
+import { activateStorage, assert, assertNoConsoleErrors, gateContext, openPausedMockAssistant, startMockUntilOnClock, waitForAnimations, waitForPaint, watchErrors } from './harness.js';
 
 const BLOCKING_IMPACTS = new Set(['serious', 'critical']);
 
@@ -38,13 +38,13 @@ export async function checkAssistantAxe(browser: Browser, theme: GateTheme, view
     const errors = watchErrors(page);
     await openPausedMockAssistant(page);
     await page.locator('.suggestion-list .suggestion-row').nth(SUGGESTION_CARDS - 1).waitFor({ timeout: 20_000 });
-    await page.waitForTimeout(300);
+    await waitForAnimations(page);
     const suggestions = await blockingViolations(page);
     await page.getByRole('tab', { name: 'Position tiers' }).click();
     await page.locator('.rec-tier-columns').waitFor({ timeout: 20_000 });
     await page.locator('.rec-tier-row:not([data-drafted="true"]) .rec-tier-identity').first().click();
     await page.locator('.rec-tiers-analysis').waitFor();
-    await page.waitForTimeout(300);
+    await waitForAnimations(page);
     const tiers = await blockingViolations(page);
     const failures = [...suggestions.blocking.map((line) => `Suggestions: ${line}`), ...tiers.blocking.map((line) => `Tiers: ${line}`)];
     assert(failures.length === 0, `${label}: serious or critical violations: ${failures.join('; ')}`);
@@ -65,7 +65,7 @@ export async function checkDraftAxe(browser: Browser, theme: GateTheme): Promise
     await activateStorage(page);
     await startMockUntilOnClock(page);
     await page.getByRole('button', { name: 'Pause' }).click();
-    await page.waitForTimeout(500);
+    await waitForAnimations(page);
     // At 1280 the compact status hides its pick visually, but the pick must stay in the button's accessible name.
     const status = page.locator('.draft-app-header .draft-session-status');
     const statusName = await status.evaluate((element) => element.textContent?.replace(/\s+/g, ' ').trim() ?? '');
@@ -174,7 +174,8 @@ export async function checkDialogFocusReturn(browser: Browser): Promise<void> {
     await dialog.waitFor({ timeout: 10_000 });
     await page.keyboard.press('Escape');
     await dialog.waitFor({ state: 'detached', timeout: 10_000 });
-    await page.waitForTimeout(100);
+    await page.waitForFunction(() => document.activeElement?.classList.contains('draft-session-status'), null, { timeout: 3_000 });
+    await waitForPaint(page);
     const focused = await page.evaluate(() => {
       const active = document.activeElement;
       return { onStatus: active?.classList.contains('draft-session-status') === true, name: active?.tagName ?? 'none', label: (active?.getAttribute('aria-label') ?? active?.textContent ?? '').slice(0, 40) };

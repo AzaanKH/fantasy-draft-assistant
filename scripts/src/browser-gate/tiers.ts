@@ -4,7 +4,7 @@
 import { type Browser, type Page } from 'playwright';
 import { intendedAnalysisHeights } from './assistant.js';
 import { DEEP_PLAYER, MIN_TIER_COLUMNS_AT_1920, MIN_TIER_COLUMNS_WITH_ANALYSIS, MIN_TIER_NAME_WIDTH } from './config.js';
-import { GateFailure, assert, assertNoConsoleErrors, clippedAnalysisTabs, forEachTheme, gatePage, openPausedMockAssistant, watchErrors } from './harness.js';
+import { GateFailure, assert, assertNoConsoleErrors, clippedAnalysisTabs, forEachTheme, gatePage, openPausedMockAssistant, waitForAnimations, waitForScrollSettled, watchErrors } from './harness.js';
 
 /** Cheat-sheet name widths and column rows, so a wrap to 3+2 or a squeezed name fails. */
 export async function tierSheetLayout(page: Page): Promise<{ readonly rows: number; readonly columns: number; readonly narrowNames: readonly string[] }> {
@@ -56,7 +56,7 @@ export async function checkTierAnalysisHeight(page: Page, label: string): Promis
   const measured: { drawer: number; analysis: number; scrolls: boolean }[] = [];
   for (const index of [0, 3, 1, 5]) {
     await rows.nth(index).click();
-    await page.waitForTimeout(200);
+    await waitForAnimations(page);
     measured.push(await page.evaluate(() => {
       const drawer = document.querySelector('.rec-tiers-analysis');
       const analysis = drawer?.querySelector(':scope > .rec-analysis');
@@ -84,7 +84,7 @@ export async function checkSparseTierSearch(page: Page, label: string): Promise<
   await search.fill(DEEP_PLAYER);
   await page.waitForFunction(() => (document.querySelectorAll('.rec-tier-columns > .rec-tier-column').length) < 5, null, { timeout: 5_000 })
     .catch(() => { throw new GateFailure(`${label}: searching ${DEEP_PLAYER} still renders five tier columns`); });
-  await page.waitForTimeout(300);
+  await waitForScrollSettled(page, '.rec-tier-columns');
   const sparse = await page.locator('.rec-tier-columns').evaluate((sheet) => {
     const columns = [...sheet.querySelectorAll(':scope > .rec-tier-column')];
     const tracks = getComputedStyle(sheet).gridTemplateColumns.split(' ').filter(Boolean).length;
@@ -141,7 +141,7 @@ export async function checkTierSheet(browser: Browser, viewport: { readonly widt
         assert(clipped.length === 0, `${label}: analysis tab labels are clipped: ${clipped.join(', ')}`);
         await checkTierAnalysisHeight(page, label);
         // Back to the first column, after any smooth "More columns" scroll above has finished.
-        await page.waitForTimeout(600);
+        await waitForScrollSettled(page, '.rec-tier-columns');
         await page.locator('.rec-tier-columns').evaluate((sheet) => { sheet.scrollTo({ left: 0, behavior: 'instant' }); });
         await page.waitForFunction(() => document.querySelector('.rec-tier-columns')?.scrollLeft === 0, null, { timeout: 3_000 });
         const whole = await page.locator('.rec-tier-columns').evaluate((sheet) => {
