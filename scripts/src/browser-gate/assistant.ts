@@ -280,6 +280,9 @@ export async function checkAssistantColdLoad(browser: Browser, viewport: { reado
       console.log(`  ${themed}: cards ${loaded.cards.join('/')}px, analysis ${String(loaded.analysis)}px; skeleton parity passed`);
     });
     await waitForAnimations(page);
+    // Keep observing 500ms after animations end: a late non-animated reflow (e.g. a text-size preference applied after
+    // load) has no readiness signal, and only this window lets the layout-shift observer record it.
+    await page.waitForTimeout(500);
     const shifts = await page.evaluate(() => (window as unknown as { __layoutShifts?: { value: number; sources: string[] }[] }).__layoutShifts ?? null);
     assert(shifts !== null, `${label}: the layout-shift observer did not run`);
     const cls = shifts.reduce((sum, shift) => sum + shift.value, 0);
