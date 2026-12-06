@@ -250,7 +250,8 @@ button,input,select {
 @media (max-width:639px) {
   .draft-nav-connection { gap:5px; padding-inline:4px; font-size:var(--text-2xs); }
   .draft-nav-connection > svg { display:none; }
-  .draft-best-pick-inline { height: auto; flex-direction: column; align-items: stretch; gap: 6px; padding: 8px 8px 8px 12px; }
+  /* Stacked, the card is ~105px tall, so on phones it scrolls with the page instead of pinning over the dock tabs and search. */
+  .draft-best-pick-inline { position: static; height: auto; flex-direction: column; align-items: stretch; gap: 6px; padding: 8px 8px 8px 12px; }
   .draft-best-pick-recommendation { flex-direction: column; gap: 2px; }
   .draft-best-pick-identity { max-width: 100%; }
   .draft-best-pick-recommendation p { width: 100%; }

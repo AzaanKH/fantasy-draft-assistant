@@ -350,7 +350,9 @@ export function MockDraftControls({
       <Dialog open={isOpen} onOpenChange={setIsOpen}>
         <DialogContent
           className="max-h-[85dvh] sm:max-w-3xl"
-          bodyClassName="pb-4"
+          // The body's bottom padding fades out, so a control cut at the scroll fold above the footer reads as more to
+          // scroll rather than clipped; at the end of the scroll only that empty padding sits under the fade.
+          bodyClassName="pb-4 [mask-image:linear-gradient(to_bottom,#000_calc(100%-1rem),transparent)]"
           // Outside the scrolling body: the actions and a restart confirmation stay in view on short phones.
           footer={(
             <div className="shrink-0 space-y-3 border-t px-6 pt-4 pb-6">
