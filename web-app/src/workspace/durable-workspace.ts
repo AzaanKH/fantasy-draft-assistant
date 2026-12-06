@@ -47,8 +47,9 @@ export function createDurableWorkspace({ database, search, initialConnection = r
 
   function publishConnection(): void {
     const state = draft.getState();
+    // The bound record always reads as live, so the mock mode stays: only a confirmed slot may reach the URL and storage.
     const next = getConnection(state.sessionMode === 'mock' && binding
-      ? { ...binding.indexed.draft.getState(), connectionPreferences: state.connectionPreferences } : state);
+      ? { ...binding.indexed.draft.getState(), sessionMode: 'mock', connectionPreferences: state.connectionPreferences } : state);
     if (JSON.stringify(next) !== JSON.stringify(connection.getState().connection)) connection.setState({ connection: next }, true);
   }
   const unsubscribeConnection = draft.subscribe(publishConnection);
