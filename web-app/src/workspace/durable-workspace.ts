@@ -13,6 +13,7 @@ import { dispatchDraftCommand } from './dispatch-command';
 import { initialDraftState, stateFromSession, type DraftCommand } from './draft-reducer';
 import type { DraftDatabase } from './indexed-db';
 import { createIndexedWorkspace, type IndexedWorkspace } from './indexed-workspace';
+import { clearMockSnapshot, mirrorRunningMock, readMockSnapshot, sessionTabStorage, type MockSnapshotStorage } from './mock-snapshot';
 import type { Workspace } from './workspace';
 
 const localFields = (state: DraftState) => ({
@@ -25,11 +26,14 @@ const sameIdentity = (left: DraftSessionIdentity | null, right: DraftSessionIden
 type DurableReceipt = { result: unknown; session: PersistedDraftSession | null };
 type Binding = { publishedRevision: number; identity: DraftSessionIdentity; indexed: IndexedWorkspace; seed: DraftState; unsubscribe: () => void };
 
-export function createDurableWorkspace({ database, search, initialConnection = readStoredConnection(), resumeConfirmedConnection = false, onError = () => {} }: {
+export function createDurableWorkspace({ database, search, initialConnection = readStoredConnection(), resumeConfirmedConnection = false,
+  mockStorage = sessionTabStorage(), onError = () => {} }: {
   database: DraftDatabase;
   search: string;
   initialConnection?: PersistedDraftSyncConnection | null;
   resumeConfirmedConnection?: boolean;
+  /** Where this tab keeps its running mock across a reload; never shared with live draft records. */
+  mockStorage?: MockSnapshotStorage | null;
   onError?: (error: unknown) => void;
 }): Omit<Workspace, 'sendDurable'> & { readonly ready: Promise<void>; sendDurable: (command: WorkspaceCommand | DraftCommand) => Promise<DurableReceipt> } {
   const draft = createDraftStore();
@@ -38,6 +42,7 @@ export function createDurableWorkspace({ database, search, initialConnection = r
   let binding: Binding | null = null;
   let disposed = false;
   let memoryState: DraftState | null = null;
+  let stopMirroringMock = (): void => {};
   const channel = typeof BroadcastChannel === 'function' ? new BroadcastChannel('fantasy-draft-workspace-v2') : null;
 
   function publishConnection(): void {
@@ -109,9 +114,24 @@ export function createDurableWorkspace({ database, search, initialConnection = r
     return { result: undefined, session };
   }
 
+  /** A reloaded tab resumes its running mock unless it reopened a live draft, which keeps priority as before. */
+  function restoreRunningMock(): void {
+    const saved = readMockSnapshot(mockStorage);
+    if (saved && draft.getState().sessionMode === 'live') clearMockSnapshot(mockStorage);
+    else if (saved) {
+      const { paused, ...fields } = saved;
+      draft.setState({ ...fields, sessionMode: 'mock', liveSession: null, mockAutoAdvance: { paused, settingsOpen: false },
+        mockSurvivalProbabilities: {}, unresolvedProviderPicks: [], manualContinuityBaselineAt: null, lastConfirmedSyncAt: null,
+        lastConfirmedPickNumber: 0 });
+    }
+    stopMirroringMock = mirrorRunningMock(draft, mockStorage, saved !== null && draft.getState().sessionMode === 'mock');
+  }
+
   const initialized = Promise.resolve().then(async () => {
     await changeConnection(initial);
     if (resumeConfirmedConnection && connection.getState().connection?.draftPosition != null) await execute(['setSessionMode', 'live']);
+    assertOpen();
+    restoreRunningMock();
   });
   void initialized.catch(onError);
   let tail: Promise<unknown> = Promise.resolve();
@@ -230,6 +250,7 @@ export function createDurableWorkspace({ database, search, initialConnection = r
       channel?.removeEventListener('message', reread);
       channel?.close();
       unsubscribeConnection();
+      stopMirroringMock();
       releaseBinding();
       draft.dispose();
       database.close();

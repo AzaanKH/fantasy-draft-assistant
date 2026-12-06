@@ -106,6 +106,15 @@ const progress = /* @__PURE__ */ object({
 const decodeProgress = /* @__PURE__ */ Schema.decodeUnknownSync(progress);
 const decodeSession = /* @__PURE__ */ Schema.decodeUnknownSync(session);
 export const decodeStoredDraftSessionRecord = decodeSession;
+// A tab's running mock: a session record (CPU picks listed by pick number) plus the tab-local mock controls.
+const runningMock = /* @__PURE__ */ object({ version: /* @__PURE__ */ Schema.Literal(1), session: Schema.Unknown,
+  cpuPicks: /* @__PURE__ */ Schema.Array(/* @__PURE__ */ integer(1, MAX_DRAFT_PICKS)).check(/* @__PURE__ */ Schema.makeFilter(value => value.length <= MAX_DRAFT_PICKS)),
+  mockSettings: /* @__PURE__ */ object({ randomness: /* @__PURE__ */ Schema.Finite.check(/* @__PURE__ */ Schema.makeFilter(value => value >= 0 && value <= 1)),
+    seed: /* @__PURE__ */ integer(Number.MIN_SAFE_INTEGER, Number.MAX_SAFE_INTEGER), survivalIterations: /* @__PURE__ */ integer(1, 1_000_000),
+    cpuPickPace: /* @__PURE__ */ Schema.Literals(['watch', 'fast', 'instant']) }),
+  paused: Schema.Boolean,
+});
+export const decodeRunningMockSnapshot = /* @__PURE__ */ Schema.decodeUnknownSync(runningMock);
 export const decodeStoredDraftPick = /* @__PURE__ */ Schema.decodeUnknownSync(recordedPick);
 export const decodeStoredDraftKeeper = /* @__PURE__ */ Schema.decodeUnknownSync(keeper);
 export const decodeStoredUnresolvedPick = /* @__PURE__ */ Schema.decodeUnknownSync(unresolvedPick);

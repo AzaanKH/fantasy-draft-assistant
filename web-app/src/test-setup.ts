@@ -36,6 +36,8 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  // A running mock is mirrored to the tab's sessionStorage; one test's mock must not reload into the next.
+  if (typeof window !== 'undefined' && 'sessionStorage' in window) window.sessionStorage.clear();
   console.error = original;
   if (reported.length > 0) throw new Error(`Unexpected console.error during the test:\n${reported.join('\n')}`);
 });
