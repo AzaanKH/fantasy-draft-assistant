@@ -82,7 +82,9 @@ function useFocusReturn(): { readonly onOpen: () => void; readonly onClose: (eve
  * Dialog shell. By default the frame is bounded to the viewport and children
  * render in an internally scrolling body, so long content never pushes the
  * header or close button off short laptop screens. Layouts that manage their
- * own scrolling (e.g. a full-height sheet) pass `scrollable={false}`.
+ * own scrolling (e.g. a full-height sheet) pass `scrollable={false}`. A `footer`
+ * renders after the scrolling body, so its actions stay in view however far the
+ * body scrolls; it brings its own padding.
  */
 const DialogContent = React.forwardRef<
   React.ComponentRef<typeof DialogPrimitive.Content>,
@@ -90,10 +92,12 @@ const DialogContent = React.forwardRef<
     showCloseButton?: boolean
     scrollable?: boolean
     bodyClassName?: string
+    footer?: React.ReactNode
   }
 >(function DialogContent({
   className,
   bodyClassName,
+  footer,
   children,
   showCloseButton = true,
   scrollable = true,
@@ -135,6 +139,7 @@ const DialogContent = React.forwardRef<
             {children}
           </div>
         ) : children}
+        {footer}
         {showCloseButton && (
           <DialogPrimitive.Close
             data-slot="dialog-close"

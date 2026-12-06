@@ -24,15 +24,23 @@ const SPLIT_LAYOUT_QUERY = '(min-width: 80rem)';
 function DockTab({
   value,
   label,
+  shortLabel,
   count,
 }: {
   readonly value: string;
   readonly label: string;
+  /** Shown instead of the label on phones, where the full labels overflow the tab row. */
+  readonly shortLabel?: string;
   readonly count?: React.ReactNode;
 }): React.ReactElement {
   return (
     <TabsTrigger value={value} className="draft-dock-tab">
-      {label}
+      {shortLabel ? (
+        <>
+          <span className="draft-dock-label-long">{label}</span>
+          <span className="draft-dock-label-short">{shortLabel}</span>
+        </>
+      ) : label}
       {count !== undefined ? <span className="draft-dock-count">{count}</span> : null}
     </TabsTrigger>
   );
@@ -83,7 +91,7 @@ export function DraftDock({
   const rosterTab = <DockTab value="roster" label="Roster" count={`${String(rosterCount)} / ${String(totalRounds)}`} />;
   const queueTab = <DockTab value="queue" label="Queue" count={<span aria-live="polite">{String(queuedCount)}</span>} />;
   const suggestionsTab = (
-    <DockTab value="suggestions" label="Suggestions" count={String(Math.min(SUGGESTION_COUNT, overall.recommendations.length))} />
+    <DockTab value="suggestions" label="Suggestions" shortLabel="Ideas" count={String(Math.min(SUGGESTION_COUNT, overall.recommendations.length))} />
   );
   const secondaryPanels = (
     <>

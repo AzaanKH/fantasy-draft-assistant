@@ -349,13 +349,65 @@ export function MockDraftControls({
 
       <Dialog open={isOpen} onOpenChange={setIsOpen}>
         <DialogContent
-          className="max-h-[85vh] sm:max-w-3xl"
+          className="max-h-[85dvh] sm:max-w-3xl"
+          bodyClassName="pb-4"
+          // Outside the scrolling body: the actions and a restart confirmation stay in view on short phones.
+          footer={(
+            <div className="shrink-0 space-y-3 border-t px-6 pt-4 pb-6">
+              {confirming ? (
+                <p role="alert" className="text-sm">
+                  {clearSummary(pickCount, shortlistLength)}{' '}
+                  {confirming === 'exit' ? 'Returns to the preview.' : rulesChanged ? 'Your new rules apply.' : 'Rules, slot, and pace stay.'}
+                </p>
+              ) : null}
+              <DialogFooter>
+                {confirming ? (
+                  <>
+                    <Button variant="outline" className={TOUCH} onClick={() => { setConfirming(null); }}>Cancel</Button>
+                    <Button ref={confirmRef} variant="destructive" className={TOUCH} onClick={confirming === 'exit' ? exitMock : restart}>
+                      {confirming === 'exit' ? 'Clear and exit' : 'Clear and restart'}
+                    </Button>
+                  </>
+                ) : sessionMode === 'mock' ? (
+                  <>
+                    <Button variant="ghost" className={TOUCH} onClick={() => { if (needsConfirm) setConfirming('exit'); else exitMock(); }}>
+                      Clear and exit
+                    </Button>
+                    {pendingRules ? (
+                      <>
+                        <Button variant="outline" className={TOUCH} onClick={() => { setIsOpen(false); }}>Discard changes</Button>
+                        <Button ref={primaryRef} className={TOUCH} onClick={requestRestart}>
+                          <RotateCcw className="size-3.5" /> Restart with new rules
+                        </Button>
+                      </>
+                    ) : (
+                      <Button ref={primaryRef} className={TOUCH} onClick={() => { setIsOpen(false); }}>Return to board</Button>
+                    )}
+                  </>
+                ) : (
+                  <Button
+                    ref={primaryRef}
+                    className={TOUCH}
+                    onClick={() => {
+                      commitRules();
+                      sendWorkspaceCommand(workspace, 'setSessionMode', 'mock');
+                      setIsOpen(false);
+                    }}
+                    disabled={!isMockReady}
+                  >
+                    Start mock draft
+                  </Button>
+                )}
+              </DialogFooter>
+            </div>
+          )}
           onOpenAutoFocus={(event) => {
-            // Start on the main action, not the first field, so a phone keyboard never covers it.
+            // Start on the main action, not the first field, so a phone keyboard never covers it. preventScroll keeps
+            // Safari from scrolling the form to bring the button into view, so the dialog opens at its title.
             const primary = primaryRef.current;
             if (!(primary instanceof HTMLButtonElement) || primary.disabled) return;
             event.preventDefault();
-            primary.focus();
+            primary.focus({ preventScroll: true });
           }}
         >
           <DialogHeader>
@@ -542,52 +594,6 @@ export function MockDraftControls({
               ) : null}
             </div>
           </details>
-
-          {confirming ? (
-            <p role="alert" className="text-sm">
-              {clearSummary(pickCount, shortlistLength)}{' '}
-              {confirming === 'exit' ? 'Returns to the preview.' : rulesChanged ? 'Your new rules apply.' : 'Rules, slot, and pace stay.'}
-            </p>
-          ) : null}
-          <DialogFooter className="border-t pt-4">
-            {confirming ? (
-              <>
-                <Button variant="outline" className={TOUCH} onClick={() => { setConfirming(null); }}>Cancel</Button>
-                <Button ref={confirmRef} variant="destructive" className={TOUCH} onClick={confirming === 'exit' ? exitMock : restart}>
-                  {confirming === 'exit' ? 'Clear and exit' : 'Clear and restart'}
-                </Button>
-              </>
-            ) : sessionMode === 'mock' ? (
-              <>
-                <Button variant="ghost" className={TOUCH} onClick={() => { if (needsConfirm) setConfirming('exit'); else exitMock(); }}>
-                  Clear and exit
-                </Button>
-                {pendingRules ? (
-                  <>
-                    <Button variant="outline" className={TOUCH} onClick={() => { setIsOpen(false); }}>Discard changes</Button>
-                    <Button ref={primaryRef} className={TOUCH} onClick={requestRestart}>
-                      <RotateCcw className="size-3.5" /> Restart with new rules
-                    </Button>
-                  </>
-                ) : (
-                  <Button ref={primaryRef} className={TOUCH} onClick={() => { setIsOpen(false); }}>Return to board</Button>
-                )}
-              </>
-            ) : (
-              <Button
-                ref={primaryRef}
-                className={TOUCH}
-                onClick={() => {
-                  commitRules();
-                  sendWorkspaceCommand(workspace, 'setSessionMode', 'mock');
-                  setIsOpen(false);
-                }}
-                disabled={!isMockReady}
-              >
-                Start mock draft
-              </Button>
-            )}
-          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>

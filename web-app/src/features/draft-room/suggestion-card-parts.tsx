@@ -283,7 +283,7 @@ export function SuggestionPrimaryAction({ recommendation, player, action, positi
   if (action === 'draft' && player) {
     const state = draftStatus?.state;
     return (
-      <Button size="sm" className="flex-1" variant={state === 'failed' ? 'destructive' : resting}
+      <Button size="sm" className="flex-1 pointer-coarse:h-11" variant={state === 'failed' ? 'destructive' : resting}
         disabled={state === 'pending' || pickInFlight} aria-busy={state === 'pending' || undefined}
         aria-describedby={state === 'failed' ? getSuggestionIds(recommendation.playerId).error : undefined}
         aria-label={state === 'failed' ? `Retry drafting ${name}` : `Draft ${name}`}
@@ -294,13 +294,13 @@ export function SuggestionPrimaryAction({ recommendation, player, action, positi
   }
   if (action === 'record') {
     return (
-      <Button size="sm" className="flex-1" variant={resting} disabled={pickInFlight} aria-label={`Record ${name} as a provisional pick`} onClick={() => { onRecord(recommendation.playerId); }}>
+      <Button size="sm" className="flex-1 pointer-coarse:h-11" variant={resting} disabled={pickInFlight} aria-label={`Record ${name} as a provisional pick`} onClick={() => { onRecord(recommendation.playerId); }}>
         Record pick
       </Button>
     );
   }
   if (positionFull) {
-    return <Button size="sm" className="flex-1" variant={resting} disabled title={`${recommendation.position} limit reached`} aria-label={`Draft ${name}`}>Draft</Button>;
+    return <Button size="sm" className="flex-1 pointer-coarse:h-11" variant={resting} disabled title={`${recommendation.position} limit reached`} aria-label={`Draft ${name}`}>Draft</Button>;
   }
   return null;
 }
@@ -319,7 +319,7 @@ export function SuggestionQueueButton({ playerId, name, isQueued, primary, compa
 }): React.ReactElement {
   const iconOnly = compact && !primary;
   return (
-    <Button variant={isQueued ? 'secondary' : primary && !quiet ? 'default' : 'outline'} size={iconOnly ? 'icon-sm' : 'sm'} className={primary ? 'flex-1' : undefined}
+    <Button variant={isQueued ? 'secondary' : primary && !quiet ? 'default' : 'outline'} size={iconOnly ? 'icon-sm' : 'sm'} className={cn(primary && 'flex-1', !iconOnly && 'pointer-coarse:h-11')}
       aria-pressed={isQueued}
       aria-label={isQueued ? `Remove ${name} from queue` : `Add ${name} to queue`}
       title={iconOnly ? (isQueued ? 'Remove from queue' : 'Add to queue') : undefined}

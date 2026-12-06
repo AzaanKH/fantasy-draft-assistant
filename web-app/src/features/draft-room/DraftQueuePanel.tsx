@@ -83,7 +83,7 @@ export function DraftQueuePanel(): React.ReactElement {
           </div>
           <Button
             size="sm"
-            className="draft-pill-action"
+            className="draft-pill-action pointer-coarse:h-11"
             variant={draftStatus?.state === 'failed' && draftStatus.playerId === player.id ? 'destructive' : 'default'}
             disabled={pickInFlight || !canDraftPlayer(player)}
             title={canDraft && !canDraftPlayer(player) ? `${player.position} limit reached` : undefined}

@@ -32,7 +32,7 @@ function DraftButton({ player, canDraft, positionFull, status, onDraft }: {
 }): React.ReactElement {
   const errorId = `${poolRowId(player.id)}-draft-error`;
   return (
-    <Button size="sm" className="draft-pill-action" disabled={!canDraft || positionFull || status === 'pending'}
+    <Button size="sm" className="draft-pill-action pointer-coarse:h-11" disabled={!canDraft || positionFull || status === 'pending'}
       variant={status === 'failed' ? 'destructive' : 'default'}
       aria-busy={status === 'pending' || undefined}
       aria-describedby={status === 'failed' ? errorId : undefined}

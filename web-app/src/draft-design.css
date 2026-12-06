@@ -99,6 +99,12 @@ button,input,select {
     --board-round-height: 44px;
   }
 }
+/* Touch screens: pool rows grow to hold a 44px Draft button (the virtualized pool reads this token for its row size),
+   and the inline recommendation bar to hold its 44px actions. */
+@media (pointer: coarse) {
+  :root { --pool-row-height: 52px; }
+  .draft-best-pick-inline { min-height: 48px; }
+}
 
 .draft-workspace,.assistant-workspace {
   padding:14px 18px
@@ -443,6 +449,15 @@ button,input,select {
   .draft-pool-columns { column-gap: 12px; }
   .draft-pool-scroll { height: 420px; }
   .draft-pool-footer span:last-child { display: none; }
+}
+.draft-dock-label-short { display: none; }
+/* Phones: the four tabs fit beside the collapse toggle with a short Suggestions label and tighter spacing. */
+@media (max-width: 519px) {
+  .draft-dock-heading.is-tabs { gap: 4px; padding-right: 4px; }
+  .draft-dock-tabs { gap: 0; padding-left: 4px; }
+  .draft-dock-tab { padding: 0 6px; gap: 4px; }
+  .draft-dock-label-long { display: none; }
+  .draft-dock-label-short { display: inline; }
 }
 
 /* The board, Best Pick and player workspace share the window; the player workspace takes the remaining height. */

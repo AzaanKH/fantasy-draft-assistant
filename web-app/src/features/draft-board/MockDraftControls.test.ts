@@ -209,6 +209,37 @@ describe('mock draft rules', () => {
   });
 });
 
+describe('mock settings dialog on a short phone screen', () => {
+  it('focuses the main action without scrolling the form, so the dialog opens at its title', () => {
+    const focus = vi.spyOn(HTMLElement.prototype, 'focus');
+    render({ onBoard: true });
+    act(() => { button('Settings').click(); });
+    const primary = dialogButton('Return to board');
+    expect(document.activeElement).toBe(primary);
+    expect(focus.mock.contexts.map((context, index) => [context, focus.mock.calls[index]?.[0]]))
+      .toContainEqual([primary, { preventScroll: true }]);
+    focus.mockRestore();
+  });
+
+  it('keeps the footer actions and restart confirmation outside the scrolling body', () => {
+    render({ onBoard: true });
+    advance(3000);
+    act(() => { button('Settings').click(); });
+    act(() => { dialogButton('Restart')?.click(); });
+    const body = document.body.querySelector('[data-slot="dialog-body"]');
+    const pinned = [
+      document.body.querySelector('[role="alert"]'),
+      dialogButton('Cancel'),
+      dialogButton('Clear and restart'),
+    ];
+    expect(body?.contains(dialogButton('Undo') ?? null)).toBe(true);
+    for (const element of pinned) {
+      expect(element?.closest('[role="dialog"]')).not.toBeNull();
+      expect(body?.contains(element ?? null)).toBe(false);
+    }
+  });
+});
+
 describe('clampBranchPick', () => {
   it('keeps the current or an earlier pick', () => {
     expect(clampBranchPick(12, '5')).toBe(5);
