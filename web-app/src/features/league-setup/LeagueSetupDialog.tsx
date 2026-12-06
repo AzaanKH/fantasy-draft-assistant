@@ -10,6 +10,7 @@ import { Select } from '@/components/ui/select';
 import { IS_DEMO } from '@/lib/demo-mode';
 import { DEFAULT_QUICK_MOCK } from '@fantasy-draft/shared/draft';
 import { useLeagueSetupStore, type LocalLeagueProfile } from '@/stores/leagueSetupStore';
+import { useDraftSetupActions } from '@/features/draft-room/draft-setup-actions';
 
 export function LeagueSetupDialog({ open, onOpenChange, onConnectPrimary }: {
   readonly open: boolean;
@@ -21,6 +22,7 @@ export function LeagueSetupDialog({ open, onOpenChange, onConnectPrimary }: {
   const save = useLeagueSetupStore((state) => state.save);
   const connection = useConnectionState((state) => state.connection);
   const workspace = useWorkspace();
+  const { openMockStart } = useDraftSetupActions();
 
   const hasPicks = useDraftState((state) => state.draftHistory.some((pick) => pick.source !== 'keeper'));
   const sessionMode = useDraftState((state) => state.sessionMode);
@@ -101,7 +103,10 @@ export function LeagueSetupDialog({ open, onOpenChange, onConnectPrimary }: {
             onConnectPrimary();
           }}>Connect Primary League</Button>
         </section>}
-        {localDraftInProgress ? <p role="status" className="text-sm text-muted-foreground">Exit the current mock before changing its league rules. Existing picks will stay intact until you exit.</p> : null}
+        {localDraftInProgress ? sessionMode === 'mock' && openMockStart ? <div role="status" className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
+          This mock&apos;s teams, rounds, and scoring are in its own settings.
+          <Button variant="outline" size="sm" onClick={() => { transferringFocus.current = true; openMockStart(); }}>Open mock rules</Button>
+        </div> : <p role="status" className="text-sm text-muted-foreground">Exit the current mock before changing its league rules. Existing picks will stay intact until you exit.</p> : null}
         {unsupportedProvider ? <p role="status" className="text-sm text-muted-foreground">Local practice rules are available for local mocks and Sleeper mocks. This connection uses its provider settings.</p> : null}
         {profile === 'quick-mock' && (!isQuickMockPreferences(preferences) || rounds < 10) ? <p role="alert" className="text-sm text-destructive">Use 2–20 teams and 10–30 rounds for this roster.</p> : null}
         {applyError ? <p role="alert" className="text-sm text-destructive">{applyError}</p> : null}

@@ -4,6 +4,8 @@ import * as React from 'react';
 export interface DraftSetupActions {
   readonly openLeagueSetup?: () => void;
   readonly openDraftConnection?: () => void;
+  /** Opens the mock draft's start (or settings) dialog on the draft board. */
+  readonly openMockStart?: () => void;
 }
 
 export const DraftSetupActionsContext = React.createContext<DraftSetupActions>({});

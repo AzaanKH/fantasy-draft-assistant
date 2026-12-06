@@ -1,6 +1,6 @@
 import { asProbability } from '@fantasy-draft/shared/units';
 import { sendWorkspaceCommand } from '@/workspace/workspace-command';
-import { useWorkspace, useDraftState } from '@/workspace/WorkspaceProvider';
+import { useWorkspace, useDraftState, useConnectionState } from '@/workspace/WorkspaceProvider';
 import { useDraftView } from '@/workspace/useDraftView';
 import { type Player } from '@fantasy-draft/shared/league';
 import { createSlotSequence } from '@fantasy-draft/shared/draft';
@@ -18,6 +18,8 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { Select } from '@/components/ui/select';
+import { useLeagueSetupStore } from '@/stores/leagueSetupStore';
 import { type DraftSessionMode, type MockCpuPickPace } from '@/stores/draftStore';
 import { estimateMockSurvivalProbabilities, getKeeperAtPick, type MockDraftEngineConfig } from '@fantasy-draft/shared/draft';
 import { useSimulateNextCpuPick } from './mock-auto-advance';
@@ -33,9 +35,46 @@ const CPU_PICK_PACE_OPTIONS: readonly { value: MockCpuPickPace; label: string }[
   { value: 'instant', label: 'Instant' },
 ];
 
+/** Touch screens get 44px controls; desktop keeps the compact sizes. */
+const TOUCH = 'pointer-coarse:h-11';
+
 function numericValue(value: string, fallback: number): number {
   const parsed = Number.parseInt(value, 10);
   return Number.isFinite(parsed) ? parsed : fallback;
+}
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, value));
+}
+
+/** The rules as typed. Numbers stay raw strings while editing, so "10" never passes through a clamped "1". */
+export interface MockRulesDraft {
+  readonly teams: string;
+  readonly rounds: string;
+  readonly slot: string;
+  readonly reception: 0 | 0.5 | 1;
+}
+
+/** Clamps typed rules once, when they are committed: slot against the final team count, never an intermediate one. */
+export function resolveMockRules(draft: MockRulesDraft, current: { readonly totalTeams: number; readonly totalRounds: number; readonly myPickPosition: number }, limits: {
+  readonly minTeams: number;
+  readonly maxTeams: number;
+  readonly editableRounds: boolean;
+}): { readonly totalTeams: number; readonly totalRounds: number; readonly myPickPosition: number } {
+  const totalTeams = clamp(numericValue(draft.teams, current.totalTeams), limits.minTeams, limits.maxTeams);
+  return {
+    totalTeams,
+    totalRounds: limits.editableRounds ? clamp(numericValue(draft.rounds, current.totalRounds), 10, 30) : current.totalRounds,
+    myPickPosition: clamp(numericValue(draft.slot, current.myPickPosition), 1, totalTeams),
+  };
+}
+
+function clearSummary(picks: number, queued: number): string {
+  const parts = [
+    picks > 0 ? `${String(picks)} ${picks === 1 ? 'pick' : 'picks'}` : null,
+    queued > 0 ? 'your queue' : null,
+  ].filter((part) => part !== null);
+  return `Clears ${parts.join(' and ')}.`;
 }
 
 export function clampBranchPick(currentPick: number, requested: string): number {
@@ -63,7 +102,13 @@ export function MockDraftControls({
   readonly sessionMode: DraftSessionMode;
 }): React.ReactElement | null {
   const workspace = useWorkspace();
-  const [isOpen, setIsOpen] = React.useState(false);
+  // Other surfaces (Practice without a league, Mock rules) open this dialog through the store flag.
+  const [isOpen, setIsOpen] = React.useState(() => workspace.draft.getState().mockAutoAdvance.settingsOpen);
+  const openRequested = useDraftState((state) => state.mockAutoAdvance.settingsOpen);
+  const [confirming, setConfirming] = React.useState<'restart' | 'exit' | null>(null);
+  const primaryRef = React.useRef<HTMLElement>(null);
+  const confirmRef = React.useRef<HTMLElement>(null);
+  React.useEffect(() => { if (confirming) confirmRef.current?.focus(); }, [confirming]);
   const [isEstimating, setIsEstimating] = React.useState(false);
   const [branchPick, setBranchPick] = React.useState('1');
   const draftHistory = useDraftState((state) => state.draftHistory);
@@ -78,6 +123,21 @@ export function MockDraftControls({
     (state) => state.mockSurvivalProbabilities
   );
   const timingEvidence = useLeagueTimingEvidence(sessionMode !== 'live');
+  const shortlistLength = useDraftState((state) => state.shortlistedPlayerIds.length);
+  const connection = useConnectionState((state) => state.connection);
+  const localProfile = useLeagueSetupStore((state) => state.profile);
+  const quickMock = useLeagueSetupStore((state) => state.quickMock);
+  const saveLeagueSetup = useLeagueSetupStore((state) => state.save);
+  // Local quick mocks keep their rules in League setup; the board applies them whenever no pick has been made.
+  const quickRules = !connection && localProfile === 'quick-mock';
+  const appliedRules = React.useMemo<MockRulesDraft>(() => ({
+    teams: String(config.totalTeams),
+    rounds: String(config.totalRounds),
+    slot: String(config.myPickPosition),
+    reception: quickMock.reception,
+  }), [config.totalTeams, config.totalRounds, config.myPickPosition, quickMock.reception]);
+  const [rules, setRules] = React.useState(appliedRules);
+  React.useEffect(() => { setRules(appliedRules); }, [appliedRules, isOpen]);
 
   const engineConfig = React.useMemo<MockDraftEngineConfig>(() => ({
     totalTeams: config.totalTeams,
@@ -94,7 +154,11 @@ export function MockDraftControls({
   // The settings dialog holds CPU picks; MockDraftAutoAdvance reads this from the store.
   React.useEffect(() => {
     sendWorkspaceCommand(workspace, 'setMockSettingsOpen', isOpen);
+    if (!isOpen) setConfirming(null);
   }, [workspace, isOpen]);
+  React.useEffect(() => {
+    if (openRequested) setIsOpen(true);
+  }, [openRequested]);
   React.useEffect(() => () => {
     sendWorkspaceCommand(workspace, 'setMockSettingsOpen', false);
   }, [workspace]);
@@ -190,10 +254,52 @@ export function MockDraftControls({
     .sort((left, right) => left.ecrRank - right.ecrRank)
     .slice(0, 6);
   const draftStarted = draftHistory.length > 0;
+  const pickCount = draftHistory.filter((pick) => pick.source !== 'keeper').length;
   const minimumMockTeams = Math.max(
     2,
     ...preloadedKeepers.map((keeper) => keeper.teamIndex + 1)
   );
+  const rulesChanged = rules.teams !== appliedRules.teams || rules.rounds !== appliedRules.rounds ||
+    rules.slot !== appliedRules.slot || rules.reception !== appliedRules.reception;
+  const commitRules = (draft: MockRulesDraft = rules): void => {
+    const next = resolveMockRules(draft, config, { minTeams: minimumMockTeams, maxTeams: quickRules ? 20 : 16, editableRounds: quickRules });
+    if (quickRules) saveLeagueSetup('quick-mock', { ...quickMock, totalTeams: next.totalTeams, totalRounds: next.totalRounds, reception: draft.reception });
+    sendWorkspaceCommand(workspace, 'setConfig', next);
+    setRules({ teams: String(next.totalTeams), rounds: String(next.totalRounds), slot: String(next.myPickPosition), reception: draft.reception });
+  };
+  // Before the first pick a typed rule applies when the field is left; after it, edits wait for Restart.
+  const commitIfOpen = (): void => { if (!draftStarted) commitRules(); };
+  const restart = (): void => {
+    sendWorkspaceCommand(workspace, 'resetDraft');
+    commitRules();
+    setIsOpen(false);
+  };
+  const exitMock = (): void => {
+    sendWorkspaceCommand(workspace, 'resetDraft');
+    sendWorkspaceCommand(workspace, 'setSessionMode', 'setup');
+    setIsOpen(false);
+  };
+  const needsConfirm = pickCount > 0 || shortlistLength > 0;
+  const hasKeepers = effectiveKeepers.length > 0;
+  const ruleInput = (label: string, key: 'teams' | 'rounds' | 'slot', min: number, max: number): React.ReactElement => (
+    <label className="space-y-1 text-xs text-muted-foreground">
+      {label}
+      <Input
+        type="number"
+        inputMode="numeric"
+        min={min}
+        max={max}
+        value={rules[key]}
+        onChange={(event) => { setRules({ ...rules, [key]: event.target.value }); }}
+        onBlur={commitIfOpen}
+        className={`h-9 ${TOUCH}`}
+      />
+    </label>
+  );
+
+  const statusLine = currentPick > totalPicks
+    ? 'Draft complete'
+    : `${isMyTurn && !keeperAtCurrentPick ? 'Your selection' : 'CPU selection'} · ${createSlotSequence({ type: config.draftType, teams: config.totalTeams, rounds: config.totalRounds }).label(currentPick)} · overall #${String(currentPick)}`;
 
   return (
     <div className="flex flex-wrap items-center gap-2">
@@ -202,7 +308,7 @@ export function MockDraftControls({
           <Button
             variant={isPaused ? 'default' : 'outline'}
             size="sm"
-            className="text-xs"
+            className={`text-xs ${TOUCH}`}
             onClick={() => { sendWorkspaceCommand(workspace, 'setMockAutoAdvancePaused', !isPaused); }}
             disabled={currentPick > totalPicks}
           >
@@ -213,7 +319,7 @@ export function MockDraftControls({
             <Button
               variant="outline"
               size="sm"
-              className="text-xs"
+              className={`text-xs ${TOUCH}`}
               onClick={() => {
                 const result = simulateNextCpuPick();
                 if (result instanceof Promise) void result.catch(() => undefined);
@@ -232,104 +338,59 @@ export function MockDraftControls({
         onClick={() => { setIsOpen(true); }}
         disabled={sessionMode === 'setup' && !isMockReady}
         title={isMockReady ? undefined : 'Confirm and resolve every keeper before starting a mock'}
-        className="text-xs"
+        className={`text-xs ${TOUCH}`}
       >
         {sessionMode === 'mock' ? <Settings2 className="size-3.5" /> : <Play className="size-3.5" />}
         {sessionMode === 'mock' ? 'Settings' : 'Start mock'}
       </Button>
 
       <Dialog open={isOpen} onOpenChange={setIsOpen}>
-        <DialogContent className="max-h-[85vh] sm:max-w-3xl">
+        <DialogContent
+          className="max-h-[85vh] sm:max-w-3xl"
+          onOpenAutoFocus={(event) => {
+            // Start on the main action, not the first field, so a phone keyboard never covers it.
+            const primary = primaryRef.current;
+            if (!(primary instanceof HTMLButtonElement) || primary.disabled) return;
+            event.preventDefault();
+            primary.focus();
+          }}
+        >
           <DialogHeader>
             <DialogTitle>
               {sessionMode === 'mock' ? 'Mock draft controls' : 'Start a mock draft'}
             </DialogTitle>
             <DialogDescription>
-              CPU teams draft from market price and room history. Suggestions stay focused on your roster and pick value.
+              {sessionMode === 'mock' ? null : hasKeepers ? 'Keepers appear in their assigned board slots. ' : 'No league connection required. '}
+              CPU teams draft from market price and room history.
             </DialogDescription>
           </DialogHeader>
 
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-            <label className="space-y-1 text-xs text-muted-foreground">
-              League teams
-              <Input
-                type="number"
-                min={minimumMockTeams}
-                max={16}
-                value={config.totalTeams}
-                disabled={draftStarted}
-                onChange={(event) => {
-                  sendWorkspaceCommand(workspace, 'setConfig', {
-                    totalTeams: Math.max(
-                      minimumMockTeams,
-                      numericValue(event.target.value, config.totalTeams)
-                    ),
-                  });
-                }}
-                className="h-9"
-              />
-            </label>
-            <label className="space-y-1 text-xs text-muted-foreground">
-              Your draft slot
-              <Input
-                type="number"
-                min={1}
-                max={config.totalTeams}
-                value={config.myPickPosition}
-                disabled={draftStarted}
-                onChange={(event) => {
-                  sendWorkspaceCommand(workspace, 'setConfig', {
-                    myPickPosition: numericValue(event.target.value, config.myPickPosition),
-                  });
-                }}
-                className="h-9"
-              />
-            </label>
-            <label className="space-y-1 text-xs text-muted-foreground">
-              Randomness · {String(Math.round(mockSettings.randomness * 100))}%
-              <input
-                type="range"
-                min={0}
-                max={100}
-                value={Math.round(mockSettings.randomness * 100)}
-                onChange={(event) => {
-                  sendWorkspaceCommand(workspace, 'setMockSettings', {
-                    randomness: Number(event.target.value) / 100,
-                  });
-                }}
-                className="h-9 w-full accent-primary"
-              />
-            </label>
-            <label className="space-y-1 text-xs text-muted-foreground">
-              Draft seed
-              <Input
-                type="number"
-                min={0}
-                value={mockSettings.seed}
-                onChange={(event) => {
-                  sendWorkspaceCommand(workspace, 'setMockSettings', {
-                    seed: numericValue(event.target.value, mockSettings.seed),
-                  });
-                }}
-                className="h-9"
-              />
-            </label>
-            <div className="space-y-1 text-xs text-muted-foreground">
-              Alternate room
-              <Button
-                variant="outline"
-                size="sm"
-                className="h-9 w-full text-xs"
-                onClick={() => {
-                  sendWorkspaceCommand(workspace, 'setMockSettings', {
-                    seed: Math.floor(Date.now() % 2147483647),
-                  });
-                }}
-              >
-                New seed
-              </Button>
+          <section aria-label="Mock rules" className="space-y-2">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              {ruleInput('League teams', 'teams', minimumMockTeams, quickRules ? 20 : 16)}
+              {quickRules ? ruleInput('Rounds', 'rounds', 10, 30) : null}
+              {quickRules ? (
+                <div className="space-y-1 text-xs text-muted-foreground">
+                  <label htmlFor="mock-rules-scoring" className="block">Scoring</label>
+                  <Select
+                    id="mock-rules-scoring"
+                    className={`w-full min-w-0 ${TOUCH}`}
+                    value={String(rules.reception)}
+                    onValueChange={(value) => {
+                      const next = { ...rules, reception: Number(value) as 0 | 0.5 | 1 };
+                      setRules(next);
+                      if (!draftStarted) commitRules(next);
+                    }}
+                    options={[{ value: '1', label: 'Full PPR' }, { value: '0.5', label: 'Half PPR' }, { value: '0', label: 'Standard' }]}
+                  />
+                </div>
+              ) : null}
+              {ruleInput('Your draft slot', 'slot', 1, numericValue(rules.teams, config.totalTeams))}
             </div>
-          </div>
+            <p className="text-xs text-muted-foreground">
+              {draftStarted ? 'Rule changes apply when you restart.' : 'Rules lock after the first pick.'}
+            </p>
+          </section>
 
           <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
             <span className="mr-1">CPU pick speed</span>
@@ -338,7 +399,7 @@ export function MockDraftControls({
                 key={option.value}
                 variant={mockSettings.cpuPickPace === option.value ? 'default' : 'outline'}
                 size="sm"
-                className="h-8 text-xs"
+                className={`h-8 text-xs ${TOUCH}`}
                 aria-pressed={mockSettings.cpuPickPace === option.value}
                 onClick={() => {
                   sendWorkspaceCommand(workspace, 'setMockSettings', { cpuPickPace: option.value });
@@ -351,108 +412,164 @@ export function MockDraftControls({
           </div>
 
           {sessionMode === 'mock' ? (
-            <>
-              <div className="flex flex-wrap items-center gap-2 border-t pt-4">
-                <div className="mr-auto text-xs text-muted-foreground">
-                  {currentPick > totalPicks
-                    ? 'Draft complete'
-                    : `${isMyTurn && !keeperAtCurrentPick ? 'Your selection' : 'CPU selection'} · ${createSlotSequence({ type: config.draftType, teams: config.totalTeams, rounds: config.totalRounds }).label(currentPick)} · overall #${String(currentPick)}`}
-                </div>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => {
-                    sendWorkspaceCommand(workspace, 'undoLastPick');
-                  }}
-                  disabled={draftHistory.length === 0}
-                >
-                  Undo
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => {
-                    sendWorkspaceCommand(workspace, 'resetDraft');
-                  }}
-                >
-                  <RotateCcw className="size-3.5" /> Restart
-                </Button>
-              </div>
+            <div className="flex flex-wrap items-center gap-2 border-t pt-4">
+              <div className="mr-auto text-xs text-muted-foreground">{statusLine}</div>
+              <Button
+                variant="outline"
+                size="sm"
+                className={TOUCH}
+                onClick={() => {
+                  sendWorkspaceCommand(workspace, 'undoLastPick');
+                }}
+                disabled={draftHistory.length === 0}
+              >
+                Undo
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                className={TOUCH}
+                onClick={() => { if (needsConfirm) setConfirming('restart'); else restart(); }}
+              >
+                <RotateCcw className="size-3.5" /> {rulesChanged ? 'Restart with new rules' : 'Restart'}
+              </Button>
+            </div>
+          ) : null}
 
-              <div className="flex flex-wrap items-end gap-2">
-                <label className="space-y-1 text-xs text-muted-foreground">
-                  Branch at overall pick
-                  <Input
-                    type="number"
-                    min={1}
-                    max={currentPick}
-                    value={branchPick}
-                    onChange={(event) => { setBranchPick(event.target.value); }}
-                    className="h-9 w-28"
+          <details className="text-xs text-muted-foreground">
+            <summary className="cursor-pointer py-2 font-medium pointer-coarse:py-3.5">Advanced</summary>
+            <div className="mt-2 grid gap-4">
+              <div className="grid gap-3 sm:grid-cols-3">
+                <label className="space-y-1">
+                  Randomness · {String(Math.round(mockSettings.randomness * 100))}%
+                  <input
+                    type="range"
+                    min={0}
+                    max={100}
+                    value={Math.round(mockSettings.randomness * 100)}
+                    onChange={(event) => {
+                      sendWorkspaceCommand(workspace, 'setMockSettings', {
+                        randomness: Number(event.target.value) / 100,
+                      });
+                    }}
+                    className="h-9 w-full accent-primary"
                   />
                 </label>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => {
-                    const pick = clampBranchPick(currentPick, branchPick);
-                    sendWorkspaceCommand(workspace, 'branchFromPick', pick);
-                  }}
-                >
-                  Create branch
-                </Button>
+                <label className="space-y-1">
+                  Draft seed
+                  <Input
+                    type="number"
+                    min={0}
+                    value={mockSettings.seed}
+                    onChange={(event) => {
+                      sendWorkspaceCommand(workspace, 'setMockSettings', {
+                        seed: numericValue(event.target.value, mockSettings.seed),
+                      });
+                    }}
+                    className="h-9"
+                  />
+                </label>
+                <div className="space-y-1">
+                  Alternate room
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className={`h-9 w-full text-xs ${TOUCH}`}
+                    onClick={() => {
+                      sendWorkspaceCommand(workspace, 'setMockSettings', {
+                        seed: Math.floor(Date.now() % 2147483647),
+                      });
+                    }}
+                  >
+                    New seed
+                  </Button>
+                </div>
               </div>
 
-              <div className="border-t pt-4">
-                <div className="mb-2 flex items-center justify-between gap-2 text-xs">
-                  <span className="font-semibold">
-                    Survival to {nextUserPick ? createSlotSequence({ type: config.draftType, teams: config.totalTeams, rounds: config.totalRounds }).label(nextUserPick) : 'draft end'}
-                  </span>
-                  <span className="text-muted-foreground">
-                    {isEstimating ? 'Running room simulations…' : `${String(mockSettings.survivalIterations)} simulations`}
-                  </span>
-                </div>
-                <div className="grid gap-1 sm:grid-cols-2 lg:grid-cols-3">
-                  {survivalLeaders.map((player) => (
-                    <div
-                      key={player.id}
-                      className="flex items-center justify-between gap-2 rounded border bg-muted/25 px-2 py-1.5 text-xs"
+              {sessionMode === 'mock' ? (
+                <>
+                  <div className="flex flex-wrap items-end gap-2">
+                    <label className="space-y-1">
+                      Branch at overall pick
+                      <Input
+                        type="number"
+                        min={1}
+                        max={currentPick}
+                        value={branchPick}
+                        onChange={(event) => { setBranchPick(event.target.value); }}
+                        className="h-9 w-28"
+                      />
+                    </label>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className={TOUCH}
+                      onClick={() => {
+                        const pick = clampBranchPick(currentPick, branchPick);
+                        sendWorkspaceCommand(workspace, 'branchFromPick', pick);
+                      }}
                     >
-                      <span className="truncate">{player.name}</span>
-                      <span className="font-mono tabular-nums">
-                        {survivalProbabilities[player.id] === undefined
-                          ? '—'
-                          : `${String(Math.round((survivalProbabilities[player.id] ?? 0) * 100))}%`}
+                      Create branch
+                    </Button>
+                  </div>
+
+                  <div className="border-t pt-4">
+                    <div className="mb-2 flex items-center justify-between gap-2">
+                      <span className="font-semibold text-foreground">
+                        Survival to {nextUserPick ? createSlotSequence({ type: config.draftType, teams: config.totalTeams, rounds: config.totalRounds }).label(nextUserPick) : 'draft end'}
+                      </span>
+                      <span>
+                        {isEstimating ? 'Running room simulations…' : `${String(mockSettings.survivalIterations)} simulations`}
                       </span>
                     </div>
-                  ))}
-                </div>
-              </div>
-            </>
-          ) : (
-            <p className="rounded-lg bg-muted/35 p-3 text-xs leading-relaxed text-muted-foreground">
-              Keepers appear in their assigned board slots. Team count and draft slot lock after the first selection.
-            </p>
-          )}
+                    <div className="grid gap-1 sm:grid-cols-2 lg:grid-cols-3">
+                      {survivalLeaders.map((player) => (
+                        <div
+                          key={player.id}
+                          className="flex items-center justify-between gap-2 rounded border bg-muted/25 px-2 py-1.5 text-foreground"
+                        >
+                          <span className="truncate">{player.name}</span>
+                          <span className="font-mono tabular-nums">
+                            {survivalProbabilities[player.id] === undefined
+                              ? '—'
+                              : `${String(Math.round((survivalProbabilities[player.id] ?? 0) * 100))}%`}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </>
+              ) : null}
+            </div>
+          </details>
 
+          {confirming ? (
+            <p role="alert" className="text-sm">
+              {clearSummary(pickCount, shortlistLength)}{' '}
+              {confirming === 'exit' ? 'Returns to the preview.' : rulesChanged ? 'Your new rules apply.' : 'Rules, slot, and pace stay.'}
+            </p>
+          ) : null}
           <DialogFooter className="border-t pt-4">
-            {sessionMode === 'mock' ? (
+            {confirming ? (
               <>
-                <Button
-                  variant="ghost"
-                  onClick={() => {
-                    sendWorkspaceCommand(workspace, 'resetDraft');
-                    sendWorkspaceCommand(workspace, 'setSessionMode', 'setup');
-                    setIsOpen(false);
-                  }}
-                >
-                  Exit mock
+                <Button variant="outline" className={TOUCH} onClick={() => { setConfirming(null); }}>Cancel</Button>
+                <Button ref={confirmRef} variant="destructive" className={TOUCH} onClick={confirming === 'exit' ? exitMock : restart}>
+                  {confirming === 'exit' ? 'Clear and exit' : 'Clear and restart'}
                 </Button>
-                <Button onClick={() => { setIsOpen(false); }}>Return to board</Button>
+              </>
+            ) : sessionMode === 'mock' ? (
+              <>
+                <Button variant="ghost" className={TOUCH} onClick={() => { if (needsConfirm) setConfirming('exit'); else exitMock(); }}>
+                  Clear and exit
+                </Button>
+                <Button ref={primaryRef} className={TOUCH} onClick={() => { setIsOpen(false); }}>Return to board</Button>
               </>
             ) : (
               <Button
+                ref={primaryRef}
+                className={TOUCH}
                 onClick={() => {
+                  commitRules();
                   sendWorkspaceCommand(workspace, 'setSessionMode', 'mock');
                   setIsOpen(false);
                 }}
