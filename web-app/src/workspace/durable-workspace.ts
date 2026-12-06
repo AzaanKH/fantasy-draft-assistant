@@ -24,7 +24,7 @@ const sameIdentity = (left: DraftSessionIdentity | null, right: DraftSessionIden
   left?.provider === right?.provider && left?.draftId === right?.draftId;
 
 type DurableReceipt = { result: unknown; session: PersistedDraftSession | null };
-type Binding = { publishedRevision: number; identity: DraftSessionIdentity; indexed: IndexedWorkspace; seed: DraftState; unsubscribe: () => void };
+type Binding = { publishedRevision: number; identity: DraftSessionIdentity; indexed: IndexedWorkspace; seed: DraftState; persisted: boolean; unsubscribe: () => void };
 
 export function createDurableWorkspace({ database, search, initialConnection = readStoredConnection(), resumeConfirmedConnection = false,
   mockStorage = sessionTabStorage(), onError = () => {} }: {
@@ -48,8 +48,10 @@ export function createDurableWorkspace({ database, search, initialConnection = r
   function publishConnection(): void {
     const state = draft.getState();
     // The bound record always reads as live, so the mock mode stays: only a confirmed slot may reach the URL and storage.
+    // A persisted record is a confirmed one, even when another tab confirmed it while this one ran the mock.
+    const preferences = binding?.persisted ? { ...state.connectionPreferences, slotConfirmed: true } : state.connectionPreferences;
     const next = getConnection(state.sessionMode === 'mock' && binding
-      ? { ...binding.indexed.draft.getState(), sessionMode: 'mock', connectionPreferences: state.connectionPreferences } : state);
+      ? { ...binding.indexed.draft.getState(), sessionMode: 'mock', connectionPreferences: preferences } : state);
     if (JSON.stringify(next) !== JSON.stringify(connection.getState().connection)) connection.setState({ connection: next }, true);
   }
   const unsubscribeConnection = draft.subscribe(publishConnection);
@@ -71,9 +73,10 @@ export function createDurableWorkspace({ database, search, initialConnection = r
   function install(identity: DraftSessionIdentity, state: DraftState): void {
     releaseBinding();
     const indexed = createIndexedWorkspace({ database, identity, report: onError, closeDatabase: false, initialState: { ...state, connectionPreferences: undefined } });
-    const next: Binding = { publishedRevision: -1, identity, indexed, seed: state, unsubscribe: () => {} };
+    const next: Binding = { publishedRevision: -1, identity, indexed, seed: state, persisted: false, unsubscribe: () => {} };
     next.unsubscribe = indexed.draft.subscribe(value => {
       if (disposed || binding !== next) return;
+      next.persisted = true; // The bound store only changes once it adopts or commits a persisted record.
       if (draft.getState().sessionMode === 'live') draft.setState({ ...value, connectionPreferences: draft.getState().connectionPreferences });
       publishConnection();
     });

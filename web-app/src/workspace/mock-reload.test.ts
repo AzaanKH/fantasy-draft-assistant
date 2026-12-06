@@ -133,6 +133,29 @@ describe('a running mock across a page reload', () => {
     expect(back.connection.getState().connection).toEqual({ ...identity, draftPosition: 7 });
   });
 
+  it('publishes a slot a peer tab confirms while this tab runs a mock beside the unconfirmed connection', async () => {
+    const factory = new IDBFactory(); const tab = memoryStorage();
+    const connection = { ...identity, draftPosition: null };
+    const mocking = (await load(factory, tab, connection)).workspace;
+    await mocking.sendDurable(['setConfig', { totalTeams: 10, totalRounds: 14, myPickPosition: 5 }]);
+    await mocking.sendDurable(['setSessionMode', 'mock']);
+    expect(mocking.connection.getState().connection).toEqual(connection);
+
+    const peerDatabase = await openDraftDatabase({ factory, decode: decodeIndexedSession, report: vi.fn() });
+    const peer = createDurableWorkspace({ database: peerDatabase, search: '', initialConnection: connection, mockStorage: memoryStorage() });
+    owners.push(peer);
+    await peer.ready;
+    await peer.sendDurable(['connection.confirmDraftPosition', 7]);
+    expect(peer.connection.getState().connection).toEqual({ ...identity, draftPosition: 7 });
+
+    // Focus re-reads the persisted live record: its confirmed slot, never the mock's slot 5, reaches this tab's connection.
+    window.dispatchEvent(new Event('focus'));
+    await vi.waitFor(() => { expect(mocking.connection.getState().connection).toEqual({ ...identity, draftPosition: 7 }); });
+    expect(getDraftSyncSearch('', mocking.connection.getState().connection)).toContain('position=7');
+    expect(mocking.draft.getState().sessionMode).toBe('mock');
+    expect(mocking.draft.getState().config.myPickPosition).toBe(5);
+  });
+
   it('keeps a confirmed live draft ahead of a mock across a reload from the page URL and stored connection', async () => {
     const factory = new IDBFactory(); const tab = memoryStorage();
     localStorage.setItem(DRAFT_SYNC_STORAGE_KEY, JSON.stringify({ ...identity, draftPosition: 3 }));
