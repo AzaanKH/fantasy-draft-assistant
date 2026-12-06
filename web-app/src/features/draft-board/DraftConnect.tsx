@@ -309,7 +309,7 @@ export function DraftConnect({
   );
 
   const practiceLocally = !connectedDraftId && openMockStart ? (
-    <Button variant="outline" className="w-full" onClick={() => {
+    <Button variant="outline" className="w-full pointer-coarse:h-11" onClick={() => {
       // No draft to connect: run a local mock with the quick mock rules.
       if (localProfile !== 'quick-mock' && !hasPicks) saveLeagueSetup('quick-mock', quickMockPreferences);
       setIsDialogOpen(false);
