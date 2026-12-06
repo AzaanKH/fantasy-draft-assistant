@@ -11,6 +11,7 @@ import { getRecommendationPolicyLabel } from '@fantasy-draft/shared/draft';
 import type { KeeperPreloadStatus } from '@/hooks/useKeeperPreload';
 import { KeeperStatus } from '@/features/draft-room/KeeperStatus';
 import { useOptionalLiveDraftSync } from '@/features/draft-room/LiveDraftSyncProvider';
+import { useDraftSetupActions } from '@/features/draft-room/draft-setup-actions';
 import type { DraftSynchronizationState } from '@/lib/draft-sync-state';
 
 export type HeaderSyncTone = 'local' | 'ok' | 'pending' | 'warn' | 'lost';
@@ -55,6 +56,10 @@ export function DraftSessionStatus({ keeperStatus, onManageLeagueSettings, compa
   const settingsReady = primarySettings?.status === 'ready';
   const needsAttention = decision.readiness?.status === 'blocked' || keeperStatus?.isMockReady === false;
   const mode = sessionMode === 'setup' ? 'Preview' : sessionMode === 'mock' ? 'Mock draft' : connection?.usePrimaryLeagueSettings || connection?.settingsProfile === 'quick-mock' ? 'Sleeper mock' : 'Live draft';
+  const { openMockStart } = useDraftSetupActions();
+  // League setup is locked during a local mock; its rules live in the mock's own dialog.
+  const editMockRules = sessionMode === 'mock' && !connection ? openMockStart : undefined;
+  const manageSettings = editMockRules ?? onManageLeagueSettings;
   const liveSync = useOptionalLiveDraftSync();
   const sync = getHeaderSyncState(sessionMode, liveSync?.synchronizationState ?? null);
   const complete = decision.currentPick > config.totalTeams * config.totalRounds;
@@ -95,22 +100,22 @@ export function DraftSessionStatus({ keeperStatus, onManageLeagueSettings, compa
             {quickMock ? 'Local practice rules · No keepers' : settingsReady ? settingsSource === 'default' ? 'Practice settings selected' : 'Provider settings verified' : 'Needs verification'}
           </p>
           <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-            {quickMock ? IS_DEMO ? 'This demo mock uses its own scoring and roster rules. Change them in League setup before the first pick.' : 'Your mock uses its own scoring and roster rules. No Primary League connection is required.' : settingsReady
+            {quickMock ? IS_DEMO ? `This demo mock uses its own scoring and roster rules. Change them in ${editMockRules ? 'Mock rules' : 'League setup before the first pick'}.` : 'Your mock uses its own scoring and roster rules. No Primary League connection is required.' : settingsReady
               ? settingsSource === 'default'
                 ? 'These local settings are for practice. Connect your Primary League draft to verify its scoring and roster settings.'
                 : primarySettings.message
               : primarySettings?.correctiveAction ?? 'Connect the Primary League draft to verify scoring and roster settings.'}
           </p>
-          {onManageLeagueSettings ? <Button className="mt-3 w-full" size="sm" onClick={() => {
+          {manageSettings ? <Button className="mt-3 w-full" size="sm" onClick={() => {
             transferringFocus.current = true;
             setOpen(false);
             // The status button opens League setup by way of this popover: focus it first, so the dialog takes it
             // as its opener and hands focus back to it when it closes.
             triggerRef.current?.focus({ preventScroll: true });
-            onManageLeagueSettings();
+            manageSettings();
           }}>
             <Settings2 className="size-4" aria-hidden="true" />
-            League setup
+            {editMockRules ? 'Mock rules' : 'League setup'}
           </Button> : null}
         </section>
         {decision.readiness && decision.readiness.productBlockingFailures.some((item) => item.key !== 'primary-league-settings') ? (

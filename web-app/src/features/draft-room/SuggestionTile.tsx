@@ -57,7 +57,7 @@ export const SuggestionTile = React.memo(function SuggestionTile(props: Suggesti
       <div className={cn(ACTIONS, 'suggestion-actions')} data-suggestion-action={recommendation.playerId}>
         <SuggestionPrimaryAction {...props} />
         <SuggestionQueueButton playerId={recommendation.playerId} name={name} isQueued={isQueued} primary={!hasPrimaryAction(props)} compact={false} onToggleQueue={onToggleQueue} />
-        <Button variant="ghost" size="sm" aria-label={`Why ${name}?`} onClick={() => { onExplain(recommendation.playerId); }}>
+        <Button variant="ghost" size="sm" className="pointer-coarse:h-11" aria-label={`Why ${name}?`} onClick={() => { onExplain(recommendation.playerId); }}>
           Why <ArrowRight className="size-4" />
         </Button>
       </div>

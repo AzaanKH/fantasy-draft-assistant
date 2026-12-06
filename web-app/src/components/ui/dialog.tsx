@@ -82,7 +82,9 @@ function useFocusReturn(): { readonly onOpen: () => void; readonly onClose: (eve
  * Dialog shell. By default the frame is bounded to the viewport and children
  * render in an internally scrolling body, so long content never pushes the
  * header or close button off short laptop screens. Layouts that manage their
- * own scrolling (e.g. a full-height sheet) pass `scrollable={false}`.
+ * own scrolling (e.g. a full-height sheet) pass `scrollable={false}`. A `footer`
+ * renders after the scrolling body, so its actions stay in view however far the
+ * body scrolls; it brings its own padding.
  */
 const DialogContent = React.forwardRef<
   React.ComponentRef<typeof DialogPrimitive.Content>,
@@ -90,10 +92,12 @@ const DialogContent = React.forwardRef<
     showCloseButton?: boolean
     scrollable?: boolean
     bodyClassName?: string
+    footer?: React.ReactNode
   }
 >(function DialogContent({
   className,
   bodyClassName,
+  footer,
   children,
   showCloseButton = true,
   scrollable = true,
@@ -135,10 +139,11 @@ const DialogContent = React.forwardRef<
             {children}
           </div>
         ) : children}
+        {footer}
         {showCloseButton && (
           <DialogPrimitive.Close
             data-slot="dialog-close"
-            className="ring-offset-background focus:ring-ring data-[state=open]:bg-accent data-[state=open]:text-muted-foreground bg-background absolute top-2 right-2 z-10 inline-flex size-8 items-center justify-center rounded-xs opacity-70 transition-opacity hover:opacity-100 focus:ring-2 focus:ring-offset-2 focus:outline-hidden disabled:pointer-events-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"
+            className="ring-offset-background focus:ring-ring data-[state=open]:bg-accent data-[state=open]:text-muted-foreground bg-background absolute top-2 right-2 z-10 inline-flex size-8 pointer-coarse:size-11 items-center justify-center rounded-xs opacity-70 transition-opacity hover:opacity-100 focus:ring-2 focus:ring-offset-2 focus:outline-hidden disabled:pointer-events-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"
           >
             <XIcon />
             <span className="sr-only">Close</span>

@@ -99,6 +99,12 @@ button,input,select {
     --board-round-height: 44px;
   }
 }
+/* Touch screens: pool rows grow to hold a 44px Draft button (the virtualized pool reads this token for its row size),
+   and the inline recommendation bar to hold its 44px actions. */
+@media (pointer: coarse) {
+  :root { --pool-row-height: 52px; }
+  .draft-best-pick-inline { min-height: 48px; }
+}
 
 .draft-workspace,.assistant-workspace {
   padding:14px 18px
@@ -244,7 +250,8 @@ button,input,select {
 @media (max-width:639px) {
   .draft-nav-connection { gap:5px; padding-inline:4px; font-size:var(--text-2xs); }
   .draft-nav-connection > svg { display:none; }
-  .draft-best-pick-inline { height: auto; flex-direction: column; align-items: stretch; gap: 6px; padding: 8px 8px 8px 12px; }
+  /* Stacked, the card is ~105px tall, so on phones it scrolls with the page instead of pinning over the dock tabs and search. */
+  .draft-best-pick-inline { position: static; height: auto; flex-direction: column; align-items: stretch; gap: 6px; padding: 8px 8px 8px 12px; }
   .draft-best-pick-recommendation { flex-direction: column; gap: 2px; }
   .draft-best-pick-identity { max-width: 100%; }
   .draft-best-pick-recommendation p { width: 100%; }
@@ -443,6 +450,15 @@ button,input,select {
   .draft-pool-columns { column-gap: 12px; }
   .draft-pool-scroll { height: 420px; }
   .draft-pool-footer span:last-child { display: none; }
+}
+.draft-dock-label-short { display: none; }
+/* Phones: the four tabs fit beside the collapse toggle with a short Suggestions label and tighter spacing. */
+@media (max-width: 519px) {
+  .draft-dock-heading.is-tabs { gap: 4px; padding-right: 4px; }
+  .draft-dock-tabs { gap: 0; padding-left: 4px; }
+  .draft-dock-tab { padding: 0 6px; gap: 4px; }
+  .draft-dock-label-long { display: none; }
+  .draft-dock-label-short { display: inline; }
 }
 
 /* The board, Best Pick and player workspace share the window; the player workspace takes the remaining height. */

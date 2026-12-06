@@ -75,10 +75,6 @@ export function App(): React.ReactElement {
   const [leagueSetupLoaded, setLeagueSetupLoaded] = React.useState(false);
   if (leagueSetupOpen && !leagueSetupLoaded) setLeagueSetupLoaded(true);
   const [connectionDialogOpen, setConnectionDialogOpen] = React.useState(false);
-  const setupActions = React.useMemo<DraftSetupActions>(() => ({
-    openLeagueSetup: () => { setLeagueSetupOpen(true); },
-    ...(IS_DEMO ? {} : { openDraftConnection: () => { setConnectionDialogOpen(true); } }),
-  }), []);
   const [route, setRoute] = React.useState<AppRoute>(() => getAppRoute(window.location.pathname));
   const [assistantNavigationTarget, setAssistantNavigationTarget] =
     React.useState<AssistantNavigationTarget>(() =>
@@ -97,7 +93,8 @@ export function App(): React.ReactElement {
   const hasPicks = useDraftState((state) => state.draftHistory.some((pick) => pick.source !== 'keeper'));
   const useQuickMockSettings = connection ? connection.settingsProfile === 'quick-mock' : localProfile === 'quick-mock';
   React.useEffect(() => {
-    if (connection || sessionMode !== 'setup' || hasPicks) return;
+    // A local quick mock keeps taking its rules from League setup until its first pick, so a restarted mock can change them.
+    if (connection || hasPicks || sessionMode === 'live' || (sessionMode === 'mock' && localProfile !== 'quick-mock')) return;
     sendWorkspaceCommand(workspace, 'applyLeagueSettings', localProfile === 'quick-mock' ? createQuickMockSettings(quickMockPreferences) : createDefaultLeagueSettings());
     sendWorkspaceCommand(workspace, 'setConfig', localProfile === 'quick-mock' ? { totalTeams: quickMockPreferences.totalTeams, totalRounds: quickMockPreferences.totalRounds } : { totalTeams: 10, totalRounds: 14 });
   }, [connection, sessionMode, hasPicks, localProfile, quickMockPreferences, workspace]);
@@ -175,6 +172,17 @@ export function App(): React.ReactElement {
     });
     window.scrollTo({ top: 0, behavior: 'auto' });
   }, []);
+  const setupActions = React.useMemo<DraftSetupActions>(() => ({
+    openLeagueSetup: () => { setLeagueSetupOpen(true); },
+    ...(IS_DEMO ? {} : { openDraftConnection: () => { setConnectionDialogOpen(true); } }),
+    // The mock start dialog lives on the draft board and opens from the store flag that holds CPU picks.
+    openMockStart: () => {
+      setConnectionDialogOpen(false);
+      setLeagueSetupOpen(false);
+      navigate('draft');
+      sendWorkspaceCommand(workspace, 'setMockSettingsOpen', true);
+    },
+  }), [navigate, workspace]);
 
   if (route === 'sidepanel') {
     return (

@@ -5,12 +5,13 @@
  * bodies in DraftConnectSteps.tsx; this file owns state and the three variants.
  */
 import * as React from 'react';
-import { Link2, Settings2 } from 'lucide-react';
+import { Link2, Play, Settings2 } from 'lucide-react';
 import { sendWorkspaceCommand } from '@/workspace/workspace-command';
 import { useNow } from '@/workspace/useNow';
 import { useWorkspace, useDraftState } from '@/workspace/WorkspaceProvider';
 import { useLeagueSetupStore } from '@/stores/leagueSetupStore';
 import { DraftReadinessBlockedNotice } from '@/features/draft-room/DraftReadinessBlockedNotice';
+import { useDraftSetupActions } from '@/features/draft-room/draft-setup-actions';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -83,6 +84,9 @@ export function DraftConnect({
   } = useLiveDraftSync();
   const localProfile = useLeagueSetupStore((state) => state.profile);
   const quickMockPreferences = useLeagueSetupStore((state) => state.quickMock);
+  const saveLeagueSetup = useLeagueSetupStore((state) => state.save);
+  const hasPicks = useDraftState((state) => state.draftHistory.some((pick) => pick.source !== 'keeper'));
+  const { openMockStart } = useDraftSetupActions();
   const [pendingSettingsProfile, setPendingSettingsProfile] = React.useState('provider');
   const workspace = useWorkspace();
 
@@ -304,6 +308,18 @@ export function DraftConnect({
     />
   );
 
+  const practiceLocally = !connectedDraftId && openMockStart ? (
+    <Button variant="outline" className="w-full pointer-coarse:h-11" onClick={() => {
+      // No draft to connect: run a local mock with the quick mock rules.
+      if (localProfile !== 'quick-mock' && !hasPicks) saveLeagueSetup('quick-mock', quickMockPreferences);
+      setIsDialogOpen(false);
+      openMockStart();
+    }}>
+      <Play />
+      Practice without a league
+    </Button>
+  ) : null;
+
   const settingsProfile = connection
     ? connection.settingsProfile === 'quick-mock' ? 'quick-mock' : connection.usePrimaryLeagueSettings ? 'primary-league-mock' : 'provider'
     : pendingSettingsProfile;
@@ -348,6 +364,7 @@ export function DraftConnect({
               Choose quick mock rules for practice, or verify your actual Primary League settings with Sleeper.
             </DialogDescription>
           </DialogHeader>
+          {practiceLocally}
           {practiceSettingsControl}
           {liveDraftBlockerPanel}
           {dialogContent}
@@ -405,6 +422,7 @@ export function DraftConnect({
             with the live draft room.
           </DialogDescription>
         </DialogHeader>
+        {practiceLocally}
         {practiceSettingsControl}
         {dialogContent}
       </DialogContent>

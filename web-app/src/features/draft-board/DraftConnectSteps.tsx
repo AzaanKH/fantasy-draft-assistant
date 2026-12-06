@@ -364,7 +364,7 @@ export function PracticeSettingsControl({
     <div className="space-y-2 border-y border-border py-3">
       <label htmlFor="draft-settings-profile" className="block text-sm font-medium">Rules for this draft</label>
       <Select id="draft-settings-profile" className="w-full" value={settingsProfile} options={[
-        { value: 'quick-mock', label: 'Quick mock · Default league rules' },
+        { value: 'quick-mock', label: 'Sleeper mock draft · Standard rules' },
         { value: 'primary-league-mock', label: 'Practice with Primary League rules' },
         { value: 'provider', label: 'Actual Primary League · Verify with Sleeper' },
       ]} onValueChange={onChange} />

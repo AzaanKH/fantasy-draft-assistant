@@ -176,6 +176,11 @@ textarea {
     inset: min(0px, (100% - 44px) / 2);
     content: "";
   }
+
+  /* iOS Safari zooms the page when a focused field's text is under 16px; `font: inherit` would take a label's 12px. */
+  :is(input:not([type=checkbox], [type=radio], [type=range]), select, textarea) {
+    font-size: max(var(--text-base), 1em);
+  }
 }
 
 @media (prefers-reduced-motion: no-preference) {

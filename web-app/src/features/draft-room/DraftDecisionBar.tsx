@@ -27,7 +27,7 @@ function BestPickAction({ bestPick }: { readonly bestPick: Recommendation }): Re
   const pending = draft.draftStatus?.state === 'pending' && draft.draftStatus.playerId === bestPick.playerId;
   return (
     <>
-      <Button size="sm" className="draft-best-pick-draft" disabled={draft.pickInFlight} aria-busy={pending || undefined}
+      <Button size="sm" className="draft-best-pick-draft pointer-coarse:h-11" disabled={draft.pickInFlight} aria-busy={pending || undefined}
         aria-label={action === 'draft' ? `Draft ${bestPick.playerName}` : `Record ${bestPick.playerName} as a provisional pick`}
         onClick={() => { actOnSuggestion(0); }}>
         {pending ? 'Saving…' : action === 'draft' ? 'Draft' : 'Record pick'}
@@ -106,13 +106,13 @@ export function DraftDecisionBar({
       </div>
       <div className="draft-best-pick-actions">
         <BestPickAction bestPick={bestPick} />
-        <Button variant={isQueued ? 'secondary' : 'outline'} size="sm" className="draft-best-pick-queue" aria-pressed={isQueued}
+        <Button variant={isQueued ? 'secondary' : 'outline'} size="sm" className="draft-best-pick-queue pointer-coarse:h-11" aria-pressed={isQueued}
           aria-label={isQueued ? `Remove ${bestPick.playerName} from queue` : `Add ${bestPick.playerName} to queue`}
           onClick={() => { togglePlayerQueued(bestPick.playerId); }}>
           {isQueued ? <Check className="size-4" /> : <ListPlus className="size-4" />}
           {isQueued ? 'Queued' : 'Queue'}
         </Button>
-        <Button variant="ghost" size="sm" onClick={() => { onOpenAssistant({ lens: 'why', selectedPlayerId: bestPick.playerId }); }}>
+        <Button variant="ghost" size="sm" className="pointer-coarse:h-11" onClick={() => { onOpenAssistant({ lens: 'why', selectedPlayerId: bestPick.playerId }); }}>
           Why this pick <ArrowRight className="size-3.5" />
         </Button>
       </div>

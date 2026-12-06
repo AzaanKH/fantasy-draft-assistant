@@ -4,7 +4,9 @@ import { act, createElement, Fragment } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Player } from '@fantasy-draft/shared/league';
-import { createDraftStore, type DraftStoreApi } from '@/stores/draftStore';
+import { createDraftStore, type DraftSessionMode, type DraftStoreApi } from '@/stores/draftStore';
+import { useLeagueSetupStore } from '@/stores/leagueSetupStore';
+import { DEFAULT_QUICK_MOCK } from '@fantasy-draft/shared/draft';
 import { WorkspaceTestProvider } from '@/workspace/workspace-test-helpers';
 import { getDraftView } from '@/workspace/useDraftView';
 import { VISUAL_PLAYERS } from '@/visual/VisualApp';
@@ -32,7 +34,7 @@ let root: Root;
 let store: DraftStoreApi;
 
 // MockDraftAutoAdvance sits above the routes; the controls exist only on the draft board.
-function render({ onBoard }: { readonly onBoard: boolean }): void {
+function render({ onBoard, sessionMode = 'mock' }: { readonly onBoard: boolean; readonly sessionMode?: DraftSessionMode }): void {
   act(() => {
     root.render(createElement(WorkspaceTestProvider, {
       store,
@@ -41,7 +43,7 @@ function render({ onBoard }: { readonly onBoard: boolean }): void {
         null,
         createElement(MockDraftAutoAdvance),
         onBoard
-          ? createElement(MockDraftControls, { players, isMockReady: true, sessionMode: 'mock' })
+          ? createElement(MockDraftControls, { players, isMockReady: true, sessionMode })
           : null
       ),
     }));
@@ -52,6 +54,7 @@ beforeEach(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
   store = createDraftStore();
+  useLeagueSetupStore.setState({ profile: 'quick-mock', quickMock: DEFAULT_QUICK_MOCK });
   store.getState().setConfig({ totalTeams: 4, myPickPosition: 3 });
   store.getState().setMockSettings({ cpuPickPace: 'watch', survivalIterations: 25 });
   store.getState().setSessionMode('mock');
@@ -86,6 +89,156 @@ function button(label: string): HTMLButtonElement {
   if (!match) throw new Error(`Missing button ${label}`);
   return match;
 }
+
+/** Buttons and fields in the open dialog, which renders in a portal outside the container. */
+function dialogButton(label: string): HTMLButtonElement | undefined {
+  return Array.from(document.body.querySelectorAll('button'))
+    .find((element) => element.textContent.trim() === label);
+}
+
+function field(label: string): HTMLInputElement {
+  const input = Array.from(document.body.querySelectorAll('label'))
+    .find((element) => element.textContent.trim() === label)
+    ?.querySelector('input');
+  if (!input) throw new Error(`Missing field ${label}`);
+  return input;
+}
+
+const setInputValue = (input: HTMLInputElement, value: string): void => {
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, value);
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+};
+
+/** Selects the field's text and types over it one key at a time, the way a person does, then leaves it. */
+function typeInto(input: HTMLInputElement, text: string): void {
+  act(() => { input.focus(); });
+  for (let index = 0; index < text.length; index += 1) {
+    act(() => { setInputValue(input, index === 0 ? text.charAt(0) : input.value + text.charAt(index)); });
+  }
+  act(() => { input.blur(); });
+}
+
+describe('mock draft rules', () => {
+  it('commits a typed team count once, without clamping each keystroke or moving the draft slot', () => {
+    store.getState().setSessionMode('setup');
+    store.getState().setConfig({ myPickPosition: 3 });
+    render({ onBoard: true, sessionMode: 'setup' });
+    act(() => { button('Start mock').click(); });
+    typeInto(field('League teams'), '10');
+    expect(field('League teams').value).toBe('10');
+    expect(store.getState().config).toMatchObject({ totalTeams: 10, myPickPosition: 3 });
+    expect(useLeagueSetupStore.getState().quickMock.totalTeams).toBe(10);
+  });
+
+  it('keeps rounds and scoring with the team count in the start dialog', () => {
+    store.getState().setSessionMode('setup');
+    render({ onBoard: true, sessionMode: 'setup' });
+    act(() => { button('Start mock').click(); });
+    typeInto(field('Rounds'), '18');
+    act(() => { dialogButton('Start mock draft')?.click(); });
+    expect(useLeagueSetupStore.getState().quickMock.totalRounds).toBe(18);
+    expect(store.getState().config.totalRounds).toBe(18);
+    expect(store.getState().sessionMode).toBe('mock');
+  });
+
+  it('asks before Restart clears picks, then closes and lets the CPU draft again', () => {
+    render({ onBoard: true });
+    advance(3000);
+    expect(getDraftView(store).currentPick).toBe(3);
+
+    act(() => { button('Settings').click(); });
+    act(() => { dialogButton('Restart')?.click(); });
+    expect(document.body.querySelector('[role="alert"]')?.textContent).toContain('Clears 2 picks. Rules, slot, and pace stay.');
+    expect(store.getState().draftHistory).toHaveLength(2);
+
+    act(() => { dialogButton('Clear and restart')?.click(); });
+    expect(store.getState().draftHistory).toEqual([]);
+    expect(dialogButton('Return to board')).toBeUndefined();
+    advance(3000);
+    expect(getDraftView(store).currentPick).toBe(3);
+  });
+
+  it('restarts without asking when there is nothing to clear', () => {
+    render({ onBoard: true });
+    act(() => { button('Settings').click(); });
+    act(() => { dialogButton('Restart')?.click(); });
+    expect(document.body.querySelector('[role="alert"]')).toBeNull();
+    expect(dialogButton('Return to board')).toBeUndefined();
+  });
+
+  it('applies rule changes made after the first pick when the mock restarts', () => {
+    render({ onBoard: true });
+    advance(3000);
+    act(() => { button('Settings').click(); });
+    typeInto(field('League teams'), '6');
+    expect(store.getState().config.totalTeams).toBe(4);
+
+    act(() => { dialogButton('Restart with new rules')?.click(); });
+    act(() => { dialogButton('Clear and restart')?.click(); });
+    expect(store.getState().draftHistory).toEqual([]);
+    expect(store.getState().config).toMatchObject({ totalTeams: 6, myPickPosition: 3 });
+  });
+
+  it('offers Discard changes instead of Return to board when mid-draft rules are edited', () => {
+    render({ onBoard: true });
+    advance(3000);
+    act(() => { button('Settings').click(); });
+    expect(dialogButton('Return to board')).toBeDefined();
+    typeInto(field('League teams'), '6');
+    expect(dialogButton('Return to board')).toBeUndefined();
+
+    act(() => { dialogButton('Discard changes')?.click(); });
+    expect(dialogButton('Discard changes')).toBeUndefined();
+    expect(store.getState().config.totalTeams).toBe(4);
+    expect(store.getState().draftHistory).toHaveLength(2);
+    act(() => { button('Settings').click(); });
+    expect(field('League teams').value).toBe('4');
+  });
+
+  it('says Clear and exit clears the mock before leaving it', () => {
+    render({ onBoard: true });
+    advance(3000);
+    act(() => { button('Settings').click(); });
+    act(() => { dialogButton('Clear and exit')?.click(); });
+    expect(store.getState().sessionMode).toBe('mock');
+    expect(document.body.querySelector('[role="alert"]')?.textContent).toContain('Returns to the preview.');
+
+    act(() => { dialogButton('Clear and exit')?.click(); });
+    expect(store.getState().sessionMode).toBe('setup');
+    expect(store.getState().draftHistory).toEqual([]);
+  });
+});
+
+describe('mock settings dialog on a short phone screen', () => {
+  it('focuses the main action without scrolling the form, so the dialog opens at its title', () => {
+    const focus = vi.spyOn(HTMLElement.prototype, 'focus');
+    render({ onBoard: true });
+    act(() => { button('Settings').click(); });
+    const primary = dialogButton('Return to board');
+    expect(document.activeElement).toBe(primary);
+    expect(focus.mock.contexts.map((context, index) => [context, focus.mock.calls[index]?.[0]]))
+      .toContainEqual([primary, { preventScroll: true }]);
+    focus.mockRestore();
+  });
+
+  it('keeps the footer actions and restart confirmation outside the scrolling body', () => {
+    render({ onBoard: true });
+    advance(3000);
+    act(() => { button('Settings').click(); });
+    act(() => { dialogButton('Restart')?.click(); });
+    const body = document.body.querySelector('[data-slot="dialog-body"]');
+    const pinned = [
+      document.body.querySelector('[role="alert"]'),
+      dialogButton('Cancel'),
+      dialogButton('Clear and restart'),
+    ];
+    expect(body?.contains(dialogButton('Undo') ?? null)).toBe(true);
+    for (const element of pinned) {
+      expect(element?.closest('[role="dialog"]')).not.toBeNull();
+      expect(body?.contains(element ?? null)).toBe(false);
+    }
+  });
+});
 
 describe('clampBranchPick', () => {
   it('keeps the current or an earlier pick', () => {
