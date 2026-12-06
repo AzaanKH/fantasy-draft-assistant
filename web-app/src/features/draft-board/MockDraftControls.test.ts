@@ -179,6 +179,22 @@ describe('mock draft rules', () => {
     expect(store.getState().config).toMatchObject({ totalTeams: 6, myPickPosition: 3 });
   });
 
+  it('offers Discard changes instead of Return to board when mid-draft rules are edited', () => {
+    render({ onBoard: true });
+    advance(3000);
+    act(() => { button('Settings').click(); });
+    expect(dialogButton('Return to board')).toBeDefined();
+    typeInto(field('League teams'), '6');
+    expect(dialogButton('Return to board')).toBeUndefined();
+
+    act(() => { dialogButton('Discard changes')?.click(); });
+    expect(dialogButton('Discard changes')).toBeUndefined();
+    expect(store.getState().config.totalTeams).toBe(4);
+    expect(store.getState().draftHistory).toHaveLength(2);
+    act(() => { button('Settings').click(); });
+    expect(field('League teams').value).toBe('4');
+  });
+
   it('says Clear and exit clears the mock before leaving it', () => {
     render({ onBoard: true });
     advance(3000);

@@ -280,6 +280,9 @@ export function MockDraftControls({
     setIsOpen(false);
   };
   const needsConfirm = pickCount > 0 || shortlistLength > 0;
+  const requestRestart = (): void => { if (needsConfirm) setConfirming('restart'); else restart(); };
+  // Mid-draft rule edits only apply on restart, so the footer offers restart or discard instead of a plain close.
+  const pendingRules = draftStarted && rulesChanged;
   const hasKeepers = effectiveKeepers.length > 0;
   const ruleInput = (label: string, key: 'teams' | 'rounds' | 'slot', min: number, max: number): React.ReactElement => (
     <label className="space-y-1 text-xs text-muted-foreground">
@@ -425,14 +428,11 @@ export function MockDraftControls({
               >
                 Undo
               </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                className={TOUCH}
-                onClick={() => { if (needsConfirm) setConfirming('restart'); else restart(); }}
-              >
-                <RotateCcw className="size-3.5" /> {rulesChanged ? 'Restart with new rules' : 'Restart'}
-              </Button>
+              {pendingRules ? null : (
+                <Button variant="outline" size="sm" className={TOUCH} onClick={requestRestart}>
+                  <RotateCcw className="size-3.5" /> Restart
+                </Button>
+              )}
             </div>
           ) : null}
 
@@ -562,7 +562,16 @@ export function MockDraftControls({
                 <Button variant="ghost" className={TOUCH} onClick={() => { if (needsConfirm) setConfirming('exit'); else exitMock(); }}>
                   Clear and exit
                 </Button>
-                <Button ref={primaryRef} className={TOUCH} onClick={() => { setIsOpen(false); }}>Return to board</Button>
+                {pendingRules ? (
+                  <>
+                    <Button variant="outline" className={TOUCH} onClick={() => { setIsOpen(false); }}>Discard changes</Button>
+                    <Button ref={primaryRef} className={TOUCH} onClick={requestRestart}>
+                      <RotateCcw className="size-3.5" /> Restart with new rules
+                    </Button>
+                  </>
+                ) : (
+                  <Button ref={primaryRef} className={TOUCH} onClick={() => { setIsOpen(false); }}>Return to board</Button>
+                )}
               </>
             ) : (
               <Button
