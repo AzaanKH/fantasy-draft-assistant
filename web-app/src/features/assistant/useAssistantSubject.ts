@@ -53,7 +53,7 @@ export interface AssistantSubjectState {
   readonly viewedPosition: Position | null;
   readonly tab: AnalysisTab;
   readonly setTab: (tab: AnalysisTab) => void;
-  readonly select: (playerId: string) => void;
+  readonly select: (playerId: string, source?: 'card' | 'list') => void;
   /** `expand` opens the full reasoning; `reveal: false` keeps the page where it is (the analysis is already beside the card). */
   readonly explain: (playerId: string, options?: { readonly expand?: boolean; readonly reveal?: boolean }) => void;
   /** Back to the leader, e.g. after a lens change. */
@@ -134,10 +134,12 @@ export function useAssistantSubject({
     setComparisonPlayerId(null);
     setExpandRequest((current) => ({ playerId: null, count: current.count }));
   }, []);
-  /** Select from a card, list row or search result, keeping focus there; an analysis in the page's flow comes on screen. */
-  const select = React.useCallback((playerId: string): void => {
+  /** On stacked screens, reveal a card's analysis but keep the reader's place while browsing lists and search. */
+  const select = React.useCallback((playerId: string, source: 'card' | 'list' = 'list'): void => {
     choose(playerId);
-    setRevealRequest((current) => current + 1);
+    if (source === 'card' || window.matchMedia('(min-width: 1100px)').matches) {
+      setRevealRequest((current) => current + 1);
+    }
   }, [choose]);
   /** Select, open Why this player? and move focus into the analysis (a card's Full reasoning, a tier row). */
   const explain = React.useCallback((playerId: string, { expand = false, reveal = true }: { readonly expand?: boolean; readonly reveal?: boolean } = {}): void => {

@@ -2,6 +2,8 @@
 @import "./design-tokens.css";
 @import "./fonts.css";
 @import "./draft-design.css";
+@import "./components/football.css";
+@import "./features/draft-room/draft-board.css";
 
 .metric-help-trigger {
   font: inherit;

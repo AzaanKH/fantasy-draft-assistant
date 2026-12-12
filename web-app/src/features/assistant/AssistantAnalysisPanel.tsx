@@ -10,6 +10,9 @@ import {
 } from '@fantasy-draft/shared/draft';
 import type { Player } from '@fantasy-draft/shared/league';
 import type { DraftProvider } from '@fantasy-draft/shared/sync';
+import { Eye, GitCompareArrows } from 'lucide-react';
+import { flushSync } from 'react-dom';
+import { PlayerHeadshot } from '@/components/PlayerHeadshot';
 import { PositionTag } from '@/components/PositionTag';
 import { useSubjectFade } from '@/components/motion';
 import { VerdictChip } from '@/features/draft-room/suggestion-card-parts';
@@ -168,11 +171,11 @@ export function AnalysisAlerts({ alerts }: { readonly alerts: readonly string[] 
   );
 }
 
-/** "Best Pick · #1", "Viewing · #14 overall", or "Not in top 60". */
+/** The rank uses the same lens as the recommendation above. */
 function subjectLabel(subject: AnalysisSubject, lens: DecisionLens): string {
   if (subject.isLeader) return `${DECISION_LENS_LABELS[lens]} · #1`;
-  if (subject.rank !== undefined) return `Viewing · #${String(subject.rank)} overall`;
-  return `Viewing · not in top ${String(subject.modelDepth)}`;
+  if (subject.rank !== undefined) return `${DECISION_LENS_LABELS[lens]} · #${String(subject.rank)} overall`;
+  return `Outside top ${String(subject.modelDepth)}`;
 }
 
 /**
@@ -221,14 +224,46 @@ export const AssistantAnalysisPanel = React.forwardRef<HTMLElement, AssistantAna
   useSubjectFade(sectionRef, subjectKey);
   // Drafted subjects can be neither drafted nor queued again; every available subject, analysed or not, can.
   const actionable = viewed.kind === 'recommendation' || (viewed.kind === 'unavailable' && viewed.reason === 'unranked');
+  const leader = decision.preferred;
+  const comparingLeader = tab === 'compare' && subject.comparison.pair[1]?.playerId === leader?.playerId;
+
+  function compareWithLeader(): void {
+    if (!leader) return;
+    // Removing the shortcut can change the header height. Place focus after the pair is on screen.
+    flushSync(() => {
+      onComparisonPlayerChange(leader.playerId);
+      onTabChange('compare');
+    });
+    const section = sectionRef.current;
+    const compare = section?.querySelector<HTMLElement>('#rec-tab-compare');
+    if (!section || !compare) return;
+    compare.focus({ preventScroll: true });
+    if (section.closest('[data-in-flow]')) {
+      // The player header alone can fill a short screen or a zoomed phone.
+      compare.scrollIntoView({ block: 'start' });
+    } else {
+      const answer = section.querySelector<HTMLElement>('#rec-analysis-panel');
+      if (answer) answer.scrollTop = 0;
+      section.scrollIntoView({ block: 'nearest' });
+    }
+  }
 
   return (
     <section ref={setSectionRef} className="rec-analysis" aria-label="Viewed player analysis" tabIndex={-1} data-subject={subjectKey}>
       {/* One short sentence when the viewed player changes, instead of re-reading the whole analysis. */}
       <p className="sr-only" aria-live="polite">{name ? `Showing analysis for ${name}` : ''}</p>
       {name && position ? (
-        // Name, position and team, with Draft and Queue on the same line: the answer below keeps its room.
-        <header className="rec-analysis-identity">
+        <header className="rec-analysis-identity" data-leader={subject.isLeader || undefined}>
+          <div className="rec-analysis-heading">
+            <span className="rec-role"><Eye size={16} aria-hidden="true" /> Viewing Player</span>
+            {recommendation && leader && !subject.isLeader && !comparingLeader ? (
+              <button type="button" className="rec-text-button inline-flex items-center gap-1" onClick={compareWithLeader}>
+                <GitCompareArrows size={14} aria-hidden="true" />
+                Compare with {leader.playerName}
+              </button>
+            ) : null}
+          </div>
+          <PlayerHeadshot playerId={subjectKey} name={name} position={position} team={player?.team} className="size-11 rounded-md" />
           <div className="rec-analysis-title">
             <h2 className="rec-analysis-name">{name}</h2>
             <span className="rec-meta">

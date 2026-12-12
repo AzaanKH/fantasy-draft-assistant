@@ -71,7 +71,7 @@ export function DraftRosterPanel(): React.ReactElement {
               const details = player ? `${player.team} · Bye ${formatBye(player.byeWeek)}` : null;
               return (
                 <li key={`${slot.label}-${String(index)}`} className="draft-roster-slot" data-just-filled={slot.playerId && slot.playerId === justFilledId ? '' : undefined}>
-                  <span className="draft-slot-badge" data-slot-label={slot.label}>{slot.label}</span>
+                  <span className="draft-slot-badge" data-position={slot.label}>{slot.label}</span>
                   {slot.playerId && name ? (
                     <>
                       <PlayerHeadshot

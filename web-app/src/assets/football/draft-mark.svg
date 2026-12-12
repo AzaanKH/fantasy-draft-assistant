@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" fill="none">
+  <defs>
+    <linearGradient id="leather" x1="13" y1="7" x2="26" y2="32" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#5CFFFC"/>
+      <stop offset=".5" stop-color="#11DCD6"/>
+      <stop offset="1" stop-color="#009FA9"/>
+    </linearGradient>
+  </defs>
+  <g transform="rotate(-43 20 20)">
+    <path d="M-2 17Q20-5 42 17Q44 20 42 23Q20 45-2 23Q-4 20-2 17Z" fill="#051827" stroke="#49E8CC" stroke-width="1.6"/>
+    <path d="M0 19Q20-1 40 19Q20 35 0 19Z" fill="url(#leather)"/>
+    <path d="M7 13Q10 19 7 26M33 13Q30 19 33 26" stroke="#FFF" stroke-width="2.6"/>
+    <path d="M11 18H29M14 15V21M20 15V21M26 15V21" stroke="#051827" stroke-width="2.6" stroke-linecap="round"/>
+  </g>
+</svg>

@@ -6,7 +6,6 @@ import { type DraftType } from '@fantasy-draft/shared/sync';
 import * as React from 'react';
 import { useDraftSessionKey, useLandedPick } from './usePickLanded';
 import { ArrowDown, ArrowLeft, ArrowRight, Clock3, Focus, Grid3x3, Hourglass } from 'lucide-react';
-import './draft-board.css';
 import { PlayerHeadshot } from '@/components/PlayerHeadshot';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { usePlayerDataQuery } from '@/hooks/usePlayerData';
@@ -117,12 +116,11 @@ function FilledPick({
   return (
     <div className={cn(
       'board-filled-pick',
-      `board-position-${pick.position.toLowerCase()}`,
       compact && 'is-compact',
       pick.source === 'provisional' && 'is-provisional',
       pick.source === 'reserved' && 'is-keeper',
       isSettling && 'draft-pick-confirmed'
-    )}>
+    )} data-position={pick.position}>
       <span className="board-pick-number">{slot.label}</span>
       <div data-pick-identity className="board-player-identity">
         {/* Narrow columns show the short name; the full one stays for screen readers and the tooltip. */}
@@ -251,8 +249,8 @@ function DraftGrid({
                 isActiveTeam && 'is-active-team'
               )}
             >
-              <span className="board-team-avatar" style={{ '--team-color': teamColor(teamIndex) } as React.CSSProperties} aria-hidden="true">
-                {String(teamIndex + 1).padStart(2, '0')}
+              <span className="board-team-avatar helmet" style={{ '--helmet-paint': teamColor(teamIndex) } as React.CSSProperties} aria-hidden="true">
+                <span>{String(teamIndex + 1).padStart(2, '0')}</span>
               </span>
               <span className="board-team-name" title={teamNames[teamIndex]}>{teamNames[teamIndex]}</span>
               {isMyTeam ? <span className="sr-only">, My Team</span> : null}
@@ -533,7 +531,7 @@ export function DraftBoard({
           </div>
           {toolbarActions}
         </div>
-        <div className="flex items-center justify-between gap-2 sm:justify-end">
+        <div className="flex flex-wrap items-center justify-between gap-2 sm:justify-end">
           {/* Not a live region: the header turn banner announces turn changes; this chip changes every pick. */}
           <span ref={turnIndicatorRef} className={cn("board-current-pick", isYourTurn && "is-your-turn", currentPick > totalPicks && "is-complete")}><Clock3 size={14} aria-hidden="true" />
             {currentPick > totalPicks

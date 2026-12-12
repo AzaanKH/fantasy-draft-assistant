@@ -1,10 +1,8 @@
 /**
  * Lets a pinned analysis (beside the cards, or the tier drawer) flow in the page when the window is too short to pin
  * it with room to read. Rendered as the pinned box's last child: assistant.css sizes this probe 1px wide while
- * --rec-pin-room is negative and 0 otherwise, and only where the box is pinned, so its resizes are exactly the
- * threshold crossings, whatever moved the room: the window, the sticky header, or the root font size (enlarged text,
- * page zoom, or the browser's default font, which changes neither the window nor any style attribute). The box gets
- * data-in-flow while the probe has width. Without layout (or ResizeObserver) the box stays pinned.
+ * --rec-pin-room is negative and 0 otherwise. In the stacked layout the probe is always 1px so suggestion cards
+ * can reveal the analysis below the list. The box gets data-in-flow while the probe has width.
  */
 export function AnalysisPinProbe(): React.ReactElement {
   return <span ref={observePinRoom} className="rec-pin-probe" aria-hidden="true" />;

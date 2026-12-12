@@ -25,14 +25,7 @@ function getPlayerImageUrl(playerId: string, position?: string): string | null {
   return `https://sleepercdn.com/content/nfl/players/${encodeURIComponent(playerId)}.jpg`;
 }
 
-export function PlayerHeadshot({
-  playerId,
-  name,
-  position,
-  team,
-  className,
-  imageClassName,
-}: {
+interface PlayerHeadshotProps {
   readonly playerId: string;
   readonly name: string;
   readonly position?: string;
@@ -40,43 +33,44 @@ export function PlayerHeadshot({
   readonly team?: string;
   readonly className?: string;
   readonly imageClassName?: string;
-}): React.ReactElement {
+}
+
+export function PlayerHeadshot(props: PlayerHeadshotProps): React.ReactElement {
   const imageUrl = typeof document !== 'undefined' &&
     document.documentElement.hasAttribute('data-visual-test')
     ? null
-    : getPlayerImageUrl(playerId, position);
-  const [imageFailed, setImageFailed] = React.useState(false);
-  const [imageLoaded, setImageLoaded] = React.useState(false);
+    : getPlayerImageUrl(props.playerId, props.position);
+  // Each image starts fresh, even when switching back before the next player's photo has loaded.
+  return <HeadshotContent key={imageUrl} {...props} imageUrl={imageUrl} />;
+}
 
-  React.useEffect(() => {
-    setImageFailed(false);
-    setImageLoaded(false);
-  }, [imageUrl]);
+function HeadshotContent({
+  name, position, team, className, imageClassName, imageUrl,
+}: PlayerHeadshotProps & { readonly imageUrl: string | null }): React.ReactElement {
+  const [photo, setPhoto] = React.useState<'loading' | 'loaded' | 'failed'>('loading');
+  const loaded = photo === 'loaded';
 
   return (
     <span
       className={cn(
-        'relative inline-flex shrink-0 items-center justify-center overflow-hidden bg-gradient-to-br from-muted to-muted/45 text-xs font-bold text-muted-foreground',
+        'player-headshot relative inline-flex shrink-0 items-center justify-center overflow-hidden text-xs font-bold',
         className
       )}
+      data-position={position}
+      data-loaded={loaded || undefined}
       aria-hidden="true"
     >
-      {/* Always rendered underneath: a photo that is missing, slow, blocked or never answers leaves the initials
-          (or the defense's team), never an empty circle. The photo covers them only once it has loaded. */}
-      <span data-headshot-label="">{getHeadshotLabel(name, position, team)}</span>
-      {imageUrl && !imageFailed ? (
+      {/* Some photos have transparent backgrounds. Remove the artwork only when this player's photo is ready. */}
+      {!loaded && <span data-headshot-label="">{getHeadshotLabel(name, position, team)}</span>}
+      {imageUrl && photo !== 'failed' ? (
         <img
           src={imageUrl}
           alt=""
           loading="lazy"
           decoding="async"
-          className={cn('absolute inset-0 size-full object-cover object-top', imageLoaded ? 'opacity-100' : 'opacity-0', imageClassName)}
-          onLoad={() => {
-            setImageLoaded(true);
-          }}
-          onError={() => {
-            setImageFailed(true);
-          }}
+          className={cn('absolute inset-0 size-full object-cover object-top', loaded ? 'opacity-100' : 'opacity-0', imageClassName)}
+          onLoad={() => { setPhoto('loaded'); }}
+          onError={() => { setPhoto('failed'); }}
         />
       ) : null}
     </span>
