@@ -1,7 +1,7 @@
 /* The decision hero ("the call") at the top of the Assistant. Tokens only; light and dark come from the tokens.
    Laptop widths give each row a fixed height so the loading skeleton and the loaded call match (no layout shift). */
 
-.call { --call-pad: 20px; --call-headshot: 96px; overflow: hidden; border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: linear-gradient(160deg, color-mix(in srgb, var(--color-primary) 8%, var(--color-card)), var(--color-card) 55%); }
+.call { --call-pad: 20px; --call-headshot: 96px; overflow: hidden; border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-card); box-shadow: var(--shadow-raised); }
 
 .call-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; min-height: 56px; padding: 8px var(--call-pad); border-bottom: 1px solid var(--color-border); }
 .call-turn { display: contents; }
@@ -12,23 +12,48 @@
 .call-context [data-next-turn] { color: var(--color-foreground); }
 .call-top .rec-lens { margin-left: auto; }
 
-.call-main { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 20px; min-height: calc(var(--call-headshot) + 2 * var(--call-pad)); padding: var(--call-pad); }
-.call-headshot { --position-color: var(--color-muted-foreground); position: relative; display: grid; width: var(--call-headshot); height: var(--call-headshot); flex: none; border: 1px solid color-mix(in srgb, var(--position-color) 45%, transparent); border-radius: var(--radius-lg); background: color-mix(in srgb, var(--position-color) 16%, var(--color-card)); }
-.call-headshot[data-position=QB] { --position-color: var(--color-position-qb); --position-ink: var(--position-qb-ink, var(--color-position-qb)); }
-.call-headshot[data-position=RB] { --position-color: var(--color-position-rb); --position-ink: var(--position-rb-ink, var(--color-position-rb)); }
-.call-headshot[data-position=WR] { --position-color: var(--color-position-wr); --position-ink: var(--position-wr-ink, var(--color-position-wr)); }
-.call-headshot[data-position=TE] { --position-color: var(--color-position-te); --position-ink: var(--position-te-ink, var(--color-position-te)); }
-.call-headshot[data-position=K] { --position-color: var(--color-position-k); --position-ink: var(--position-k-ink, var(--color-position-k)); }
-.call-headshot[data-position=DEF] { --position-color: var(--color-position-def); --position-ink: var(--position-def-ink, var(--color-position-def)); }
-/* The headshot fills the tile; its initials stand-in takes the position color in the display face. */
-.call-headshot > .call-headshot-image { width: 100%; height: 100%; border-radius: inherit; background: none; color: var(--position-ink, var(--color-foreground)); font-family: var(--font-display); font-size: min(var(--text-display-initials), var(--call-headshot) * .375); font-weight: 700; }
+.call-main {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 20px;
+  min-height: calc(var(--call-headshot) + 2 * var(--call-pad));
+  padding: calc(var(--call-pad) - 4px) var(--call-pad);
+  background: linear-gradient(110deg, color-mix(in srgb, var(--color-primary) 10%, var(--color-card)), var(--color-card) 53%, var(--color-surface-tint));
+}
+@media (min-width: 1101px) {
+  .call-main::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: 0 248px 0 auto;
+    width: min(27%, 400px);
+    background: linear-gradient(90deg, transparent, var(--color-primary) 45%, var(--color-primary) 76%, transparent);
+    opacity: .17;
+    -webkit-mask: url(../../assets/football/playbook.svg?no-inline) center / cover no-repeat;
+    mask: url(../../assets/football/playbook.svg?no-inline) center / cover no-repeat;
+  }
+}
+.call-headshot { position: relative; display: grid; width: var(--call-headshot); height: var(--call-headshot); flex: none; border-radius: var(--radius-lg); }
+.call-headshot > .call-headshot-image {
+  --helmet-paint: var(--position-color);
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  background: none;
+  font-size: min(var(--text-display-initials), var(--call-headshot) * .3);
+  filter: drop-shadow(0 5px 4px color-mix(in srgb, var(--night-ink) 22%, transparent));
+}
+.call-headshot-image[data-position=DEF] { font-size: var(--text-xl); }
 .call-team { position: absolute; right: -8px; bottom: -8px; padding: 2px 6px; border-radius: var(--radius-xs); background: var(--color-foreground); color: var(--color-background); font-size: var(--text-2xs); font-weight: 700; line-height: 0.875rem; }
 
 .call-copy { min-width: 0; }
 .call-name { overflow: hidden; color: var(--color-foreground); font-family: var(--font-display); font-size: var(--text-display-hero); font-weight: 700; line-height: 1; letter-spacing: .005em; text-overflow: ellipsis; white-space: nowrap; }
 .call-verb { color: var(--color-primary); }
 /* Text sizes follow the user's font size, so line heights are ratios (the same 22px at 16px), never a fixed box. */
-.call-why { margin-top: 8px; overflow: hidden; color: var(--color-muted-foreground); font-size: var(--text-base); line-height: calc(22 / 16); text-overflow: ellipsis; white-space: nowrap; }
+.call-why { margin-top: 4px; overflow: hidden; color: var(--color-muted-foreground); font-size: var(--text-base); line-height: calc(22 / 16); text-overflow: ellipsis; white-space: nowrap; }
 
 .call-actions { display: flex; flex-direction: column; gap: 8px; width: 220px; }
 .call-actions .rec-viewed-action { margin: 0; }
@@ -86,7 +111,7 @@
 }
 @media (max-width: 520px) {
   .call { --call-pad: 14px; --call-headshot: 72px; }
-  .call-headshot > .call-headshot-image { font-size: min(var(--text-display-initials-compact), var(--call-headshot) * .375); }
+  .call-headshot-image[data-position=DEF] { font-size: var(--text-base); }
   .call-main { gap: 14px; }
   .call-name { font-size: var(--text-display-hero-compact); }
   .call-top .rec-lens { margin-left: 0; }

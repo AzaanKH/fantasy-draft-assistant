@@ -1,6 +1,7 @@
 import { POSITIONS, type Position } from '@fantasy-draft/shared/league';
 import * as React from 'react';
-import { Bot, Scale, ShieldCheck, Shirt } from 'lucide-react';
+import { Scale } from 'lucide-react';
+import { DraftIcon, DraftMark } from '@/components/DraftIcon';
 import { LoadingStatus, SkeletonBlock, SkeletonText } from '@/components/skeletons';
 import { ThemeMenu } from '@/features/theme/ThemeMenu';
 import { cn } from '@/lib/utils';
@@ -47,7 +48,7 @@ export function SidePanelHeader({
   title,
   subtitle,
 }: {
-  /** Replaces the shield, for example with a back button. */
+  /** Replaces the brand mark, for example with a back button. */
   readonly leading?: React.ReactNode;
   readonly title: string;
   readonly subtitle?: React.ReactNode;
@@ -55,7 +56,7 @@ export function SidePanelHeader({
   return (
     <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-border/70 bg-background/95 px-4 backdrop-blur">
       <div className="flex min-w-0 items-center gap-2.5">
-        {leading ?? <ShieldCheck className="size-7 shrink-0 text-success" />}
+        {leading ?? <DraftMark />}
         <div className="min-w-0">
           <h1 className="truncate text-base font-bold">{title}</h1>
           {subtitle}
@@ -109,17 +110,16 @@ export function SidePanelNavigation({
   /** Omitted while the panel loads, which disables navigation. */
   readonly onChange?: (view: SidePanelView) => void;
 }): React.ReactElement {
-  const items: readonly { readonly id: SidePanelView; readonly label: string; readonly icon: typeof ShieldCheck }[] = [
-    { id: 'draft', label: 'Draft', icon: ShieldCheck },
-    { id: 'compare', label: 'Compare', icon: Scale },
-    { id: 'assistant', label: 'Assistant', icon: Bot },
-    { id: 'roster', label: 'Roster', icon: Shirt },
+  const items: readonly { readonly id: SidePanelView; readonly label: string }[] = [
+    { id: 'draft', label: 'Draft' },
+    { id: 'compare', label: 'Compare' },
+    { id: 'assistant', label: 'Assistant' },
+    { id: 'roster', label: 'Roster' },
   ];
 
   return (
     <nav className="fixed inset-x-0 bottom-0 z-40 mx-auto grid h-(--container-sidepanel-nav) max-w-[520px] grid-cols-4 border-t border-border/80 bg-background/95 px-2 backdrop-blur" aria-label="Side panel navigation">
       {items.map((item) => {
-        const Icon = item.icon;
         const active = item.id === view;
         return (
           <button
@@ -130,10 +130,10 @@ export function SidePanelNavigation({
             onClick={() => { onChange?.(item.id); }}
             className={cn(
               'flex flex-col items-center justify-center gap-1 text-2xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
-              active ? 'text-success' : 'text-muted-foreground hover:text-foreground'
+              active ? 'text-primary' : 'text-muted-foreground hover:text-foreground'
             )}
           >
-            <Icon className="size-5" />
+            {item.id === 'compare' ? <Scale className="size-5" aria-hidden="true" /> : <DraftIcon name={item.id} className="size-5" />}
             <span>{item.label}</span>
           </button>
         );

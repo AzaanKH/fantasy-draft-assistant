@@ -4,7 +4,8 @@ import { DECISION_LENS_LABELS } from '@fantasy-draft/shared/draft';
 import { useDraftView } from '@/workspace/useDraftView';
 import { RANKING_LABELS } from '@/lib/demo-mode';
 import * as React from 'react';
-import { ChevronDown, ChevronUp } from 'lucide-react';
+import { ChevronDown, ChevronUp, Users } from 'lucide-react';
+import { DraftIcon } from '@/components/DraftIcon';
 import { Button } from '@/components/ui/button';
 import type { AssistantNavigationTarget } from '@/features/assistant/assistant-navigation';
 import { MotionExpandable } from '@/components/motion';
@@ -27,7 +28,7 @@ function DockTab({
   shortLabel,
   count,
 }: {
-  readonly value: string;
+  readonly value: 'roster' | 'queue' | 'players' | 'suggestions';
   readonly label: string;
   /** Shown instead of the label on phones, where the full labels overflow the tab row. */
   readonly shortLabel?: string;
@@ -35,6 +36,7 @@ function DockTab({
 }): React.ReactElement {
   return (
     <TabsTrigger value={value} className="draft-dock-tab">
+      {value === 'players' ? <Users aria-hidden="true" /> : <DraftIcon name={value === 'suggestions' ? 'assistant' : value} />}
       {shortLabel ? (
         <>
           <span className="draft-dock-label-long">{label}</span>

@@ -987,21 +987,25 @@ export async function checkAnalysisShortWindows(browser: Browser, view: 'suggest
  * and keeps focus on the row; pinned (1100x700), the same selection leaves the page where it is. The selection handler
  * once only changed state, so the new result sat above the window until the reader scrolled back up to find it; then it
  * aligned the analysis box, and with huge data at 200% the summary above the name pushed a two-line name 11px past the
- * window's bottom edge (reduced and smooth motion alike).
+ * window's bottom edge (reduced and smooth motion alike). In the stacked layout only a suggestion card should
+ * take the reader down to the analysis. Browsing the expanded player list should keep their place.
  */
 export async function checkInFlowSelectionReveals(browser: Browser): Promise<void> {
   const page = await gatePage(browser, { viewport: SHORT_WINDOWS[1], reducedMotion: 'reduce' });
   const failures: string[] = [];
   try {
     const errors = watchErrors(page);
+    const stackedViewport = { width: 900, height: 900 };
     const cases = [
+      { viewport: stackedViewport, root: '100%' as const, data: 'huge', motion: 'reduce' as const },
       ...[SHORT_WINDOWS[1], READING_ROOM_VIEWPORT].flatMap((viewport) => SHORT_WINDOW_ROOTS.flatMap((root) => LARGE_TEXT_DATASETS.map((data) => ({ viewport, root, data, motion: 'reduce' as const })))),
       ...(['reduce', 'no-preference'] as const).map((motion) => ({ viewport: SHORT_WINDOWS[1], root: '200%', data: 'huge', motion })),
     ];
     for (const { viewport, root, data, motion } of cases) {
-      const inFlow = viewport === SHORT_WINDOWS[1];
+      const stacked = viewport === stackedViewport;
+      const inFlow = viewport === SHORT_WINDOWS[1] || stacked;
       if (!inFlow && root !== '100%') continue;
-      const label = `Select below the analysis @ ${String(viewport.width)}x${String(viewport.height)}, ${root} text, ${data} data, ${motion === 'reduce' ? 'reduced' : 'smooth'} motion`;
+      const label = `Select a player @ ${String(viewport.width)}x${String(viewport.height)}, ${root} text, ${data} data, ${motion === 'reduce' ? 'reduced' : 'smooth'} motion`;
       await page.emulateMedia({ reducedMotion: motion });
       await page.setViewportSize(viewport);
       await page.goto(`${ORIGIN}/__visual/assistant?state=roster&data=${data}`);
@@ -1011,9 +1015,11 @@ export async function checkInFlowSelectionReveals(browser: Browser): Promise<voi
       const more = page.locator('.rec-pool-more button[aria-expanded="false"]');
       if (await more.count()) await more.click();
       if (await page.locator('.rec-side[data-in-flow]').count() !== (inFlow ? 1 : 0)) { failures.push(`${label}: the analysis is ${inFlow ? 'pinned' : 'in flow'}`); continue; }
-      const row = page.locator('.rec-pool-list [data-pool-select][aria-pressed="false"]').last();
+      const rows = page.locator('.rec-pool-list [data-pool-select][aria-pressed="false"]');
+      const row = stacked ? rows.first() : rows.last();
       const name = (await row.locator('.rec-candidate-name').textContent() ?? '').trim();
-      await row.scrollIntoViewIfNeeded();
+      if (stacked) await row.evaluate((element) => { element.scrollIntoView({ block: 'center' }); });
+      else await row.scrollIntoViewIfNeeded();
       const identityOnScreen = (): Promise<{ readonly onScreen: boolean; readonly top: number; readonly bottom: number; readonly name: string; readonly scrollY: number; readonly focusedRow: boolean }> => page.evaluate(async () => {
         // Measured once the page stops moving (ten still frames, at most 3s): mid-way through a smooth scroll the name
         // can pass through the window and look revealed when it comes to rest past the bottom edge.
@@ -1040,8 +1046,15 @@ export async function checkInFlowSelectionReveals(browser: Browser): Promise<voi
       const after = await identityOnScreen();
       if (after.name !== name) failures.push(`${label}: the analysis shows ${after.name}, not the selected ${name}`);
       if (!after.focusedRow) failures.push(`${label}: focus left the selected row`);
-      if (inFlow && !after.onScreen) failures.push(`${label}: the new player's name is not wholly on screen below the header: y=${String(Math.round(after.top))}..${String(Math.round(after.bottom))} in a ${String(viewport.height)}px window`);
-      if (!inFlow && after.scrollY !== before.scrollY) failures.push(`${label}: pinned, the page moved from ${String(before.scrollY)} to ${String(after.scrollY)}px`);
+      if (inFlow && !stacked && !after.onScreen) failures.push(`${label}: the new player's name is not wholly on screen below the header: y=${String(Math.round(after.top))}..${String(Math.round(after.bottom))} in a ${String(viewport.height)}px window`);
+      if ((!inFlow || stacked) && after.scrollY !== before.scrollY) failures.push(`${label}: the page moved from ${String(before.scrollY)} to ${String(after.scrollY)}px`);
+      if (stacked) {
+        const card = page.locator('.suggestion-row[data-lead] .suggestion-select');
+        const leader = (await card.textContent() ?? '').trim();
+        await card.click();
+        const revealed = await identityOnScreen();
+        if (!revealed.onScreen || revealed.name !== leader) failures.push(`${label}: selecting a card did not reveal ${leader}`);
+      }
       console.log(`  ${label}: ${inFlow ? 'in flow' : 'pinned'}, name y=${String(Math.round(after.top))}..${String(Math.round(after.bottom))}, page ${String(Math.round(before.scrollY))} -> ${String(Math.round(after.scrollY))}px`);
     }
     assert(failures.length === 0, failures.join('\n'));

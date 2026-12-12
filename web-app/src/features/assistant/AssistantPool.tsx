@@ -164,7 +164,7 @@ export function AssistantPool({
             const filled = filter === 'ALL' ? rosterSize : need?.startersFilled ?? 0;
             const total = filter === 'ALL' ? totalRounds : need?.startersNeeded ?? 0;
             return (
-              <button key={filter} type="button" aria-pressed={positionFilter === filter}
+              <button key={filter} type="button" data-position={filter} aria-pressed={positionFilter === filter}
                 onClick={() => { onPositionFilterChange(filter); setShowAll(false); }}>
                 <span>{filter === 'ALL' ? 'All' : filter}</span>
                 <small title="Roster spots filled" aria-hidden="true">{String(filled)}/{String(total)}</small>

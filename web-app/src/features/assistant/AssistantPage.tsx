@@ -40,6 +40,21 @@ import { useCollapsedPlayerCount } from './useAssistantLayout';
 
 export type { PositionFilter } from './AssistantPool';
 
+function PausedAssistant({ onReturnToDraft, children }: {
+  readonly onReturnToDraft: () => void;
+  readonly children: React.ReactNode;
+}): React.ReactElement {
+  return (
+    <main className="assistant-workspace rec-workspace rec-paused" data-suggestion-keys="">
+      <Button variant="ghost" size="sm" className="justify-self-start" onClick={onReturnToDraft}>
+        <ArrowLeft className="size-4" /> Return to Draft Workspace
+      </Button>
+      <div className="rec-paused-art" aria-hidden="true"><div className="draft-football" /></div>
+      {children}
+    </main>
+  );
+}
+
 export function AssistantPage({
   initialLens = 'why',
   initialSelectedPlayerId = null,
@@ -164,6 +179,7 @@ export function AssistantPage({
     finalPick,
   });
   const { select: handleSelectPlayer, explain } = subject;
+  const selectSuggestion = React.useCallback((playerId: string) => { handleSelectPlayer(playerId, 'card'); }, [handleSelectPlayer]);
   /** A card's "Full reasoning": the Why tab, with the reasoning open, beside the cards. */
   const explainPlayer = React.useCallback((playerId: string) => { explain(playerId, { expand: true, reveal: false }); }, [explain]);
   const openTierDrawer = tierDrawer.open;
@@ -178,12 +194,15 @@ export function AssistantPage({
     resetSubject();
   }, [resetSubject, setSelectedLens]);
   const setAnalysisTab = subject.setTab;
-  /** The hero's Compare options: the call's analysis on its Compare tab, in the tier sheet when tiers are open. */
+  // Compare the visible subject against the recommendation. A closed tier sheet has no visible subject.
+  const comparisonSubject = (view === 'suggestions' || tierDrawer.isOpen) && subject.subject.viewed.kind === 'recommendation'
+    ? subject.viewedPlayerId
+    : undefined;
   const openCompare = React.useCallback((playerId: string, origin: HTMLElement) => {
     if (view === 'tiers') openTierDrawer(origin);
-    explain(playerId);
+    explain(comparisonSubject ?? playerId);
     setAnalysisTab('compare');
-  }, [explain, openTierDrawer, setAnalysisTab, view]);
+  }, [comparisonSubject, explain, openTierDrawer, setAnalysisTab, view]);
   /** The summary's "Queue & roster": switch the dock to the queue, then bring it on screen with focus on its heading. */
   const revealQueue = React.useCallback(() => {
     flushSync(() => { setDock('queue'); });
@@ -200,12 +219,9 @@ export function AssistantPage({
 
   if (decision.recommendationsBlockedByProviderIdentity) {
     return (
-      <main className="assistant-workspace rec-workspace" data-suggestion-keys="">
-        <Button variant="outline" size="sm" onClick={onReturnToDraft}>
-          <ArrowLeft className="size-4" /> Return to Draft Workspace
-        </Button>
-        <ProviderIdentityBlockedNotice unresolvedPicks={decision.unresolvedProviderPicks} totalTeams={config.totalTeams} draftType={config.draftType} className="mx-auto mt-4 max-w-3xl" />
-      </main>
+      <PausedAssistant onReturnToDraft={onReturnToDraft}>
+        <ProviderIdentityBlockedNotice unresolvedPicks={decision.unresolvedProviderPicks} totalTeams={config.totalTeams} draftType={config.draftType} />
+      </PausedAssistant>
     );
   }
 
@@ -214,12 +230,9 @@ export function AssistantPage({
 
   if (decision.recommendationsBlocked && decision.readiness) {
     return (
-      <main className="assistant-workspace rec-workspace" data-suggestion-keys="">
-        <Button variant="outline" size="sm" onClick={onReturnToDraft}>
-          <ArrowLeft className="size-4" /> Return to Draft Workspace
-        </Button>
-        <DraftReadinessBlockedNotice readiness={decision.readiness} className="mx-auto mt-4 max-w-3xl" />
-      </main>
+      <PausedAssistant onReturnToDraft={onReturnToDraft}>
+        <DraftReadinessBlockedNotice readiness={decision.readiness} />
+      </PausedAssistant>
     );
   }
 
@@ -305,7 +318,7 @@ export function AssistantPage({
             <DraftSuggestions
               variant="assistant"
               selectedPlayerId={subject.viewedPlayerId}
-              onSelect={handleSelectPlayer}
+              onSelect={selectSuggestion}
               onExplain={explainPlayer}
             />
           )}

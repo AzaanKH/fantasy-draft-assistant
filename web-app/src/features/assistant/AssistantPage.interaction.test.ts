@@ -307,7 +307,8 @@ describe('Assistant tier navigation', () => {
     expect(panel.querySelector('h2')?.textContent).toBe('Receiver 100');
     // Degrades gracefully: what is known, plainly marked, and the player stays queueable.
     expect(panel.textContent).toContain('Limited analysis.');
-    expect(panel.textContent).toContain('not in top 8');
+    expect(panel.textContent).toContain('Outside top 8');
+    expect(panel.querySelector('.rec-analysis-heading button')).toBeNull();
     expect(panel.textContent).toContain('90%');
     expect(panel.querySelector('button[aria-label="Add Receiver 100 to queue"]')).not.toBeNull();
     expect(panel.textContent).not.toContain('Receiver 1 ');
@@ -366,7 +367,7 @@ describe('Assistant tier navigation', () => {
     click(button('Position tiers'));
     click(button(/^Receiver 3/));
     expect(analysisPanel().querySelector('h2')?.textContent).toBe('Receiver 3');
-    expect(analysisPanel().textContent).toContain('Viewing · #3 overall');
+    expect(analysisPanel().textContent).toContain('Ranked Fit · #3 overall');
     expect(analysisPanel().textContent).not.toContain('Analysis unavailable');
   });
 });
@@ -618,6 +619,9 @@ describe('Assistant main action by draft mode', () => {
     expect(analysisPanel().querySelector('.rec-compare')?.textContent).toContain('Receiver 50');
     // Neither has an overall rank, so the model's score decides, not the slot order.
     expect(analysisPanel().querySelector('.rec-answer-title')?.textContent).toBe('Receiver 40 grades ahead of Receiver 50 for this pick.');
+    // The named shortcut overrides a manual comparison without replacing the viewed player.
+    click(button('Compare with Receiver 1'));
+    expect(analysisPanel().querySelector('.rec-compare caption')?.textContent).toContain('Compare Receiver 50 and Receiver 1.');
   });
 
   it('marks an unranked search result as the viewed row', () => {
@@ -811,6 +815,28 @@ describe('Assistant decision hero', () => {
     expect(hero().querySelector('[role="group"][aria-label="Decision lens"]')).not.toBeNull();
   });
 
+  it('keeps the recommendation fixed while viewing another player and comparing the pair', () => {
+    renderPage('mock');
+    expect(hero().textContent).toContain('Assistant Recommendation');
+    expect(analysisPanel().textContent).toContain('Viewing Player');
+    expect(analysisPanel().querySelector('.rec-analysis-heading button')).toBeNull();
+
+    click(labelled('View analysis for Receiver 3'));
+    expect(hero().querySelector('h1')?.textContent).toBe('Draft Receiver 1');
+    expect(hero().querySelector('[data-headshot-label]')?.textContent).toBe('R1');
+    expect(analysisPanel().querySelector('.rec-analysis-name')?.textContent).toBe('Receiver 3');
+    expect(analysisPanel().querySelector('[data-headshot-label]')?.textContent).toBe('R3');
+    expect(container.querySelector('.suggestion-row[data-lead] h3')?.textContent).toBe('Receiver 1');
+    expect(container.querySelector('.suggestion-row[data-selected] h3')?.textContent).toBe('Receiver 3');
+
+    click(button('Compare with Receiver 1'));
+    expect(document.activeElement?.id).toBe('rec-tab-compare');
+    expect(document.activeElement?.getAttribute('aria-selected')).toBe('true');
+    expect(analysisPanel().querySelector('.rec-compare caption')?.textContent).toContain('Compare Receiver 3 and Receiver 1.');
+    expect(analysisPanel().querySelector('.rec-analysis-heading button')).toBeNull();
+    expect(mocks.draftPlayer).not.toHaveBeenCalled();
+  });
+
   it('moves focus to the selected lens when the switch button changes the call', () => {
     try {
       renderPage('mock');
@@ -835,6 +861,36 @@ describe('Assistant decision hero', () => {
       renderPage('mock');
       click(button('Compare options'));
       expect(document.getElementById('rec-tab-compare')?.getAttribute('aria-selected')).toBe('true');
+      click(labelled('View analysis for Receiver 4'));
+      click(button('Why this player?'));
+      click(button('Compare options'));
+      expect(analysisPanel().querySelector('.rec-compare caption')?.textContent).toContain('Compare Receiver 4 and Receiver 1.');
+      click(labelled('Change comparison player'));
+      const partner = [...document.querySelectorAll<HTMLButtonElement>('ul[aria-label="Comparison players"] button')].find((item) => item.textContent.includes('Receiver 3'));
+      if (!partner) throw new Error('Receiver 3 is not offered for comparison');
+      click(partner);
+      expect(analysisPanel().querySelector('.rec-compare caption')?.textContent).toContain('Compare Receiver 4 and Receiver 3.');
+      click(button('Compare options'));
+      expect(analysisPanel().querySelector('.rec-compare caption')?.textContent).toContain('Compare Receiver 4 and Receiver 1.');
+    } finally {
+      act(() => { draftStore.setState({ decisionLens: 'ranked-fit' }); });
+    }
+  });
+
+  it.each(['closed tier analysis', 'unranked player'])('starts Compare options with the leader for a %s', (scenario) => {
+    act(() => { draftStore.setState({ decisionLens: 'best-pick' }); });
+    try {
+      renderPage('mock', { initialSelectedPlayerId: scenario === 'unranked player' ? 'wr-100' : 'wr-3' });
+      if (scenario === 'closed tier analysis') {
+        click(button('Position tiers'));
+        click(button(/^Receiver 3/));
+        click(button('Close analysis'));
+        expect(container.querySelector('.rec-tiers-analysis')).toBeNull();
+      } else {
+        expect(analysisPanel().querySelector('.rec-analysis-name')?.textContent).toBe('Receiver 100');
+      }
+      click(button('Compare options'));
+      expect(analysisPanel().querySelector('.rec-compare caption')?.textContent).toContain('Compare Receiver 1 and Receiver 2.');
     } finally {
       act(() => { draftStore.setState({ decisionLens: 'ranked-fit' }); });
     }

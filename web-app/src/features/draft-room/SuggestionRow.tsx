@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { Eye } from 'lucide-react';
 import { PlayerHeadshot } from '@/components/PlayerHeadshot';
 import {
   CardFlagChip,
@@ -46,7 +47,10 @@ export const SuggestionRow = React.memo(function SuggestionRow(props: Suggestion
       <PlayerHeadshot playerId={recommendation.playerId} name={name} position={recommendation.position} className={ROW_HEADSHOT} />
       <div className="suggestion-identity">
         <div className="suggestion-title">
-          <span className="suggestion-rank">#{String(rank)}</span>
+          <span className="suggestion-rank">
+            {isSelected && !lead ? <Eye className="mr-1 inline size-4" aria-hidden="true" /> : null}
+            #{String(rank)}
+          </span>
           <h3 id={ids.name} className="suggestion-name">
             <button type="button" className="suggestion-select" data-suggestion-select="" title={name}
               aria-label={`View analysis for ${name}`} aria-pressed={isSelected} aria-describedby={ids.hint}

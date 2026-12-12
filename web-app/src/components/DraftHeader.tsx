@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { Bot, LayoutGrid, ShieldCheck } from 'lucide-react';
+import { DraftIcon, DraftMark } from './DraftIcon';
 import { ThemeMenu } from '@/features/theme/ThemeMenu';
 import type { AppRoute } from '@/lib/app-route';
 import { cn } from '@/lib/utils';
@@ -40,9 +40,9 @@ export function DraftHeader({
   return (
     <header ref={headerRef} className="draft-app-header sticky top-0 z-40 border-b border-border/70 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/85">
       <div className="draft-header-main w-full items-center gap-2 px-2 sm:gap-3 sm:px-4">
-        <div className="flex min-w-0 items-center gap-1 sm:gap-5">
-          <div className="hidden items-center gap-2 text-sm font-bold sm:flex sm:text-base">
-            <ShieldCheck className="size-5 text-primary" />
+        <div className="flex min-w-0 items-center gap-1 sm:gap-3">
+          <div className="draft-brand flex items-center gap-2 text-base font-bold">
+            <DraftMark />
             <span className="draft-header-brand hidden sm:inline">Fantasy Draft</span>
           </div>
           <nav className="flex h-16 items-stretch" aria-label="Primary navigation">
@@ -57,7 +57,7 @@ export function DraftHeader({
                   : 'text-muted-foreground hover:text-foreground'
               )}
             >
-              <LayoutGrid className="size-4" /> Draft workspace
+              <DraftIcon name="draft" /> Draft workspace
             </button>
             <button
               type="button"
@@ -70,7 +70,7 @@ export function DraftHeader({
                   : 'text-muted-foreground hover:text-foreground'
               )}
             >
-              <Bot className="size-4" /> Assistant
+              <DraftIcon name="assistant" /> Assistant
             </button>
           </nav>
         </div>

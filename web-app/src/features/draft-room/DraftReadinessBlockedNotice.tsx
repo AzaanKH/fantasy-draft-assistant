@@ -1,4 +1,4 @@
-import { CircleExclamationPoint, LoaderCircle, PlugZap, RefreshCw, Settings2 } from 'lucide-react';
+import { CircleExclamationPoint, Database, LoaderCircle, PlugZap, RefreshCw, Settings2 } from 'lucide-react';
 import {
   formatDraftReadinessAge,
   REFRESHABLE_CORE_DRAFT_DATA_KEYS,
@@ -29,7 +29,7 @@ function DraftDataRefreshRow({ items }: { readonly items: readonly DraftReadines
 
   return (
     <li className="draft-setup-item">
-      <span className="draft-setup-marker" aria-hidden="true" />
+      <Database className="draft-setup-marker" aria-hidden="true" />
       <div className="draft-setup-body">
         <h3>Draft data is out of date</h3>
         <p>{items.map(describeDataItem).join(' · ')}. Live recommendations need data refreshed within the last day.</p>
@@ -70,7 +70,7 @@ function DraftDataRefreshRow({ items }: { readonly items: readonly DraftReadines
 function DemoDataRow({ items }: { readonly items: readonly DraftReadinessItem[] }): React.ReactElement {
   return (
     <li className="draft-setup-item">
-      <span className="draft-setup-marker" aria-hidden="true" />
+      <Database className="draft-setup-marker" aria-hidden="true" />
       <div className="draft-setup-body">
         <h3>Demo data did not load</h3>
         <p>{items.map(describeDataItem).join(' · ')}.</p>
@@ -95,7 +95,7 @@ function LeagueSettingsRow({
 
   return (
     <li className="draft-setup-item">
-      <span className="draft-setup-marker" aria-hidden="true" />
+      <Settings2 className="draft-setup-marker" aria-hidden="true" />
       <div className="draft-setup-body">
         <h3>{item.label}</h3>
         {item.problem === 'missing' && canAct ? null : <p>{item.message}</p>}
@@ -128,7 +128,7 @@ function LeagueSettingsRow({
 function InstructionRow({ item }: { readonly item: DraftReadinessItem }): React.ReactElement {
   return (
     <li className="draft-setup-item">
-      <span className="draft-setup-marker" aria-hidden="true" />
+      <CircleExclamationPoint className="draft-setup-marker" aria-hidden="true" />
       <div className="draft-setup-body">
         <h3>{item.label}</h3>
         <p>{item.message}</p>

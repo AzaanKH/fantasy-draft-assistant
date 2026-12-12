@@ -32,6 +32,9 @@ Tracked files have a 1048576-byte limit, including catalog data and source files
 | `web-app/src/assets/fonts/typeface-4.woff2` | Existing bundled font source preserves web typography; bounded by the ordinary file-size cap. |
 | `web-app/src/assets/fonts/typeface-5.woff2` | Existing bundled font source preserves web typography; bounded by the ordinary file-size cap. |
 | `web-app/src/assets/fonts/typeface-6.woff2` | Existing bundled font source preserves web typography; bounded by the ordinary file-size cap. |
+| `web-app/src/assets/football/football.webp` | Original football render for the draft queue and setup screens. |
+| `web-app/src/assets/football/helmet-finish.webp` | Original helmet render with reflections and face cage. |
+| `web-app/src/assets/football/helmet-shape.webp` | Helmet mask for applying team and position colors. |
 
 PR CI compares the event base and head using their merge base and rename detection. At most 99 changed files are allowed; a rename counts once. Local use is `pnpm check:pr-size --base <commit> --head <commit>`. Without an event or explicit commits, it reports that size was not checked. The CI checkout fetches the complete commit graph. The repository owner can waive the limit for one PR by adding the `size-waived` label; the step is skipped for that PR only.
 

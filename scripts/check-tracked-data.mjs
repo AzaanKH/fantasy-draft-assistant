@@ -10,10 +10,15 @@ export const referenceImages = new Map([
   ['docs/images/assistant.png', 'Public assistant reference artwork.'],
   ['docs/images/draft-workspace.png', 'Public draft workspace reference artwork.'],
 ]);
-export const sourceAssets = new Map(Array.from({ length: 7 }, (_, index) => [
-  `web-app/src/assets/fonts/typeface-${index}.woff2`,
-  'Existing bundled font source preserves web typography; bounded by the ordinary file-size cap.',
-]));
+export const sourceAssets = new Map([
+  ...Array.from({ length: 7 }, (_, index) => [
+    `web-app/src/assets/fonts/typeface-${index}.woff2`,
+    'Existing bundled font source preserves web typography; bounded by the ordinary file-size cap.',
+  ]),
+  ['web-app/src/assets/football/football.webp', 'Original football render for the draft queue and setup screens.'],
+  ['web-app/src/assets/football/helmet-finish.webp', 'Original helmet render with reflections and face cage.'],
+  ['web-app/src/assets/football/helmet-shape.webp', 'Helmet mask for applying team and position colors.'],
+]);
 export const jsonAllowances = new Map([
   ['.mcp.json', 'Repository MCP configuration.'],
   ['package.json', 'Root workspace commands and dependencies.'],

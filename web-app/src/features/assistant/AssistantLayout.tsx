@@ -3,6 +3,7 @@ import { useDraftView } from '@/workspace/useDraftView';
 import { createSlotSequence, DECISION_LENSES, DECISION_LENS_LABELS, type DecisionLens } from '@fantasy-draft/shared/draft';
 import * as React from 'react';
 import { LoadingStatus, SkeletonBlock, SkeletonText } from '@/components/skeletons';
+import { DraftIcon } from '@/components/DraftIcon';
 import { DraftTurnBanner } from '@/features/draft-room/DraftTurnBanner';
 import { SuggestionListPlaceholder } from '@/features/draft-room/DraftSuggestions';
 import { SuggestionShortcutHint } from '@/features/draft-room/SuggestionShortcutHint';
@@ -82,6 +83,7 @@ export function AssistantViewTabs({
           disabled={!onChange}
           onClick={() => { onChange?.(item); }}
         >
+          <DraftIcon name={item === 'suggestions' ? 'assistant' : 'tiers'} />
           {item === 'suggestions' ? 'Suggestions' : 'Position tiers'}
         </button>
       ))}
@@ -256,6 +258,7 @@ function DecisionHeroPlaceholder({ lens }: { readonly lens: DecisionLens }): Rea
       <div className="call-main" aria-hidden="true">
         <span className="call-headshot" />
         <div className="call-copy">
+          <SkeletonBlock className="h-4 w-44" />
           <SkeletonBlock className="call-placeholder-name" />
           <p className="call-why"><SkeletonText className="w-72" /></p>
         </div>
@@ -405,6 +408,8 @@ function AssistantAnalysisPlaceholder({ tab }: { readonly tab: AnalysisTab }): R
   return (
     <section className="rec-analysis" aria-label="Viewed player analysis">
       <header className="rec-analysis-identity">
+        <div className="rec-analysis-heading"><SkeletonText className="w-28" /></div>
+        <SkeletonBlock className="player-headshot size-11 rounded-md" />
         <div className="rec-analysis-title">
           <div className="rec-analysis-name"><SkeletonText className="w-40" /></div>
           <span className="rec-meta"><SkeletonText className="w-16" /></span>

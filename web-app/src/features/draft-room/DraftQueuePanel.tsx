@@ -1,7 +1,7 @@
 import { useDraftView } from '@/workspace/useDraftView';
 import { RANKING_LABELS } from '@/lib/demo-mode';
 import * as React from 'react';
-import { GripVertical, Trash } from 'lucide-react';
+import { Trash } from 'lucide-react';
 import { PlayerHeadshot } from '@/components/PlayerHeadshot';
 import { PositionLabel } from '@/components/PositionLabel';
 import { SkeletonBlock } from '@/components/skeletons';
@@ -50,7 +50,7 @@ export function DraftQueuePanel(): React.ReactElement {
   if (queuedPlayers.length === 0) {
     return (
       <div className="draft-queue-empty">
-        <GripVertical className="size-6 text-muted-foreground/50" />
+        <div className="draft-football" aria-hidden="true" />
         <p className="mt-2 text-sm font-medium">Your draft queue is empty</p>
         <p className="mt-1 text-xs text-muted-foreground">
           Add players from the pool or Suggestions to keep your next choices close.

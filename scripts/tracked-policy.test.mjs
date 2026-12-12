@@ -155,6 +155,14 @@ describe('catalog-owned tracked data and bounded assets', () => {
     expect(trackedDataFailure('web-app/src/assets/fonts/other.woff2', 100, true)).toContain('binary content');
     expect(trackedDataFailure('web-app/src/assets/fonts/typeface-0.woff2', maxTrackedBytes + 1, true)).toContain('exceeds');
   });
+  it('allows only the three bundled football renders at the ordinary size limit', () => {
+    for (const name of ['football', 'helmet-finish', 'helmet-shape']) {
+      const file = `web-app/src/assets/football/${name}.webp`;
+      expect(trackedDataFailure(file, maxTrackedBytes, true)).toBeNull();
+      expect(trackedDataFailure(file, maxTrackedBytes + 1, true)).toContain('exceeds');
+    }
+    expect(trackedDataFailure('web-app/src/assets/football/other.webp', 100, true)).toContain('binary content');
+  });
   it('enforces size limits on allowed data, ordinary source, and exact public reference images', () => {
     expect(trackedDataFailure('source.ts', maxTrackedBytes)).toBeNull();
     expect(trackedDataFailure('source.ts', maxTrackedBytes + 1)).toContain('exceeds');

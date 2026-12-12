@@ -1,0 +1,51 @@
+/* The transparent finish contains the 3D shell's reflections, padding and face cage.
+   The silhouette clips the team paint, so all teams share one render at any size. */
+.helmet {
+  position: relative;
+  aspect-ratio: 1;
+  font-family: var(--font-display);
+  font-weight: 700;
+  line-height: 1;
+}
+.helmet:not([data-loaded])::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--helmet-paint) url(../assets/football/helmet-finish.webp) center / contain no-repeat;
+  mask: url(../assets/football/helmet-shape.webp) center / contain no-repeat;
+}
+.helmet > span {
+  position: absolute;
+  color: var(--night-ink);
+  left: 29%;
+  top: 45%;
+  transform: translate(-50%, -50%) skewX(-6deg);
+  font-variant-numeric: tabular-nums;
+}
+
+.draft-football {
+  width: 100%;
+  height: 56px;
+  background: url(../assets/football/football.webp) center / contain no-repeat;
+  filter: drop-shadow(0 5px 4px color-mix(in srgb, var(--night-ink) 20%, transparent));
+}
+
+/* Keep small monograms legible. Larger portraits have room for the collar and shoulders. */
+.player-headshot {
+  container: headshot / inline-size;
+  background: color-mix(in srgb, var(--position-color, var(--color-muted)) 26%, var(--color-card));
+  color: var(--color-foreground);
+}
+@container headshot (min-width: 38px) {
+  .player-headshot:not(.helmet) > [data-headshot-label] {
+    display: grid;
+    place-items: center;
+    width: 100%;
+    height: 100%;
+    padding-top: 20%;
+    background: var(--position-color, var(--color-position-def)) url(../assets/football/jersey.svg?no-inline) center / cover;
+    color: var(--color-position-ink);
+    font-family: var(--font-display);
+    font-size: clamp(var(--text-sm), 42cqi, var(--text-display-stat));
+  }
+}

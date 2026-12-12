@@ -228,6 +228,7 @@ export function DraftPlayerPool({ onRevealRequest, heading, toolbarEnd }: {
                 key={position}
                 type="button"
                 className="draft-position-filter"
+                data-position={position}
                 aria-pressed={positionFilter === position}
                 onClick={() => {
                   setPositionFilter(position);
