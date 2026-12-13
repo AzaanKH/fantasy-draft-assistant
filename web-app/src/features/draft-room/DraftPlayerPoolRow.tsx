@@ -3,11 +3,13 @@ import { describeMissingAvailability, formatAvailabilityPercent, type NextPickAv
 import type { Player } from '@fantasy-draft/shared/league';
 import { formatSignedNumber } from '@fantasy-draft/shared/draft';
 import { Check, ListPlus } from 'lucide-react';
+import { DraftIcon } from '@/components/DraftIcon';
 import { getInjuryDetail, InjuryTag, RiskChip } from '@/components/InjuryTag';
 import { PlayerHeadshot } from '@/components/PlayerHeadshot';
 import { PositionLabel } from '@/components/PositionLabel';
 import { SkeletonBlock, SkeletonText } from '@/components/skeletons';
 import { Button } from '@/components/ui/button';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { formatTierScarcity, SCARCE_TIER_REMAINING } from '@/features/assistant/assistant-tiers';
 import type { DraftActionStatus } from '@/hooks/useDraftPlayerAction';
 import { formatAdp, formatBye, formatPositionRank, getPlayerAdp } from '@/lib/player-status';
@@ -53,6 +55,7 @@ export const DraftPlayerPoolRow = React.memo(function DraftPlayerPoolRow({
   isQueued,
   rank,
   rankLabel,
+  recommendationBadge,
   rowIndex,
   availability,
   tierRemaining,
@@ -69,6 +72,7 @@ export const DraftPlayerPoolRow = React.memo(function DraftPlayerPoolRow({
   readonly isQueued: boolean;
   readonly rank: number | undefined;
   readonly rankLabel: string;
+  readonly recommendationBadge?: { readonly reason: string; readonly onExplain: () => void };
   readonly rowIndex: number;
   /** Next-pick availability from the shared helper: an estimate, not estimated, or no later pick. */
   readonly availability: NextPickAvailability;
@@ -82,7 +86,7 @@ export const DraftPlayerPoolRow = React.memo(function DraftPlayerPoolRow({
   readonly onToggleQueue: (playerId: string) => void;
 }): React.ReactElement {
   const adp = getPlayerAdp(player);
-  // The row's chips explain themselves with titles only (no tab stop per row): keyboard and screen-reader users get
+  // The risk and injury chips explain themselves with titles only (no tab stop per row): screen-reader users get
   // the same injury and risk detail as the player cell's description.
   const risk = getPlayerRisk(player);
   const statusDetail = [getInjuryDetail(player.newsStatus), risk && risk.level !== 'low' ? risk.detail : null].filter((detail): detail is string => detail !== null).join('. ');
@@ -102,10 +106,26 @@ export const DraftPlayerPoolRow = React.memo(function DraftPlayerPoolRow({
       <div role="gridcell" id={poolCellId(player.id)} aria-describedby={describedBy} className="draft-pool-player">
         {statusDetail ? <span id={statusId} hidden>{statusDetail}</span> : null}
         <PlayerHeadshot playerId={player.id} name={player.name} position={player.position} team={player.team} className="size-7 shrink-0 rounded-full text-2xs" />
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           <div className="draft-pool-name-line">
             <div className="draft-pool-name" title={player.name}>{player.name}</div>
             <RiskChip player={player} minimum="elevated" />
+            {recommendationBadge ? (
+              <span className="draft-pool-recommendation">
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button type="button" variant="ghost" size="sm" aria-label={`Recommended player ${player.name}. Why this pick?`} onClick={recommendationBadge.onExplain}>
+                      <DraftIcon name="assistant" className="size-3.5" />
+                      <span>Recommended</span>
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent side="top">
+                    <strong className="block">Why this pick? · {rankLabel}</strong>
+                    {recommendationBadge.reason}
+                  </TooltipContent>
+                </Tooltip>
+              </span>
+            ) : null}
           </div>
           <div className="draft-pool-meta">
             <PositionLabel position={player.position} /> · {player.team}<span className="draft-pool-meta-bye"> · Bye {formatBye(player.byeWeek)}</span>

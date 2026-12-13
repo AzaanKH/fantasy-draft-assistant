@@ -91,5 +91,6 @@ describe('readiness checklist placement', () => {
     state.blocked = false;
     render();
     expect(container.querySelector('.draft-dock-checklist')).toBeNull();
+    expect(container.querySelector('.draft-board + .draft-workspace-resizer + .draft-dock')).not.toBeNull();
   });
 });

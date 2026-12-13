@@ -206,7 +206,7 @@ function AssistantPanel({
     ?? getRecommendationExplanation(recommendation, DRAFT_DISPLAY, activeLens);
   const explanation = getCompactDecisionExplanation(recommendation, activeLens) ?? detailedExplanation;
   const reasons = [
-    // The raw reason's later parts are model terms; its first part is the plain label the decision bar also uses.
+    // The first part of the raw reason is the plain label. Later parts are model terms.
     diagnostics ? `${formatSignedNumber(diagnostics.valueOverReplacement, 0)} pts over a fill-in starter` : recommendation.reason.split(' · ')[0] ?? recommendation.reason,
     diagnostics?.isLastInTier
       ? `Last remaining player in ${recommendation.position} Tier ${String(diagnostics.tier)}`

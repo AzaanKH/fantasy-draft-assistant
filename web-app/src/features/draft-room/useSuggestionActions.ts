@@ -12,7 +12,7 @@ import { resolveEnterAction, type PoolEnterAction } from './pool-keyboard';
 /**
  * Each suggestion's mode-aware action and the one call that takes it: Draft on your turn in a mock, the
  * Provisional Pick dialog during live Manual Continuity (never a direct submit), otherwise Queue. Mounted once for
- * the lists and the 1-4 keys (SuggestionActionsProvider), and by the Best Pick strip for its own action.
+ * the lists and the 1-4 keys (SuggestionActionsProvider).
  *
  * `reportsFor` is passed to `useDraftPlayerAction`; `'external'` registers no reporter, for a caller that registers
  * its own or shows no inline failure.

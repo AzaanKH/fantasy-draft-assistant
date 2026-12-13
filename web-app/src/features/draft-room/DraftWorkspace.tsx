@@ -5,7 +5,6 @@ import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { usePlayerDataQuery } from '@/hooks/usePlayerData';
 import { LAYOUT_TOKENS, useLayoutPx } from '@/lib/layout-tokens';
 import { DraftBoard } from './DraftBoard';
-import { DraftDecisionBar } from './DraftDecisionBar';
 import { DraftDock } from './DraftDock';
 import {
   clampBoardHeight,
@@ -180,7 +179,6 @@ export function DraftWorkspace({
           roundWindowSize={roundWindowSize}
           toolbarActions={toolbarActions}
         />
-        <DraftDecisionBar onOpenAssistant={onOpenAssistant} />
         {isDockExpanded ? (
           <div
             role="separator"

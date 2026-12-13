@@ -28,7 +28,7 @@ function getReasonFactor(
   return null;
 }
 
-export function getDraftDecisionBarReason(
+export function getRecommendationReason(
   recommendation: Recommendation,
   lens: DecisionLens = 'best-pick',
   divergenceFactor: DecisionDivergenceFactor | null = null

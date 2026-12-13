@@ -22,7 +22,7 @@ function describeDepth(position: Position, depth: RecommendationDecisionFactors[
   return `Adds ${position} depth behind your starters`;
 }
 
-/** Best Pick's factors in the decision bar's order: the divergence factor, then each that moved the pick. */
+/** Best Pick's factors in the same order as the recommendation badge, starting with the divergence factor. */
 function decidingFactors(recommendation: Recommendation, divergenceFactor: DecisionDivergenceFactor | null): readonly DecisionDivergenceFactor[] {
   const factors = recommendation.decisionFactors;
   if (!factors) return [];
@@ -50,7 +50,7 @@ function describeOpenSlot(position: Position, need: PositionNeed | undefined): s
 /**
  * The call's one reason, in plain words, from the same figures as the lens's why-text: Ranked Fit and Best Player
  * rank by the rankings alone (Ranked Fit only among players who keep a legal roster possible), so their line is the
- * rank; Best Pick's line is the first factor that decided it (the decision bar's order) that holds for this player.
+ * rank. Best Pick's line is the first deciding factor that holds for this player.
  */
 export function getHeroReason(
   recommendation: Recommendation,

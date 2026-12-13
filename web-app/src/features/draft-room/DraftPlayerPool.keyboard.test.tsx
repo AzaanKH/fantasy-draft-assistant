@@ -37,7 +37,7 @@ afterEach(() => { act(() => { root.unmount(); }); container.remove(); vi.restore
 
 function render(mode: 'mock' | 'live'): void {
   store.getState().setSessionMode(mode);
-  act(() => { root.render(createElement(WorkspaceTestProvider, { store, children: createElement(TooltipProvider, null, createElement(DraftPlayerPool)) })); });
+  act(() => { root.render(createElement(WorkspaceTestProvider, { store, children: createElement(TooltipProvider, null, createElement(DraftPlayerPool, { onOpenAssistant: vi.fn() })) })); });
 }
 const search = () => container.querySelector<HTMLInputElement>('input.draft-search-input') ?? (() => { throw new Error('Missing search'); })();
 const list = () => container.querySelector<HTMLElement>('.draft-pool-scroll') ?? (() => { throw new Error('Missing list'); })();
@@ -124,7 +124,7 @@ function renderInert(onRevealRequest?: () => void): HTMLDivElement {
   hidden.setAttribute('inert', '');
   container.append(hidden);
   const hiddenRoot = createRoot(hidden);
-  act(() => { hiddenRoot.render(createElement(WorkspaceTestProvider, { store, children: createElement(TooltipProvider, null, createElement(DraftPlayerPool, { onRevealRequest })) })); });
+  act(() => { hiddenRoot.render(createElement(WorkspaceTestProvider, { store, children: createElement(TooltipProvider, null, createElement(DraftPlayerPool, { onOpenAssistant: vi.fn(), onRevealRequest })) })); });
   return hidden;
 }
 

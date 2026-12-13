@@ -50,7 +50,7 @@ function outline(element: HTMLElement, classes: readonly string[]): string[] {
 
 const DRAFT_LAYOUT = [
   'draft-workspace', 'draft-workspace-stack', 'draft-board', 'board-toolbar', 'board-scroll',
-  'draft-best-pick-inline', 'draft-workspace-resizer', 'draft-dock', 'draft-dock-heading', 'draft-dock-tabs',
+  'draft-workspace-resizer', 'draft-dock', 'draft-dock-heading', 'draft-dock-tabs',
   'draft-dock-panel', 'draft-pool', 'player-pool-toolbar', 'draft-position-filters', 'draft-player-search',
   'draft-pool-scroll', 'draft-pool-table', 'draft-pool-heading', 'draft-pool-footer',
 ] as const;
@@ -72,7 +72,7 @@ describe('loading states', () => {
     expect(loading.querySelectorAll('[data-player-row]')).toHaveLength(0);
     expect(loading.querySelector('.draft-pool-footer')?.textContent).toContain('Loading players');
     // Readiness is blocked until data arrives; the workspace reports loading, not paused advice.
-    expect(loading.querySelector('.draft-best-pick-inline')?.textContent).toContain('Finding your best pick');
+    expect(loading.querySelector('.draft-pool-recommendation')).toBeNull();
     expect(loading.querySelector('.draft-pool-paused')).toBeNull();
     const suggestions = [...loading.querySelectorAll<HTMLElement>('[role=tab]')].find((tab) => tab.textContent.startsWith('Suggestions'));
     act(() => { suggestions?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 })); });

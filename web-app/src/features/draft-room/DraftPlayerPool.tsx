@@ -16,6 +16,7 @@ import {
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { Search } from 'lucide-react';
 import { Input } from '@/components/ui/input';
+import type { AssistantNavigationTarget } from '@/features/assistant/assistant-navigation';
 import { countAvailableByTier, tierKey } from '@/features/assistant/assistant-tiers';
 import { MetricHelp } from '@/features/help/MetricHelp';
 import { useDraftDecision } from '@/features/recommendations/DraftDecisionContext';
@@ -31,6 +32,7 @@ import { cn } from '@/lib/utils';
 import { useLiveDraftSync } from './LiveDraftSyncProvider';
 import { describePausedAdvice, getPlayerPoolRows, type PositionFilter } from './player-pool-rows';
 import { DraftPlayerPoolRow, DraftPlayerRowPlaceholder, OPTIONAL_POOL_COLUMNS } from './DraftPlayerPoolRow';
+import { getRecommendationReason } from './recommendation-reason';
 import { POOL_ACTIVE_HINT_ID, usePoolKeyboard } from './usePoolKeyboard';
 import { useDraftSessionKey, useLandedPick, useLeavingPoolRow } from './usePickLanded';
 import { ProvisionalPickDialog } from './ProvisionalPickDialog';
@@ -102,7 +104,8 @@ const UNESTIMATED_AVAILABILITY: NextPickAvailability = { kind: 'unestimated' };
 /** Columns every pool shows, whatever the mode or width: Rank, Player, Proj, Value, Available next pick, Queue. */
 const FIXED_POOL_COLUMN_COUNT = 6;
 
-export function DraftPlayerPool({ onRevealRequest, heading, toolbarEnd }: {
+export function DraftPlayerPool({ onOpenAssistant, onRevealRequest, heading, toolbarEnd }: {
+  readonly onOpenAssistant: (target: AssistantNavigationTarget) => void;
   /** Opens the collapsed dock so the search shortcut can focus search. */
   readonly onRevealRequest?: () => void;
   /** Title shown at the start of the toolbar row (the split dock has no separate heading row). */
@@ -140,6 +143,12 @@ export function DraftPlayerPool({ onRevealRequest, heading, toolbarEnd }: {
     [config.rosterRequirements, config.totalRounds, myRoster]
   );
   const rankLabel = DECISION_LENS_LABELS[output.selectedLens];
+  // Filtering changes the first visible row, but never the active lens's pick.
+  const pick = recommendationsBlocked ? null : output.selected;
+  const recommendationBadge = React.useMemo(() => pick ? {
+    reason: getRecommendationReason(pick, output.selectedLens, output.decisionDivergenceFactor),
+    onExplain: () => { onOpenAssistant({ lens: 'why', selectedPlayerId: pick.playerId }); },
+  } : undefined, [pick, output.selectedLens, output.decisionDivergenceFactor, onOpenAssistant]);
   const orderLabel = recommendationsBlocked
     ? RANKING_LABELS.long
     : `${rankLabel} for recommended players, then ${RANKING_LABELS.long}`;
@@ -344,6 +353,7 @@ export function DraftPlayerPool({ onRevealRequest, heading, toolbarEnd }: {
                       rowIndex={virtualRow.index + 2}
                       rank={recommendation ? overall.rankByPlayerId.get(player.id) : player.ecrRank}
                       rankLabel={recommendation ? rankLabel : RANKING_LABELS.long}
+                      recommendationBadge={player.id === pick?.playerId ? recommendationBadge : undefined}
                       // The model's estimate for this pick (the recommendation's own, else the league-adjusted pool's),
                       // never the catalog's static figure; the final pick has no later pick to estimate.
                       availability={recommendation?.diagnostics
