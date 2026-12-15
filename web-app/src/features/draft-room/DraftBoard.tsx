@@ -4,7 +4,7 @@ import { type Player, type Position } from '@fantasy-draft/shared/league';
 import { createSlotSequence, type SlotRef } from '@fantasy-draft/shared/draft';
 import { type DraftType } from '@fantasy-draft/shared/sync';
 import * as React from 'react';
-import { useDraftSessionKey, useLandedPick } from './usePickLanded';
+import { PICK_LANDED_MS, useDraftSessionKey, useLandedPick } from './usePickLanded';
 import { ArrowDown, ArrowLeft, ArrowRight, Clock3, Focus, Grid3x3, Hourglass } from 'lucide-react';
 import { PlayerHeadshot } from '@/components/PlayerHeadshot';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
@@ -16,7 +16,7 @@ import { STICKY_ROUND_COLUMN_WIDTH } from './draft-board-scroll';
 import { boardPlayerName } from '@/lib/player-name';
 import { useBoardFollowLive } from './useBoardFollowLive';
 import { getDraftBoardCurrentView } from './draft-board-view';
-import { useTurnStartPulse } from './useTurnStartPulse';
+import { usePrefersReducedMotion } from '@/components/motion';
 
 /** Tailwind's sm breakpoint: below it the current-pick view shows only the teams around the live pick. */
 const WIDE_BOARD_QUERY = '(min-width: 40rem)';
@@ -102,13 +102,14 @@ function BoardShortName({ name, position, team }: { readonly name: string; reado
 function FilledPick({
   pick,
   player,
-  isSettling,
+  isLanding,
   compact,
   slot,
 }: {
   readonly pick: BoardPick;
   readonly player?: Player;
-  readonly isSettling: boolean;
+  /** The pick just landed in this session: its position colour wipes in once. */
+  readonly isLanding: boolean;
   readonly compact: boolean;
   readonly slot: SlotRef;
 }): React.ReactElement {
@@ -119,7 +120,7 @@ function FilledPick({
       compact && 'is-compact',
       pick.source === 'provisional' && 'is-provisional',
       pick.source === 'reserved' && 'is-keeper',
-      isSettling && 'draft-pick-confirmed'
+      isLanding && 'is-landing'
     )} data-position={pick.position}>
       <span className="board-pick-number">{slot.label}</span>
       <div data-pick-identity className="board-player-identity">
@@ -164,10 +165,9 @@ interface DraftGridProps {
   readonly boardRef: React.RefObject<HTMLDivElement | null>;
   readonly compact: boolean;
   readonly currentPick: number;
-  readonly currentPickMode: boolean;
   readonly draftType: DraftType;
   readonly latestPickNumber: number;
-  readonly settlingPickNumber: number | null;
+  readonly landingPickNumber: number | null;
   readonly myTeamIndex: number;
   readonly picksByNumber: ReadonlyMap<number, BoardPick>;
   readonly playersById: ReadonlyMap<string, Player>;
@@ -187,10 +187,9 @@ function DraftGrid({
   boardRef,
   compact,
   currentPick,
-  currentPickMode,
   draftType,
   latestPickNumber,
-  settlingPickNumber,
+  landingPickNumber,
   myTeamIndex,
   picksByNumber,
   playersById,
@@ -273,9 +272,6 @@ function DraftGrid({
                 aria-current={isActiveRound ? 'step' : undefined}
               >
                 <span>R{String(roundNumber)}</span>
-                {currentPickMode && isActiveRound ? (
-                  <span className="board-round-now">Now</span>
-                ) : null}
               </div>
               {teamIndices.map((teamIndex) => {
                 const slot = order.forTeamRound(teamIndex, roundNumber);
@@ -306,7 +302,7 @@ function DraftGrid({
                         pick={pick}
                         slot={slot}
                         player={playersById.get(pick.playerId)}
-                        isSettling={pickNumber === settlingPickNumber}
+                        isLanding={pickNumber === landingPickNumber}
                         compact={compact}
                       />
                     ) : (
@@ -395,12 +391,10 @@ export function DraftBoard({
   const { players } = usePlayerDataQuery();
   const config = useDraftState((state) => state.config);
   const currentPick = useDraftView((view) => view.currentPick);
-  const isMyTurn = useDraftView((view) => view.isMyTurn);
   const draftHistory = useDraftState((state) => state.draftHistory);
   const preloadedKeepers = useDraftState((state) => state.preloadedKeepers);
   const [mode, setMode] = React.useState<BoardMode>('current');
-  const turnIndicatorRef = React.useRef<HTMLSpanElement>(null);
-  const [settlingPickNumber, setSettlingPickNumber] = React.useState<number | null>(null);
+  const reduceMotion = usePrefersReducedMotion();
   const isWideBoard = useMediaQuery(WIDE_BOARD_QUERY);
   const currentBoardRef = React.useRef<HTMLDivElement>(null);
   const currentSlotRef = React.useRef<HTMLDivElement>(null);
@@ -412,9 +406,13 @@ export function DraftBoard({
     (latest, pick) => Math.max(latest, pick.pickNumber),
     0
   );
-  // Only a pick landing in this session flashes its cell: a history loaded from storage or a switch to another
-  // session raises the latest pick number too, and flashes nothing.
+  // Only a pick landing in this session animates its cell: a history loaded from storage or a switch to another
+  // session raises the latest pick number too, and animates nothing.
   const landedPick = useLandedPick(draftHistory, useDraftSessionKey());
+  // Derived during render, so the frame that first shows the pick already starts the wipe (an effect would paint the
+  // filled cell for a frame, then hide it). The class drops once the wipe is done.
+  const [finishedLanding, setFinishedLanding] = React.useState<typeof landedPick>(null);
+  const landingPickNumber = landedPick && landedPick !== finishedLanding && !reduceMotion ? landedPick.pickNumber : null;
   const currentView = getDraftBoardCurrentView({
     currentPick,
     myPickPosition: config.myPickPosition,
@@ -472,15 +470,9 @@ export function DraftBoard({
   );
 
   React.useEffect(() => {
-    if (!landedPick) {
-      setSettlingPickNumber(null);
-      return;
-    }
-    setSettlingPickNumber(landedPick.pickNumber);
-    // Just past the 200ms confirm highlight (index.css), so the class never cuts the animation short.
-    const timeout = window.setTimeout(() => {
-      setSettlingPickNumber(null);
-    }, 220);
+    if (!landedPick) return undefined;
+    // Just past the wipe (draft-board.css), so removing the class never cuts it short.
+    const timeout = window.setTimeout(() => { setFinishedLanding(landedPick); }, PICK_LANDED_MS + 20);
     return () => { window.clearTimeout(timeout); };
   }, [landedPick]);
 
@@ -498,8 +490,6 @@ export function DraftBoard({
   );
   // A keeper slot is filled automatically, so it is never the user's selection.
   const isKeeperOnClock = picksByNumber.get(currentPick)?.source === 'reserved';
-  const isYourTurn = !isKeeperOnClock && isMyTurn;
-  useTurnStartPulse(turnIndicatorRef, isYourTurn ? currentPick : null);
 
   const gridProps = {
     activeRound: currentView.activeRound,
@@ -507,7 +497,7 @@ export function DraftBoard({
     boardHeight,
     currentPick,
     latestPickNumber,
-    settlingPickNumber,
+    landingPickNumber,
     myTeamIndex,
     picksByNumber,
     playersById,
@@ -532,11 +522,12 @@ export function DraftBoard({
           {toolbarActions}
         </div>
         <div className="flex flex-wrap items-center justify-between gap-2 sm:justify-end">
-          {/* Not a live region: the header turn banner announces turn changes; this chip changes every pick. */}
-          <span ref={turnIndicatorRef} className={cn("board-current-pick", isYourTurn && "is-your-turn", currentPick > totalPicks && "is-complete")}><Clock3 size={14} aria-hidden="true" />
+          {/* Not a live region, and never yellow: the header turn banner and the board's on-the-clock cell are the
+              turn signal; this chip only names the pick. */}
+          <span className={cn("board-current-pick", currentPick > totalPicks && "is-complete")}><Clock3 size={14} aria-hidden="true" />
             {currentPick > totalPicks
               ? 'Complete'
-              : `${isYourTurn ? 'Your turn ·' : isKeeperOnClock ? 'Keeper ·' : 'Pick'} ${slotSequence.label(currentPick)}`}
+              : `${isKeeperOnClock ? 'Keeper ·' : 'Pick'} ${slotSequence.label(currentPick)}`}
           </span>
           {!followLive ? (
             <button type="button" className="board-jump-live" onClick={jumpToLive}>
@@ -563,7 +554,6 @@ export function DraftBoard({
           boardRef={currentBoardRef}
           activeSlotRef={currentSlotRef}
           teamIndices={isWideBoard ? allTeamIndices : currentView.mobileTeamIndices}
-          currentPickMode
           compact={!isWideBoard}
         />
       ) : (
@@ -572,7 +562,6 @@ export function DraftBoard({
           boardRef={fullBoardRef}
           activeSlotRef={fullSlotRef}
           teamIndices={allTeamIndices}
-          currentPickMode={false}
           compact={false}
         />
       )}

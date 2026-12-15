@@ -25,8 +25,10 @@ import { POOL_ACTIVE_HINT_ID, poolCellId, poolRowId } from './usePoolKeyboard';
 export const OPTIONAL_POOL_COLUMNS = ['pos', 'adp', 'bye', 'inj', 'vsadp'] as const;
 
 /** Draft button label and state for this row's pending or failed save. */
-function DraftButton({ player, canDraft, positionFull, status, onDraft }: {
+function DraftButton({ player, canDraft, positionFull, recommended, status, onDraft }: {
   readonly player: Player;
+  /** Only the recommended row keeps the primary (cyan) button: one cyan fill per view. */
+  readonly recommended: boolean;
   readonly canDraft: boolean;
   readonly positionFull: boolean;
   readonly status: DraftActionStatus['state'] | undefined;
@@ -35,7 +37,7 @@ function DraftButton({ player, canDraft, positionFull, status, onDraft }: {
   const errorId = `${poolRowId(player.id)}-draft-error`;
   return (
     <Button size="sm" className="draft-pill-action pointer-coarse:h-11" disabled={!canDraft || positionFull || status === 'pending'}
-      variant={status === 'failed' ? 'destructive' : 'default'}
+      variant={status === 'failed' ? 'destructive' : recommended ? 'default' : 'outline'}
       aria-busy={status === 'pending' || undefined}
       aria-describedby={status === 'failed' ? errorId : undefined}
       title={canDraft && positionFull ? `${player.position} limit reached` : undefined}
@@ -96,7 +98,7 @@ export const DraftPlayerPoolRow = React.memo(function DraftPlayerPoolRow({
     <div role="row" aria-rowindex={rowIndex} data-player-row data-active={isActive || undefined} id={poolRowId(player.id)} className="draft-pool-row draft-pool-columns">
       {showDraftAction ? (
         <div role="gridcell" className="draft-pool-action">
-          <DraftButton player={player} canDraft={canDraft} positionFull={positionFull} status={draftStatus?.state} onDraft={onDraft} />
+          <DraftButton player={player} canDraft={canDraft} positionFull={positionFull} recommended={recommendationBadge !== undefined} status={draftStatus?.state} onDraft={onDraft} />
           {draftStatus?.state === 'failed' ? <span id={`${poolRowId(player.id)}-draft-error`} role="alert" className="sr-only">{draftStatus.message}</span> : null}
         </div>
       ) : null}
