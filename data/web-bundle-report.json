@@ -1,194 +1,262 @@
 {
-  "generatedAt": "2026-12-15T22:22:09.098Z",
+  "generatedAt": "2026-09-26T17:26:38.847Z",
   "budgets": {
-    "jsGzipBytes": 450560,
-    "cssGzipBytes": 32768,
+    "jsGzipBytes": 393216,
+    "cssGzipBytes": 20480,
     "staticOutputBytes": 9437184
   },
   "totals": {
-    "jsGzipBytes": 358050,
-    "cssGzipBytes": 32058,
-    "staticOutputBytes": 4823115
+    "jsGzipBytes": 380123,
+    "cssGzipBytes": 19196,
+    "staticOutputBytes": 8574783
   },
   "prohibitedPaths": [],
   "passed": true,
   "assets": [
     {
-      "file": "App-Alsbi56T.css",
+      "file": "App-CwzyNr94.css",
       "type": "css",
-      "rawBytes": 43812,
-      "gzipBytes": 8368,
-      "brotliBytes": 7326
+      "rawBytes": 5622,
+      "gzipBytes": 1714,
+      "brotliBytes": 1453
     },
     {
-      "file": "App-CaihSn6L.js",
+      "file": "App-DDrID-Qo.js",
       "type": "js",
-      "rawBytes": 365597,
-      "gzipBytes": 111172,
-      "brotliBytes": 92018
+      "rawBytes": 257441,
+      "gzipBytes": 76782,
+      "brotliBytes": 64105
     },
     {
-      "file": "AssistantPage-BHX2n_ay.js",
+      "file": "AssistantPage-B95ov6vh.js",
       "type": "js",
-      "rawBytes": 58795,
-      "gzipBytes": 18223,
-      "brotliBytes": 16396
+      "rawBytes": 44921,
+      "gzipBytes": 12914,
+      "brotliBytes": 11434
     },
     {
-      "file": "AssistantPage-l6tGkhSb.css",
+      "file": "DraftGlossary-CSmsLBAZ.js",
+      "type": "js",
+      "rawBytes": 2812,
+      "gzipBytes": 1406,
+      "brotliBytes": 1124
+    },
+    {
+      "file": "DraftQueuePanel-Bfwb7jLn.js",
+      "type": "js",
+      "rawBytes": 2492,
+      "gzipBytes": 1171,
+      "brotliBytes": 1028
+    },
+    {
+      "file": "DraftRosterPanel-BYQ6nyNK.js",
+      "type": "js",
+      "rawBytes": 1896,
+      "gzipBytes": 837,
+      "brotliBytes": 744
+    },
+    {
+      "file": "DraftSuggestions-qKdXBKfk.js",
+      "type": "js",
+      "rawBytes": 2675,
+      "gzipBytes": 1156,
+      "brotliBytes": 1025
+    },
+    {
+      "file": "LeagueSetupDialog-JGV3inxU.js",
+      "type": "js",
+      "rawBytes": 5380,
+      "gzipBytes": 2058,
+      "brotliBytes": 1789
+    },
+    {
+      "file": "PlayerPointCharts-BDqxXbcA.js",
+      "type": "js",
+      "rawBytes": 7060,
+      "gzipBytes": 2957,
+      "brotliBytes": 2636
+    },
+    {
+      "file": "PositionalDepthChart-CrldpS3r.js",
+      "type": "js",
+      "rawBytes": 3441,
+      "gzipBytes": 1526,
+      "brotliBytes": 1330
+    },
+    {
+      "file": "ProviderIdentityBlockedNotice-C_MhYSIR.js",
+      "type": "js",
+      "rawBytes": 4319,
+      "gzipBytes": 1532,
+      "brotliBytes": 1333
+    },
+    {
+      "file": "RosterSettings-DyoKKcLC.js",
+      "type": "js",
+      "rawBytes": 2694,
+      "gzipBytes": 1065,
+      "brotliBytes": 926
+    },
+    {
+      "file": "SidePanelPage-DNwFlcyr.js",
+      "type": "js",
+      "rawBytes": 26629,
+      "gzipBytes": 7327,
+      "brotliBytes": 6533
+    },
+    {
+      "file": "index-BcbvqsCx.js",
+      "type": "js",
+      "rawBytes": 416931,
+      "gzipBytes": 133720,
+      "brotliBytes": 116855
+    },
+    {
+      "file": "index-BlEieuWW.css",
       "type": "css",
-      "rawBytes": 8202,
-      "gzipBytes": 1991,
-      "brotliBytes": 1694
+      "rawBytes": 102337,
+      "gzipBytes": 17482,
+      "brotliBytes": 14317
     },
     {
-      "file": "DraftGlossary-BAqG6bGF.js",
+      "file": "motion-features-DiPTNITW.js",
       "type": "js",
-      "rawBytes": 3081,
-      "gzipBytes": 1337,
-      "brotliBytes": 1065
+      "rawBytes": 85736,
+      "gzipBytes": 28158,
+      "brotliBytes": 25343
     },
     {
-      "file": "LeagueSetupDialog-DhTEJHEE.js",
+      "file": "tooltip-styles-BaTUN9oj.js",
       "type": "js",
-      "rawBytes": 6506,
-      "gzipBytes": 2408,
-      "brotliBytes": 2096
-    },
-    {
-      "file": "RosterSettings-AHXy1S6z.js",
-      "type": "js",
-      "rawBytes": 3020,
-      "gzipBytes": 1098,
-      "brotliBytes": 952
-    },
-    {
-      "file": "SidePanelPage-BvXZdblA.js",
-      "type": "js",
-      "rawBytes": 27087,
-      "gzipBytes": 8012,
-      "brotliBytes": 7190
-    },
-    {
-      "file": "activation-entry-UunSOHJo.js",
-      "type": "js",
-      "rawBytes": 73848,
-      "gzipBytes": 21654,
-      "brotliBytes": 19445
-    },
-    {
-      "file": "assistant-position-rankings-B0LGFOeU.js",
-      "type": "js",
-      "rawBytes": 20981,
-      "gzipBytes": 6968,
-      "brotliBytes": 6193
-    },
-    {
-      "file": "connection-hints-CnBxHEzw.js",
-      "type": "js",
-      "rawBytes": 5667,
-      "gzipBytes": 2165,
-      "brotliBytes": 1923
-    },
-    {
-      "file": "index-CHa7mAUw.js",
-      "type": "js",
-      "rawBytes": 576022,
-      "gzipBytes": 180366,
-      "brotliBytes": 155614
-    },
-    {
-      "file": "index-CRIoeeLO.css",
-      "type": "css",
-      "rawBytes": 122481,
-      "gzipBytes": 21699,
-      "brotliBytes": 18210
-    },
-    {
-      "file": "indexed-db-D_epR34-.js",
-      "type": "js",
-      "rawBytes": 6321,
-      "gzipBytes": 2560,
-      "brotliBytes": 2259
-    },
-    {
-      "file": "rolldown-runtime-Dl_DZoUm.js",
-      "type": "js",
-      "rawBytes": 590,
-      "gzipBytes": 357,
-      "brotliBytes": 318
-    },
-    {
-      "file": "storage-sharing-CKr7ivGR.js",
-      "type": "js",
-      "rawBytes": 4012,
-      "gzipBytes": 1730,
-      "brotliBytes": 1455
+      "rawBytes": 366941,
+      "gzipBytes": 107514,
+      "brotliBytes": 89958
     }
   ],
   "largestStaticFiles": [
     {
-      "path": "assets/index-CHa7mAUw.js.map",
-      "bytes": 899855
+      "path": "assets/tooltip-styles-BaTUN9oj.js.map",
+      "bytes": 1997430
+    },
+    {
+      "path": "assets/index-BcbvqsCx.js.map",
+      "bytes": 1632593
+    },
+    {
+      "path": "assets/App-DDrID-Qo.js.map",
+      "bytes": 944174
     },
     {
       "path": "data/predictions.json",
-      "bytes": 644065
-    },
-    {
-      "path": "assets/index-CHa7mAUw.js",
-      "bytes": 576022
-    },
-    {
-      "path": "assets/App-CaihSn6L.js.map",
-      "bytes": 462130
+      "bytes": 623213
     },
     {
       "path": "data/fantasypros-snapshot.json",
-      "bytes": 409620
+      "bytes": 545540
     },
     {
-      "path": "assets/App-CaihSn6L.js",
-      "bytes": 365597
+      "path": "assets/motion-features-DiPTNITW.js.map",
+      "bytes": 473163
+    },
+    {
+      "path": "assets/index-BcbvqsCx.js",
+      "bytes": 416931
+    },
+    {
+      "path": "assets/tooltip-styles-BaTUN9oj.js",
+      "bytes": 366941
+    },
+    {
+      "path": "assets/App-DDrID-Qo.js",
+      "bytes": 257441
     },
     {
       "path": "data/player-identity.json",
-      "bytes": 245750
+      "bytes": 235114
     },
     {
       "path": "data/sleeper-adp.json",
-      "bytes": 231641
+      "bytes": 232200
     },
     {
-      "path": "assets/index-CRIoeeLO.css",
-      "bytes": 122481
+      "path": "assets/AssistantPage-B95ov6vh.js.map",
+      "bytes": 119186
     },
     {
-      "path": "assets/activation-entry-UunSOHJo.js.map",
-      "bytes": 103252
+      "path": "assets/index-BlEieuWW.css",
+      "bytes": 102337
     },
     {
-      "path": "assets/AssistantPage-BHX2n_ay.js.map",
-      "bytes": 80355
+      "path": "assets/motion-features-DiPTNITW.js",
+      "bytes": 85736
     },
     {
-      "path": "assets/activation-entry-UunSOHJo.js",
-      "bytes": 73848
-    },
-    {
-      "path": "assets/AssistantPage-BHX2n_ay.js",
-      "bytes": 58795
-    },
-    {
-      "path": "data/contracts.json",
-      "bytes": 54104
-    },
-    {
-      "path": "assets/App-Alsbi56T.css",
-      "bytes": 43812
+      "path": "assets/SidePanelPage-DNwFlcyr.js.map",
+      "bytes": 71218
     }
   ],
-  "estimatedSourceComposition": [],
+  "estimatedSourceComposition": [
+    {
+      "source": "recharts",
+      "sourceBytes": 786179
+    },
+    {
+      "source": "application",
+      "sourceBytes": 777687
+    },
+    {
+      "source": "motion-dom",
+      "sourceBytes": 356797
+    },
+    {
+      "source": "framer-motion",
+      "sourceBytes": 139372
+    },
+    {
+      "source": "react-dom",
+      "sourceBytes": 133667
+    },
+    {
+      "source": "immer",
+      "sourceBytes": 101805
+    },
+    {
+      "source": "@reduxjs/toolkit",
+      "sourceBytes": 80294
+    },
+    {
+      "source": "@tanstack/query-core",
+      "sourceBytes": 76900
+    },
+    {
+      "source": "tailwind-merge",
+      "sourceBytes": 74233
+    },
+    {
+      "source": "es-toolkit",
+      "sourceBytes": 73536
+    },
+    {
+      "source": "sonner",
+      "sourceBytes": 69795
+    },
+    {
+      "source": "decimal.js-light",
+      "sourceBytes": 49610
+    },
+    {
+      "source": "@tanstack/virtual-core",
+      "sourceBytes": 49383
+    },
+    {
+      "source": "react-redux",
+      "sourceBytes": 37526
+    },
+    {
+      "source": "@floating-ui/core",
+      "sourceBytes": 36290
+    }
+  ],
   "notes": [
     "Source composition is an unminified source-map estimate; use it for direction, not transfer-size accounting.",
     "Source-map files are excluded from transfer budgets.",
