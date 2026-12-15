@@ -59,7 +59,7 @@ describe('the compact decision explanation, per Decision Lens', () => {
 
   it('gives a Ranked Fit pick the one-line Ranked Fit rule, leaving Best Pick timing to Can I wait?', () => {
     const explanation = getCompactDecisionExplanation(timedPick, 'ranked-fit');
-    expect(explanation).toBe('Fits my roster: the highest-ranked player who still fits your lineup.');
+    expect(explanation).toBe('Fits my roster: top-ranked who fits your lineup.');
     expect(explanation).not.toMatch(/If you wait|moved this pick/);
   });
 
@@ -79,7 +79,7 @@ describe('the compact decision explanation, per Decision Lens', () => {
 
   it('leads a Ranked Fit final pick with the Ranked Fit rule and says timing does not apply', () => {
     const explanation = getCompactDecisionExplanation(finalPick, 'ranked-fit');
-    expect(explanation).toBe('Fits my roster: the highest-ranked player who still fits your lineup. This is your last pick, so timing does not apply.');
+    expect(explanation).toBe('Fits my roster: top-ranked who fits your lineup. This is your last pick, so timing does not apply.');
     expect(explanation).not.toMatch(/most value|If you wait|moved this pick/);
   });
 

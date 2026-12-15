@@ -1,14 +1,14 @@
 {
-  "generatedAt": "2026-12-15T22:12:03.119Z",
+  "generatedAt": "2026-12-15T22:22:09.098Z",
   "budgets": {
     "jsGzipBytes": 450560,
     "cssGzipBytes": 32768,
     "staticOutputBytes": 9437184
   },
   "totals": {
-    "jsGzipBytes": 358061,
+    "jsGzipBytes": 358050,
     "cssGzipBytes": 32058,
-    "staticOutputBytes": 4823136
+    "staticOutputBytes": 4823115
   },
   "prohibitedPaths": [],
   "passed": true,
@@ -21,18 +21,18 @@
       "brotliBytes": 7326
     },
     {
-      "file": "App-B-FfpJop.js",
+      "file": "App-CaihSn6L.js",
       "type": "js",
       "rawBytes": 365597,
-      "gzipBytes": 111169,
-      "brotliBytes": 92023
+      "gzipBytes": 111172,
+      "brotliBytes": 92018
     },
     {
-      "file": "AssistantPage-DFNbqYeU.js",
+      "file": "AssistantPage-BHX2n_ay.js",
       "type": "js",
       "rawBytes": 58795,
-      "gzipBytes": 18226,
-      "brotliBytes": 16379
+      "gzipBytes": 18223,
+      "brotliBytes": 16396
     },
     {
       "file": "AssistantPage-l6tGkhSb.css",
@@ -42,53 +42,60 @@
       "brotliBytes": 1694
     },
     {
-      "file": "DraftGlossary-BKRlv3_h.js",
+      "file": "DraftGlossary-BAqG6bGF.js",
       "type": "js",
       "rawBytes": 3081,
-      "gzipBytes": 1336,
-      "brotliBytes": 1067
+      "gzipBytes": 1337,
+      "brotliBytes": 1065
     },
     {
-      "file": "LeagueSetupDialog-739DTfRs.js",
+      "file": "LeagueSetupDialog-DhTEJHEE.js",
       "type": "js",
       "rawBytes": 6506,
       "gzipBytes": 2408,
-      "brotliBytes": 2091
+      "brotliBytes": 2096
     },
     {
-      "file": "RosterSettings-z7qkL1h4.js",
+      "file": "RosterSettings-AHXy1S6z.js",
       "type": "js",
       "rawBytes": 3020,
-      "gzipBytes": 1097,
-      "brotliBytes": 950
+      "gzipBytes": 1098,
+      "brotliBytes": 952
     },
     {
-      "file": "SidePanelPage-Dn0OE3Ch.js",
+      "file": "SidePanelPage-BvXZdblA.js",
       "type": "js",
-      "rawBytes": 27108,
-      "gzipBytes": 8020,
-      "brotliBytes": 7208
+      "rawBytes": 27087,
+      "gzipBytes": 8012,
+      "brotliBytes": 7190
     },
     {
-      "file": "activation-entry-C718b1aX.js",
+      "file": "activation-entry-UunSOHJo.js",
       "type": "js",
       "rawBytes": 73848,
-      "gzipBytes": 21657,
-      "brotliBytes": 19450
+      "gzipBytes": 21654,
+      "brotliBytes": 19445
     },
     {
-      "file": "assistant-position-rankings-pTuDt8hY.js",
+      "file": "assistant-position-rankings-B0LGFOeU.js",
       "type": "js",
       "rawBytes": 20981,
-      "gzipBytes": 6966,
+      "gzipBytes": 6968,
       "brotliBytes": 6193
     },
     {
-      "file": "connection-hints-CZ9Hdv9X.js",
+      "file": "connection-hints-CnBxHEzw.js",
       "type": "js",
       "rawBytes": 5667,
-      "gzipBytes": 2167,
-      "brotliBytes": 1919
+      "gzipBytes": 2165,
+      "brotliBytes": 1923
+    },
+    {
+      "file": "index-CHa7mAUw.js",
+      "type": "js",
+      "rawBytes": 576022,
+      "gzipBytes": 180366,
+      "brotliBytes": 155614
     },
     {
       "file": "index-CRIoeeLO.css",
@@ -96,13 +103,6 @@
       "rawBytes": 122481,
       "gzipBytes": 21699,
       "brotliBytes": 18210
-    },
-    {
-      "file": "index-DjEz4htu.js",
-      "type": "js",
-      "rawBytes": 576022,
-      "gzipBytes": 180368,
-      "brotliBytes": 155638
     },
     {
       "file": "indexed-db-D_epR34-.js",
@@ -128,7 +128,7 @@
   ],
   "largestStaticFiles": [
     {
-      "path": "assets/index-DjEz4htu.js.map",
+      "path": "assets/index-CHa7mAUw.js.map",
       "bytes": 899855
     },
     {
@@ -136,11 +136,11 @@
       "bytes": 644065
     },
     {
-      "path": "assets/index-DjEz4htu.js",
+      "path": "assets/index-CHa7mAUw.js",
       "bytes": 576022
     },
     {
-      "path": "assets/App-B-FfpJop.js.map",
+      "path": "assets/App-CaihSn6L.js.map",
       "bytes": 462130
     },
     {
@@ -148,7 +148,7 @@
       "bytes": 409620
     },
     {
-      "path": "assets/App-B-FfpJop.js",
+      "path": "assets/App-CaihSn6L.js",
       "bytes": 365597
     },
     {
@@ -164,19 +164,19 @@
       "bytes": 122481
     },
     {
-      "path": "assets/activation-entry-C718b1aX.js.map",
+      "path": "assets/activation-entry-UunSOHJo.js.map",
       "bytes": 103252
     },
     {
-      "path": "assets/AssistantPage-DFNbqYeU.js.map",
+      "path": "assets/AssistantPage-BHX2n_ay.js.map",
       "bytes": 80355
     },
     {
-      "path": "assets/activation-entry-C718b1aX.js",
+      "path": "assets/activation-entry-UunSOHJo.js",
       "bytes": 73848
     },
     {
-      "path": "assets/AssistantPage-DFNbqYeU.js",
+      "path": "assets/AssistantPage-BHX2n_ay.js",
       "bytes": 58795
     },
     {

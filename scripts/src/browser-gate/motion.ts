@@ -337,9 +337,8 @@ export async function recordMotions(browser: Browser, reducedMotion: 'reduce' | 
     await page.getByRole('button', { name: 'Assistant', exact: true }).first().click();
     await page.locator('.suggestion-list .suggestion-row').nth(1).waitFor({ timeout: 20_000 });
     await page.locator('.suggestion-list .suggestion-row').nth(1).locator('[data-suggestion-select]').click();
-    // A card's Full reasoning opens the Why tab with the reasoning expanded; closing it turns the chevron.
-    await page.locator('.suggestion-list .suggestion-row').first().locator('.suggestion-reason-toggle').click();
-    await page.locator('.rec-side .rec-details[open] > summary').click();
+    // The analysis's Full reasoning: opening it turns the chevron.
+    await page.locator('.rec-side details[data-full-reasoning] > summary').click();
     // Position tiers: a tier row opens the analysis drawer, which slides in with motion and only fades without.
     await page.getByRole('tab', { name: 'Position tiers' }).click();
     await page.locator('.rec-tier-columns').waitFor({ timeout: 20_000 });

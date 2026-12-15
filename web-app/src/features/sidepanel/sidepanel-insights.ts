@@ -20,7 +20,7 @@ export function getMissingSurvivalText(recommendation: Recommendation | undefine
 }
 /** One-line forms of the full lens ordering sentences (getDecisionLensOrderSentence), for the compact hero. */
 const COMPACT_LENS_RULES: Readonly<Record<Exclude<DecisionLens, 'best-pick'>, string>> = {
-  'ranked-fit': 'Fits my roster: the highest-ranked player who still fits your lineup.',
+  'ranked-fit': 'Fits my roster: top-ranked who fits your lineup.',
   'best-player': 'Best overall: the rankings alone.',
 };
 

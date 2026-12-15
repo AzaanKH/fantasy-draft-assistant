@@ -58,7 +58,7 @@ export async function checkAssistantGlance(browser: Browser, viewport: { readonl
         // The paused mock is on the clock: the app's own on-clock banner, then the pick and the next turn.
         need('on-the-clock banner', call?.querySelector('.draft-turn-banner[data-state="on-clock"]'), /on the clock/i);
         need('next turn', call?.querySelector('[data-next-turn]'), /^Next turn in \d+ picks? \(\d+\.\d+\)$/);
-        const lens = call?.querySelector('[role="group"][aria-label="Decision lens"]');
+        const lens = call?.querySelector('[role="group"][aria-label="Recommend by"]');
         need('lens toggle', lens);
         if (lens && lens.querySelectorAll('button[aria-pressed="true"]').length !== 1) missing.push('hero lens toggle has no single selected lens');
         need('call', call?.querySelector('h1'), /^Draft \S/);
@@ -67,8 +67,8 @@ export async function checkAssistantGlance(browser: Browser, viewport: { readonl
         const companion = call?.querySelector('[data-provider-instruction]');
         if (companion) need('provider instruction', companion, /^Make the pick in /);
         else need('primary action', call?.querySelector('.call-actions .rec-action'), /^(Draft \S|Record pick)/);
-        need('second action', call?.querySelector('.call-secondary'), /(picks \S|Compare options)/);
-        need('gone-by figure', call?.querySelector('.call-stat'), /^\d{1,3}%gone by \d+\.\d+$/);
+        need('second action', call?.querySelector('.call-secondary'), /(: \S|Compare options)/);
+        need('availability figure', call?.querySelector('.call-stat'), /^\d{1,3}%available at \d+\.\d+$/);
         const nextTurns = [...document.querySelectorAll('[data-next-turn]')].filter(shown).map((element) => (element.textContent ?? '').trim());
         return { missing, nextTurns, scrolled: window.scrollY };
       });
@@ -97,27 +97,28 @@ export async function checkAssistantGlance(browser: Browser, viewport: { readonl
           const text = (element.textContent ?? '').trim();
           if (pattern && !pattern.test(text)) missing.push(`${name} ("${text.slice(0, 60)}")`);
         };
+        // The call holds #1, so the list's first row is the #2 pick.
         const cards = [...document.querySelectorAll('.suggestion-list .suggestion-row')];
-        const leader = cards[0];
-        // The leader: name, position/team, verdict, "at <pick>" availability and the legal primary action.
-        need('leader name', leader?.querySelector('h3'));
-        need('leader position and team', leader?.querySelector('.suggestion-meta'), /^[A-Z]{1,3}\d* · [A-Z]{2,3}/);
-        need('leader verdict chip', leader?.querySelector('.suggestion-verdict'), /Take now|Can wait|Likely available/);
-        need('leader availability %', leader?.querySelector('[data-card-availability] strong'), /^\d{1,3}%$/);
-        need('leader availability pick', leader?.querySelector('[data-card-availability] span'), /^available at \d+\.\d+$/);
+        const first = cards[0];
+        // The first option: name, position/team, verdict, "at <pick>" availability and the legal action.
+        need('first option name', first?.querySelector('h3'));
+        need('first option position and team', first?.querySelector('.suggestion-meta'), /^[A-Z]{1,3}\d* · [A-Z]{2,3}/);
+        need('first option verdict chip', first?.querySelector('.suggestion-verdict'), /Take now|Can wait|Likely available/);
+        need('first option availability %', first?.querySelector('[data-card-availability] strong'), /^\d{1,3}%$/);
+        need('first option availability pick', first?.querySelector('[data-card-availability] span'), /^available at \d+\.\d+$/);
         // Companion mode makes picks in the provider's room: its instruction stands in for the action.
         const companion = document.querySelector('.rec-side [data-provider-instruction]');
         if (companion) need('provider instruction', companion, /^Make the pick in /);
-        else need('leader primary action', leader?.querySelector('[data-suggestion-action] button'), /^(Draft|Record pick)$/);
-        // Cards 2-4: the %, and a verdict chip only when it differs from the leader's (a chip all four repeat says nothing).
-        const leaderVerdict = (leader?.querySelector('.suggestion-verdict [aria-hidden="true"]')?.textContent ?? '').trim();
+        else need('first option action', first?.querySelector('[data-suggestion-action] button'), /^(Draft|Record pick)$/);
+        // The other rows: the %, and a verdict chip only when it differs from the first row's (a chip every row repeats says nothing).
+        const firstVerdict = (first?.querySelector('.suggestion-verdict [aria-hidden="true"]')?.textContent ?? '').trim();
         cards.slice(1, cardCount).forEach((card, index) => {
           const verdict = card.querySelector('.suggestion-verdict');
           if (verdict) {
-            need(`card ${String(index + 2)} verdict`, verdict, /Take now|Can wait|Likely available/);
-            if ((verdict.querySelector('[aria-hidden="true"]')?.textContent ?? '').trim() === leaderVerdict) missing.push(`card ${String(index + 2)} repeats the leader's verdict ("${leaderVerdict}")`);
+            need(`row ${String(index + 2)} verdict`, verdict, /Take now|Can wait|Likely available/);
+            if ((verdict.querySelector('[aria-hidden="true"]')?.textContent ?? '').trim() === firstVerdict) missing.push(`row ${String(index + 2)} repeats the first row's verdict ("${firstVerdict}")`);
           }
-          need(`card ${String(index + 2)} %`, card.querySelector('[data-card-availability] strong'), /^\d{1,3}%$/);
+          need(`row ${String(index + 2)} %`, card.querySelector('[data-card-availability] strong'), /^\d{1,3}%$/);
         });
         // The analysis: verdict and a one-line reason, the waiting cost with its unit, the fallback name and points, and fit.
         const analysis = document.querySelector('.rec-side > .rec-analysis');
