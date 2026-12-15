@@ -818,6 +818,16 @@ describe('Assistant decision hero', () => {
     expect(hero().querySelector('[role="group"][aria-label="Recommend by"]')).not.toBeNull();
   });
 
+  it('frames availability one way: never "gone by", on the call, the rows or the analysis', () => {
+    renderPage('mock');
+    // The analysis's verdict states the same fact as "may not last", with no new number.
+    expect(analysisPanel().textContent).toContain('May not last to 2.12.');
+    click(labelled('View analysis for Receiver 3'));
+    click(button('Position tiers'));
+    click(button('Suggestions'));
+    expect(document.body.textContent).not.toMatch(/gone by/i);
+  });
+
   it('keeps the recommendation fixed while viewing another player and comparing the pair', () => {
     renderPage('mock');
     expect(hero().textContent).toContain('Assistant Recommendation');

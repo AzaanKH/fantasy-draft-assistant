@@ -76,7 +76,7 @@ export function getAnswerHeadline({ name, verdict, onClock, explainsComparison }
   return `${name} is the best current option.`;
 }
 
-/** "Can I wait?" answered from the shared verdict: "No. Likely gone by 2.08." */
+/** "Can I wait?" answered from the shared verdict: "No. Unlikely to last to 2.08." */
 export function getWaitAnswer(verdict: TakeOrWaitVerdict | null, finalPick: boolean): string {
   if (finalPick) return 'This is your final pick, so there is nothing to wait for.';
   if (!verdict) return 'There is no estimate yet of whether he lasts to your next pick.';

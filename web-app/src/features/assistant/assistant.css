@@ -81,7 +81,8 @@
 /* Wraps only when its three labels cannot share a row (a large font size on a phone). */
 .rec-lens { display: inline-flex; flex-wrap: wrap; max-width: 100%; padding: 2px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface-inset); }
 .rec-lens button { min-height: 34px; padding: 0 12px; border-radius: var(--radius-xs); color: var(--color-muted-foreground); font-size: var(--text-sm); font-weight: 600; }
-.rec-lens button[aria-pressed=true] { background: var(--color-primary); color: var(--color-primary-foreground); box-shadow: var(--shadow-raised); }
+/* A tint and cyan text, never a fill: the call's Draft is the view's one cyan fill. Text contrast is 10:1 dark, 5.8:1 light. */
+.rec-lens button[aria-pressed=true] { background: var(--color-primary-subtle); color: var(--color-primary); }
 
 .rec-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
 /* Components inside size to the main column, which the side column narrows, rather than to the viewport. */
@@ -323,6 +324,9 @@
 
 @media (max-width: 520px) {
   .rec-candidate-head, .rec-candidate { grid-template-columns: 24px minmax(0, 1fr) 44px 64px 36px; gap: 6px; }
+  /* A name wraps whole (the meta drops below it) instead of cutting mid-word. */
+  .rec-candidate-identity { flex-wrap: wrap; }
+  .rec-candidate-name { min-width: 0; overflow-wrap: break-word; white-space: normal; }
   .rec-sort { margin-left: 0; }
 }
 @media (prefers-reduced-motion: reduce) {

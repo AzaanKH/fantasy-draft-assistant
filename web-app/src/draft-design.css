@@ -654,6 +654,8 @@ button.suggestion-shortcut-hint:focus-visible { outline: 2px solid var(--color-r
   .suggestion-select { overflow: visible; white-space: normal; }
   .suggestion-row .suggestion-signals { flex-wrap: wrap; height: auto; row-gap: 4px; }
   .suggestion-row .suggestion-signals > .suggestion-reason { flex: 1 1 10rem; }
+  /* The line wraps to two lines before it cuts. */
+  .suggestion-row .suggestion-reason > p:first-child { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; }
   .suggestion-row > .suggestion-confidence { flex-flow: row wrap; align-items: baseline; justify-self: start; column-gap: 6px; text-align: left; }
 }
 /* At a large font size a phone's card cannot hold the figure and the actions on one line either, so each takes its

@@ -51,8 +51,8 @@ describe('getTakeOrWaitVerdict', () => {
   const cheap = { costOfWaiting: 1.2 };
   it('says Take now when the player is unlikely to last, and Can wait when they likely will, never with the %', () => {
     expect(getTakeOrWaitVerdict({ survival: 0.19, nextPickLabel: '2.08', tierEnds: false, ...cheap }))
-      .toEqual({ kind: 'take-now', label: 'Take now', reason: 'likely gone by 2.08' });
-    expect(getTakeOrWaitVerdict({ survival: 0.42, nextPickLabel: '2.08', tierEnds: false, ...cheap })?.reason).toBe('may be gone by 2.08');
+      .toEqual({ kind: 'take-now', label: 'Take now', reason: 'unlikely to last to 2.08' });
+    expect(getTakeOrWaitVerdict({ survival: 0.42, nextPickLabel: '2.08', tierEnds: false, ...cheap })?.reason).toBe('may not last to 2.08');
     expect(getTakeOrWaitVerdict({ survival: 0.7, nextPickLabel: '2.08', tierEnds: false, ...cheap }))
       .toEqual({ kind: 'can-wait', label: 'Can wait', reason: 'likely still there at 2.08, and waiting costs little' });
   });

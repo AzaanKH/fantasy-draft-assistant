@@ -20,7 +20,7 @@ describe('the side panel answer, from the shared verdict', () => {
   });
 
   it('answers Can I wait? in the verdict\'s words', () => {
-    expect(getWaitAnswer(verdict(0.2), false)).toBe('No. Likely gone by 2.08.');
+    expect(getWaitAnswer(verdict(0.2), false)).toBe('No. Unlikely to last to 2.08.');
     expect(getWaitAnswer(verdict(0.9, 0), false)).toBe('Yes. Likely still there at 2.08, and waiting costs little.');
     expect(getWaitAnswer(verdict(0.9, 40), false)).toBe('Probably. Likely still there at 2.08, but waiting has a real cost.');
     expect(getWaitAnswer(null, true)).toMatch(/final pick/);
