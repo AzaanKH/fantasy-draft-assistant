@@ -93,8 +93,8 @@ function getRecommendationChangeAnswer(
   const positionPlace = positionRank === undefined ? '.' : `; #${String(positionRank)} at ${recommendation.position}.`;
   if (lens === 'ranked-fit') {
     return isTopPick
-      ? 'The best-ranked player who keeps a legal roster possible.'
-      : `Ranked behind the players ahead of him who keep a legal roster possible${positionPlace}`;
+      ? 'The highest-ranked player who still fits your roster.'
+      : `Ranked behind the players ahead of him who still fit your roster${positionPlace}`;
   }
   if (lens === 'best-player') {
     return isTopPick ? 'The best-ranked available player.' : `Ranked behind the players ahead of him in the rankings${positionPlace}`;
@@ -102,7 +102,7 @@ function getRecommendationChangeAnswer(
   const factors = recommendation.decisionFactors;
   const unchanged = isTopPick
     ? 'Follows the rankings; roster and timing did not move anyone ahead.'
-    : `Roster and timing did not lift this player above the Best Pick${positionPlace}`;
+    : `Roster and timing did not lift this player above the best-value pick${positionPlace}`;
   if (!factors) return unchanged;
 
   if (factors.conservativeBoundary.feasibilityException) {

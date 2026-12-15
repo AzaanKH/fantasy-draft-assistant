@@ -180,8 +180,6 @@ export function AssistantPage({
   });
   const { select: handleSelectPlayer, explain } = subject;
   const selectSuggestion = React.useCallback((playerId: string) => { handleSelectPlayer(playerId, 'card'); }, [handleSelectPlayer]);
-  /** A card's "Full reasoning": the Why tab, with the reasoning open, beside the cards. */
-  const explainPlayer = React.useCallback((playerId: string) => { explain(playerId, { expand: true, reveal: false }); }, [explain]);
   const openTierDrawer = tierDrawer.open;
   const openTierAnalysis = React.useCallback((playerId: string, origin: HTMLElement) => {
     openTierDrawer(origin);
@@ -255,7 +253,8 @@ export function AssistantPage({
       onViewPlayer={handleSelectPlayer}
       onComparisonPlayerChange={subject.setComparisonPlayerId}
       onQueue={togglePlayerQueued}
-      draft={{ mode, provider: liveSync.connection?.provider ?? null, nextPickLabel, quietAction: view === 'tiers' ? topSuggestion !== undefined : !deferredSearch }}
+      // The call holds the page's one filled action whenever there is a pick to call.
+      draft={{ mode, provider: liveSync.connection?.provider ?? null, nextPickLabel, quietAction: topSuggestion !== undefined }}
       decision={overall}
       playerById={playerById}
       needs={needs}
@@ -319,7 +318,6 @@ export function AssistantPage({
               variant="assistant"
               selectedPlayerId={subject.viewedPlayerId}
               onSelect={selectSuggestion}
-              onExplain={explainPlayer}
             />
           )}
 

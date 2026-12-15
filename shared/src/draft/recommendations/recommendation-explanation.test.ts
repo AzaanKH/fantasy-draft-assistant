@@ -60,7 +60,7 @@ describe('getRecommendationExplanation', () => {
 
     expect(explanation).toMatch(/Depth adds 4\.0/);
     expect(explanation).toMatch(/0 RB reserves against a target of 2/);
-    expect(explanation).toMatch(/changed Best Pick/);
+    expect(explanation).toMatch(/changed Best value/);
   });
 
   it('names the policy factors and the legal-roster exception from the decision output', () => {
@@ -91,7 +91,7 @@ describe('getRecommendationExplanation', () => {
 
     expect(explanation).toMatch(/adds 4\.0 with 1 left in RB Tier 1/);
     expect(explanation).toMatch(/40\.0 point drop/);
-    expect(explanation).toMatch(/changed Best Pick/);
+    expect(explanation).toMatch(/changed Best value/);
   });
 
   it('names the next-pick window, expected fallback, and timing override', () => {
@@ -109,7 +109,7 @@ describe('getRecommendationExplanation', () => {
 
     expect(explanation).toMatch(/5%.*2\.03/);
     expect(explanation).toMatch(/Fallback RB/);
-    expect(explanation).toMatch(/changed Best Pick/);
+    expect(explanation).toMatch(/changed Best value/);
   });
 
   it('explains a Ranked Fit rank by the rankings and labels attached factors as Best Pick analysis', () => {
@@ -124,9 +124,9 @@ describe('getRecommendationExplanation', () => {
     });
     const explanation = getRecommendationExplanation(withFactors, undefined, 'ranked-fit');
 
-    expect(explanation).toMatch(/^Ranked Fit orders the players who keep a legal roster possible by the rankings alone\. Test Player is #3 in the rankings\. Best Pick analysis, which does not change this order:/);
-    expect(explanation).toMatch(/value adds 2\.5 to his Best Pick score/);
-    expect(explanation).toMatch(/adds 2\.1 to his Best Pick score/);
+    expect(explanation).toMatch(/^Fits my roster orders the players who keep a legal roster possible by the rankings alone\. Test Player is #3 in the rankings\. Best value analysis, which does not change this order:/);
+    expect(explanation).toMatch(/value adds 2\.5 to his Best value score/);
+    expect(explanation).toMatch(/adds 2\.1 to his Best value score/);
     expect(explanation).not.toMatch(/to his score|taking him now|roster fillable/);
     // Best Pick keeps its own wording.
     expect(getRecommendationExplanation(withFactors)).toMatch(/value adds 2\.5 to his score/);
@@ -139,8 +139,8 @@ describe('getRecommendationExplanation', () => {
       'best-player',
     );
 
-    expect(explanation).toMatch(/^Best Player follows the rankings alone\. Test Player is one of 2 players remaining in WR Tier 1/);
-    expect(explanation).not.toMatch(/changed Best Pick|moved/);
+    expect(explanation).toMatch(/^Best overall follows the rankings alone\. Test Player is one of 2 players remaining in WR Tier 1/);
+    expect(explanation).not.toMatch(/changed Best value|moved/);
     // Best Pick's diagnostics-only wording is unchanged.
     expect(getRecommendationExplanation(recommendation('WR', 1, 300, undefined, {}))).toMatch(/^Test Player is /);
   });

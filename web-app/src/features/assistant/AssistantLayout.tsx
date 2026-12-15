@@ -8,7 +8,6 @@ import { DraftTurnBanner } from '@/features/draft-room/DraftTurnBanner';
 import { SuggestionListPlaceholder } from '@/features/draft-room/DraftSuggestions';
 import { SuggestionShortcutHint } from '@/features/draft-room/SuggestionShortcutHint';
 // data-suggestion-keys on each Assistant <main>: SUGGESTION_KEYS_ATTRIBUTE, so 1-4 act only on cards on screen.
-import { RANKING_LABELS } from '@/lib/demo-mode';
 import { formatNextTurn, getPickWindow, picksUntilTurn } from './assistant-context';
 import type { AssistantLens } from './assistant-navigation';
 import { useAssistantDock, type AssistantDock } from './assistant-dock-preference';
@@ -191,11 +190,11 @@ export function AssistantDockFrame({
   );
 }
 
-/** What each lens ranks by: the hover text of its button. */
+/** What each lens ranks by, in one sentence: the hover text of its button. */
 export const LENS_BASIS: Readonly<Record<DecisionLens, string>> = {
-  'ranked-fit': `${RANKING_LABELS.short} order among players who keep a legal roster`,
-  'best-pick': 'League value, roster fit and draft timing',
-  'best-player': `Player quality (${RANKING_LABELS.short}), without roster or timing`,
+  'ranked-fit': 'The highest-ranked player who still fits your starting lineup.',
+  'best-pick': 'The most points over the player you would get later.',
+  'best-player': 'The highest-ranked player left, whatever your roster needs.',
 };
 
 export function LensToggle({
@@ -206,7 +205,7 @@ export function LensToggle({
   readonly onChange?: (lens: DecisionLens) => void;
 }): React.ReactElement {
   return (
-    <div className="rec-lens" role="group" aria-label="Decision lens">
+    <div className="rec-lens" role="group" aria-label="Recommend by">
       {DECISION_LENSES.map((item) => (
         <button key={item} type="button" data-lens={item} title={LENS_BASIS[item]} aria-pressed={lens === item} disabled={!onChange} onClick={() => { onChange?.(item); }}>{DECISION_LENS_LABELS[item]}</button>
       ))}
@@ -279,7 +278,10 @@ function DecisionHeroPlaceholder({ lens }: { readonly lens: DecisionLens }): Rea
   );
 }
 
-/** The suggestions toolbar: the shortcut hint and the player search. The page's h1 is the decision hero's call. */
+/**
+ * The suggestions toolbar: "Other options" (the list after the call's #1), the shortcut hint and the player search.
+ * The page's h1 is the decision hero's call.
+ */
 export function LeadHeading({
   search,
   cardsShown = true,
@@ -296,7 +298,10 @@ export function LeadHeading({
   return (
     <div className="rec-section-heading rec-lead-heading">
       {/* Kept in the layout while hidden, so the row does not shift when a search starts. */}
-      <span className="rec-lead-hint" data-hidden={shown ? undefined : ''} aria-hidden={shown ? undefined : true}><SuggestionShortcutHint count={cardCount} /></span>
+      <span className="rec-lead-hint" data-hidden={shown ? undefined : ''} aria-hidden={shown ? undefined : true}>
+        <h2>Other options</h2>
+        <SuggestionShortcutHint count={cardCount} callFirst />
+      </span>
       <div className="rec-lead-tools">
         {search}
       </div>

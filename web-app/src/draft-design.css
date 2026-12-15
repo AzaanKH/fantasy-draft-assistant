@@ -617,49 +617,37 @@ button.suggestion-shortcut-hint:focus-visible { outline: 2px solid var(--color-r
    (the row's largest text) and a quiet "WR3 · DET · Bye 6 · ADP 14"; line 2: the chips that set this card apart and
    the line that does the same in words. Availability and actions on the right. One column at every width, so a full
    name always fits (the meta line yields first).
-   The leader is the list's one loud row: taller, a larger headshot, name and figure, a tinted raised surface, and the
-   only filled action. Cards 2-4 are compact and flat with outlined actions, so the eye lands on the leader first and
-   the best-available list starts higher. Loaded and loading rows share both heights. */
-.suggestion-list { --suggestion-lead-height: 104px; --suggestion-row-min-height: 66px; display: grid; gap: 6px; container: suggestion-list / inline-size; }
+   The call above holds the #1 pick and the one filled action, so every row here is compact and flat with outlined
+   actions. Loaded and loading rows share one height. */
+.suggestion-list { --suggestion-row-min-height: 66px; display: grid; gap: 6px; container: suggestion-list / inline-size; }
 .suggestion-row { min-height: var(--suggestion-row-min-height); display: grid; grid-template-columns: 40px minmax(0, 1fr) auto auto; grid-template-areas: "head identity confidence actions" "error error error error"; align-items: center; gap: 0 12px; height: 100%; padding: 8px 14px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-card); cursor: pointer; transition: background-color var(--motion-duration-feedback) ease; }
-.suggestion-row[data-lead] { min-height: var(--suggestion-lead-height); grid-template-columns: 64px minmax(0, 1fr) auto auto; gap: 0 16px; padding: 14px 16px; border-color: color-mix(in srgb, var(--color-primary) 40%, var(--color-border)); background: var(--color-surface-tint); box-shadow: var(--shadow-raised); }
 @media (hover: hover) and (pointer: fine) { .suggestion-row:not([data-selected]):hover { background: var(--color-surface-inset); } }
-.suggestion-row[data-lead][data-selected] { background: var(--color-primary-subtle); }
-.suggestion-row[data-selected]:not([data-lead]) { background: var(--viewing-bg); border-color: var(--viewing); }
-.suggestion-row[data-selected]:not([data-lead]) .suggestion-rank { color: var(--viewing); }
+.suggestion-row[data-selected] { background: var(--viewing-bg); border-color: var(--viewing); }
+.suggestion-row[data-selected] .suggestion-rank { color: var(--viewing); }
 .suggestion-headshot { grid-area: head; width: 40px; height: 40px; }
-.suggestion-row[data-lead] > .suggestion-headshot { width: 64px; height: 64px; }
 .suggestion-row > .suggestion-identity { grid-area: identity; display: grid; gap: 2px; min-width: 0; }
-.suggestion-row[data-lead] > .suggestion-identity { gap: 8px; }
 .suggestion-title { display: flex; align-items: baseline; gap: 8px; min-width: 0; white-space: nowrap; }
 .suggestion-rank { flex: none; color: var(--color-muted-foreground); font-family: var(--font-mono, ui-monospace, monospace); font-size: var(--text-xs); }
 .suggestion-name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-base); line-height: 1.375rem; font-weight: 700; letter-spacing: -0.01em; }
-.suggestion-row[data-lead] .suggestion-name { font-size: var(--text-xl); line-height: 1.75rem; letter-spacing: -0.02em; }
-.suggestion-row[data-lead] .suggestion-rank { font-size: var(--text-sm); }
 /* Shrinks long before the name does, so the name is the last thing to truncate. */
 .suggestion-meta { flex: 0 1000 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--color-muted-foreground); font-size: var(--text-xs); line-height: 1.125rem; font-variant-numeric: tabular-nums; }
-.suggestion-row[data-lead] .suggestion-meta { font-size: var(--text-sm); line-height: 1.25rem; }
 /* One fixed line, chip or no chip, so every compact card is the same height. */
 .suggestion-row .suggestion-signals { flex-wrap: nowrap; gap: 8px; margin-top: 0; min-width: 0; height: 22px; }
 .suggestion-row .suggestion-signals > :is(.status-chip, .suggestion-reason-chips) { flex: none; }
 .suggestion-row .suggestion-signals > .suggestion-reason { flex: 1 1 0; flex-wrap: nowrap; min-width: 0; margin-top: 0; font-size: var(--text-sm); line-height: 1.25rem; }
-/* A compact card's line is supporting text; the leader's is the reason to take him, in full ink. */
-.suggestion-row:not([data-lead]) .suggestion-reason > p:first-child { color: var(--color-muted-foreground); }
+/* A row's line is supporting text. */
+.suggestion-row .suggestion-reason > p:first-child { color: var(--color-muted-foreground); }
 .suggestion-row .suggestion-reason-toggle { font-size: var(--text-xs); }
 .suggestion-row > .suggestion-confidence { grid-area: confidence; flex-direction: column; align-items: flex-end; gap: 0; margin-top: 0; text-align: right; }
 .suggestion-row > .suggestion-confidence span { font-size: var(--text-xs); line-height: 1rem; white-space: nowrap; }
-.suggestion-row[data-lead] > .suggestion-confidence:not([data-missing]) strong { font-size: var(--text-3xl); line-height: 2rem; }
 .suggestion-row > .suggestion-actions { grid-area: actions; display: flex; align-items: center; gap: 6px; }
 .suggestion-row > .suggestion-actions > button:first-child:not([aria-pressed]) { min-width: 80px; flex: none; }
-.suggestion-row[data-lead] > .suggestion-actions > button:first-child { height: 40px; min-width: 96px; font-size: var(--text-base); font-weight: 700; }
 .suggestion-row > .suggestion-error { grid-area: error; margin-top: 6px; }
 /* Phones: one row cannot hold the name, the figure and the actions, so the figure and actions drop below the name and
    the chips wrap. The list's one column never grows past it, so a card can only grow taller, never wider. */
 .suggestion-list { grid-template-columns: minmax(0, 1fr); }
 @container suggestion-list (max-width: 599px) {
-  .suggestion-row, .suggestion-row[data-lead] { grid-template-columns: 40px minmax(0, 1fr) auto; grid-template-areas: "head identity identity" "confidence confidence actions" "error error error"; gap: 8px 12px; }
-  .suggestion-row[data-lead] { grid-template-columns: 48px minmax(0, 1fr) auto; }
-  .suggestion-row[data-lead] > .suggestion-headshot { width: 48px; height: 48px; }
+  .suggestion-row { grid-template-columns: 40px minmax(0, 1fr) auto; grid-template-areas: "head identity identity" "confidence confidence actions" "error error error"; gap: 8px 12px; }
   /* The name never shrinks or ellipsizes (a very long one wraps); the meta moves to its own line and cuts there. */
   .suggestion-title { flex-wrap: wrap; }
   .suggestion-row .suggestion-name { flex: none; max-width: 100%; overflow: visible; white-space: normal; }
@@ -671,7 +659,7 @@ button.suggestion-shortcut-hint:focus-visible { outline: 2px solid var(--color-r
 /* At a large font size a phone's card cannot hold the figure and the actions on one line either, so each takes its
    own. 18rem is 288px at the default size, under any phone's list, so the default layout never changes. */
 @container suggestion-list (max-width: 18rem) {
-  .suggestion-row, .suggestion-row[data-lead] { grid-template-areas: "head identity identity" "confidence confidence confidence" "actions actions actions" "error error error"; }
+  .suggestion-row { grid-template-areas: "head identity identity" "confidence confidence confidence" "actions actions actions" "error error error"; }
   .suggestion-row > .suggestion-actions { flex-wrap: wrap; }
 }
 

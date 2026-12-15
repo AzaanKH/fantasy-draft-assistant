@@ -26,12 +26,12 @@ const SUGGESTION_GRID = 'grid gap-3 @xl:grid-cols-2 @5xl:grid-cols-4';
 
 type SuggestionVariant = 'dock' | 'assistant';
 
-function SuggestionCardPlaceholder({ variant, lead = false }: { readonly variant: SuggestionVariant; readonly lead?: boolean }): React.ReactElement {
+function SuggestionCardPlaceholder({ variant }: { readonly variant: SuggestionVariant }): React.ReactElement {
   if (variant === 'assistant') {
-    // The same grid areas as a loaded row (the leader's larger one first), so the list keeps its height when data arrives.
+    // The same grid areas as a loaded row, so the list keeps its height when data arrives.
     return (
       <li aria-hidden="true">
-        <div className={ROW_CARD} data-lead={lead || undefined}>
+        <div className={ROW_CARD}>
           <SkeletonBlock className={ROW_HEADSHOT} />
           <div className="suggestion-identity">
             <div className="suggestion-title"><span className="suggestion-name"><SkeletonText className="w-40" /></span><span className="suggestion-meta"><SkeletonText className="w-28" /></span></div>
@@ -72,7 +72,8 @@ export function SuggestionListPlaceholder({ variant }: { readonly variant: Sugge
     <>
       <LoadingStatus label="Loading suggestions" />
       <ol className={variant === 'assistant' ? 'suggestion-list' : SUGGESTION_GRID} aria-hidden="true">
-        {Array.from({ length: SUGGESTION_COUNT }, (_, index) => <SuggestionCardPlaceholder key={index} variant={variant} lead={index === 0} />)}
+        {/* The Assistant's call holds the #1 pick, so its list has one row fewer. */}
+        {Array.from({ length: variant === 'assistant' ? SUGGESTION_COUNT - 1 : SUGGESTION_COUNT }, (_, index) => <SuggestionCardPlaceholder key={index} variant={variant} />)}
       </ol>
     </>
   );
@@ -159,13 +160,19 @@ function SuggestionList({
     }),
     extras: getDistinguishingFacts(recommendation, playerById.get(recommendation.playerId)),
   }))), [gaps, playerById, reasonsById, runByPosition, suggestions]);
-  // Assistant only: the chips are chosen across the four cards, so a chip always sets its card apart.
-  const signalsById = React.useMemo(() => variant !== 'assistant' ? null : selectCardSignals(suggestions.map((recommendation) => ({
+  // The Assistant's call already shows the #1 pick, so its list starts at #2. Each row keeps its number key: 1 is the
+  // call, 2-4 the rows.
+  const callId = variant === 'assistant' ? overall.preferred?.playerId : undefined;
+  const shown = React.useMemo(() => suggestions.flatMap((recommendation, index) => (
+    recommendation.playerId === callId ? [] : [{ recommendation, index }]
+  )), [callId, suggestions]);
+  // Assistant only: the chips are chosen across the rows on screen, so a chip always sets its row apart.
+  const signalsById = React.useMemo(() => variant !== 'assistant' ? null : selectCardSignals(shown.map(({ recommendation }) => ({
     playerId: recommendation.playerId,
     player: playerById.get(recommendation.playerId),
     verdict: getRecommendationVerdict(recommendation)?.kind ?? null,
     reasons: reasonsById.get(recommendation.playerId) ?? NO_REASONS,
-  }))), [playerById, reasonsById, suggestions, variant]);
+  }))), [playerById, reasonsById, shown, variant]);
   const explain = React.useCallback((playerId: string) => {
     if (onExplain) onExplain(playerId);
     else onOpenAssistant?.({ lens: 'why', selectedPlayerId: playerId });
@@ -178,7 +185,8 @@ function SuggestionList({
   // Readiness reads as blocked until player data arrives, which turns the decision's own loading flag off.
   if (loading) return <SuggestionListPlaceholder variant={variant} />;
   // The Assistant names why there are no cards, instead of an empty list under the toolbar.
-  if (variant === 'assistant' && suggestions.length === 0) {
+  if (variant === 'assistant' && shown.length === 0) {
+    if (suggestions.length > 0) return <p className="rec-empty" role="status" data-suggestions-empty="">No other options.</p>;
     return <p className="rec-empty" role="status" data-suggestions-empty="">{playerById.size === 0 ? 'No players loaded yet.' : 'No available player fits your roster.'}</p>;
   }
 
@@ -192,11 +200,9 @@ function SuggestionList({
   };
   return (
     <>
-      {/* The Assistant's page heading is an h1 and each card's name an h3: this keeps the outline in order. */}
-      {variant === 'assistant' ? <h2 className="sr-only">Suggested picks</h2> : null}
       {/* data-suggestion-list: SUGGESTION_LIST_ATTRIBUTE, how the page-wide keys find this list. */}
-      <ol ref={listRef} data-suggestion-list="" className={listClass} aria-label="Suggested picks, best first" aria-describedby={ruleId} aria-keyshortcuts="1 2 3 4" tabIndex={-1} onKeyDown={onListKeyDown}>
-        {suggestions.map((recommendation, index) => (
+      <ol ref={listRef} data-suggestion-list="" className={listClass} aria-label={variant === 'assistant' ? 'Other options, best first' : 'Suggested picks, best first'} aria-describedby={ruleId} aria-keyshortcuts={shown.map(({ index }) => String(index + 1)).join(' ')} tabIndex={-1} onKeyDown={onListKeyDown}>
+        {shown.map(({ recommendation, index }) => (
           <li key={recommendation.playerId} data-suggestion-player={recommendation.playerId} className={variant === 'assistant' ? undefined : 'flex min-w-0'}>
             <SuggestionCard
               recommendation={recommendation}
@@ -209,7 +215,6 @@ function SuggestionList({
               run={runByPosition.get(recommendation.position) ?? null}
               reasons={reasonsById.get(recommendation.playerId) ?? NO_REASONS}
               summary={summaryById.get(recommendation.playerId) ?? null}
-              lead={variant === 'assistant' && index === 0}
               signals={signalsById?.get(recommendation.playerId)}
               pickInFlight={pickInFlight}
               isQueued={queuedSet.has(recommendation.playerId)}

@@ -131,13 +131,17 @@ describe('shortPlayerName', () => {
 });
 
 describe('getHeroStats', () => {
-  it('states gone-by, value over a fill-in and tier supply from the model', () => {
+  it('states the chance he is available at the next pick, value over a fill-in and tier supply from the model', () => {
     const stats = getHeroStats(rec('a', 'WR', { tierRemaining: 2 }), estimate(0.18));
-    expect(stats.map((stat) => [stat.value, stat.label])).toEqual([['82%', 'gone by 6.06'], ['+60', 'over fill-in'], ['Tier 2', '2 WRs left']]);
+    expect(stats.map((stat) => [stat.value, stat.label])).toEqual([['18%', 'available at 6.06'], ['+60', 'over fill-in'], ['Tier 2', '2 WRs left']]);
     expect(stats[0]?.urgent).toBe(true);
+    // Never the inverse "gone by" framing; urgent only once he is more likely gone than not.
+    const likely = getHeroStats(rec('a', 'WR'), estimate(0.72))[0];
+    expect([likely?.value, likely?.label, likely?.urgent]).toEqual(['72%', 'available at 6.06', false]);
+    expect(likely?.title).toMatch(/still there at 6\.06/);
   });
 
-  it('leaves out the gone-by figure without a survival estimate', () => {
+  it('leaves out the availability figure without a survival estimate', () => {
     const stats = getHeroStats(rec('a', 'RB', { tierRemaining: 1 }), { kind: 'unestimated' });
     expect(stats.map((stat) => stat.key)).toEqual(['value', 'tier']);
     expect(stats[1]?.label).toBe('1 RB left');
@@ -240,7 +244,7 @@ describe('getHeroReason', () => {
     // Zero value is stated as 0; a negative one is left out and the line falls through: never a positive claim, never depth wording.
     for (const [projectedPoints, vor, shownValue, shownReason] of [
       [0, 0, '0', 'Projects 0 points over a fill-in QB in your scoring'],
-      [-3, -3, undefined, "Best Pick's top choice, #47 overall"],
+      [-3, -3, undefined, 'Top pick for value, #47 overall'],
     ] as const) {
       const preview = previewCandidate([], { id: 'qb', name: 'qb', position: 'QB', projectedPoints, ceilingScore: 0, byeWeek: 7 }, DEFAULT_ROSTER_REQUIREMENTS);
       expect(preview.slotKey).toBe('QB-0');
@@ -255,8 +259,8 @@ describe('getHeroReason', () => {
 
   it('leaves a negative value over a fill-in out of the line and the stats', () => {
     const late = rec('a', 'WR', { valueOverReplacement: asVor(-109) });
-    expect(getHeroStats(late, estimate(0.6)).map((stat) => stat.key)).toEqual(['gone', 'tier']);
-    expect(getHeroReason(late, 'best-pick')).toBe("Best Pick's top choice, #1 overall");
+    expect(getHeroStats(late, estimate(0.6)).map((stat) => stat.key)).toEqual(['available', 'tier']);
+    expect(getHeroReason(late, 'best-pick')).toBe('Top pick for value, #1 overall');
     // Rounds to 0: still a fact worth showing.
     expect(getHeroStats(rec('a', 'WR', { valueOverReplacement: asVor(-0.4) }), estimate(0.6)).find((stat) => stat.key === 'value')?.value).toBe('0');
   });
@@ -270,8 +274,7 @@ describe('getHeroReason', () => {
 });
 
 describe('getSkipRowLabel', () => {
-  it('offers the skip only on the clock; while waiting it says who should last to your pick', () => {
-    expect(getSkipRowLabel('RB', '6.06', true)).toBe('Skip RB now? Still there at 6.06:');
-    expect(getSkipRowLabel('RB', '6.06', false)).toBe('Likely there at 6.06:');
+  it('frames the row as availability at the next pick, like the stat beside it', () => {
+    expect(getSkipRowLabel('6.06')).toBe('If you wait, available at 6.06');
   });
 });

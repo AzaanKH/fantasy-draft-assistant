@@ -125,8 +125,8 @@ describe('Assistant decision answer', () => {
     expect(why[3]?.answer).toMatch(/cost of waiting/i);
     expect(why.some((row) => row.answer.includes('17.6'))).toBe(false);
     // The same factors never explain a Ranked Fit or Best Player rank: those lenses follow the rankings.
-    expect(getWhyRows(selected, true, undefined, undefined, 'ranked-fit')[3]?.answer).toBe('The best-ranked player who keeps a legal roster possible.');
-    expect(getWhyRows(selected, false, 2, undefined, 'ranked-fit')[3]?.answer).toBe('Ranked behind the players ahead of him who keep a legal roster possible; #2 at RB.');
+    expect(getWhyRows(selected, true, undefined, undefined, 'ranked-fit')[3]?.answer).toBe('The highest-ranked player who still fits your roster.');
+    expect(getWhyRows(selected, false, 2, undefined, 'ranked-fit')[3]?.answer).toBe('Ranked behind the players ahead of him who still fit your roster; #2 at RB.');
     expect(getWhyRows(selected, true, undefined, undefined, 'best-player')[3]?.answer).not.toMatch(/moved this player up/);
     const levelPlayer = { ...selected, diagnostics: selected.diagnostics ? { ...selected.diagnostics, valueOverReplacement: asVor(0.2) } : undefined };
     const level = getWhyRows(levelPlayer, true);

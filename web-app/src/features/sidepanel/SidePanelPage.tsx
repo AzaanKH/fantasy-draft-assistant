@@ -15,7 +15,7 @@ import { DraftTurnBanner } from '@/features/draft-room/DraftTurnBanner';
 import { DraftReadinessBlockedNotice } from '@/features/draft-room/DraftReadinessBlockedNotice';
 import { ProviderIdentityBlockedNotice } from '@/features/draft-room/ProviderIdentityBlockedNotice';
 import { useDraftDecision } from '@/features/recommendations/DraftDecisionContext';
-import { getPreferredRecommendation, getRecommendationPolicyLabel, type DraftDecisionView, getRecommendationExplanation, getDecisionLensForPolicy, formatSignedNumber } from '@fantasy-draft/shared/draft';
+import { DECISION_LENS_LABELS, getPreferredRecommendation, type DraftDecisionView, getRecommendationExplanation, getDecisionLensForPolicy, formatSignedNumber } from '@fantasy-draft/shared/draft';
 import { useDraftSync, type DraftSyncViewState } from '@/hooks/useDraftSync';
 import { usePlayerDataQuery } from '@/hooks/usePlayerData';
 import { useQueryClient } from '@tanstack/react-query';
@@ -160,7 +160,7 @@ function HeadToHead({
             {preferredExplanation}
           </p>
           <p className="mt-2 text-2xs font-semibold uppercase tracking-wide text-muted-foreground">
-            {getRecommendationPolicyLabel(decision.selection, DRAFT_DISPLAY)} policy · rank #{String(decision.rankByPlayerId.get(preferred.playerId) ?? '—')}
+            {DECISION_LENS_LABELS[getDecisionLensForPolicy(decision.selection.policy)]} · rank #{String(decision.rankByPlayerId.get(preferred.playerId) ?? '—')}
           </p>
         </section>
       </div>

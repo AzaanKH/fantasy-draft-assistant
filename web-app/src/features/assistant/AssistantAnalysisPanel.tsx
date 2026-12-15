@@ -190,7 +190,7 @@ export interface AssistantAnalysisPanelProps {
   readonly onViewPlayer: (playerId: string) => void;
   readonly onComparisonPlayerChange: (playerId: string) => void;
   readonly onQueue: (playerId: string) => void;
-  /** `quietAction`: the suggestion cards are on screen, and their leader holds the page's one filled action. */
+  /** `quietAction`: the decision hero's call holds the page's one filled action. */
   readonly draft: { readonly mode: AssistantDraftMode; readonly provider: DraftProvider | null; readonly nextPickLabel: string | null; readonly quietAction?: boolean };
   readonly decision: DraftDecisionView;
   readonly playerById: ReadonlyMap<string, Player>;

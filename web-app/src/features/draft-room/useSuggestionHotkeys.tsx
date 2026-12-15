@@ -29,14 +29,16 @@ function isOnScreen(element: Element | null | undefined): boolean {
 
 /**
  * Whether a page-wide key may act on the suggestion for `playerId`: always outside a SUGGESTION_KEYS_ATTRIBUTE page;
- * inside one, only when that player's card and the shortcut hint are both on screen.
+ * inside one, only when that player's card (or the call, which stands in for the Assistant's #1) and the shortcut
+ * hint are both on screen.
  */
 export function canActOnSuggestionCard(playerId: string, root: ParentNode = document): boolean {
   const scope = root.querySelector(`[${SUGGESTION_KEYS_ATTRIBUTE}]`);
   if (!scope) return true;
   const list = scope.querySelector(`[${SUGGESTION_LIST_ATTRIBUTE}]`);
   const card = list ? [...list.querySelectorAll('[data-suggestion-player]')].find((item) => item.getAttribute('data-suggestion-player') === playerId) : undefined;
-  return isOnScreen(card) && isOnScreen(scope.querySelector('.suggestion-shortcut-hint'));
+  const call = card ? undefined : [...scope.querySelectorAll('[data-suggestion-call]')].find((item) => item.getAttribute('data-suggestion-call') === playerId);
+  return isOnScreen(card ?? call) && isOnScreen(scope.querySelector('.suggestion-shortcut-hint'));
 }
 
 /** A dialog, alert dialog or open menu has the user's attention, so page-wide shortcuts stay out of its way. */

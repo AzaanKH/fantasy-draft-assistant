@@ -27,9 +27,9 @@ export function resolveSavedDecisionLens(saved: SavedDecisionLens | null | undef
   return lens;
 }
 
-/** The display name of each Decision Lens. */
+/** The display name of each Decision Lens: what it recommends by, in plain words. */
 export const DECISION_LENS_LABELS: Readonly<Record<DecisionLens, string>> = {
-  'ranked-fit': 'Ranked Fit',
-  'best-pick': 'Best Pick',
-  'best-player': 'Best Player',
+  'ranked-fit': 'Fits my roster',
+  'best-pick': 'Best value',
+  'best-player': 'Best overall',
 };

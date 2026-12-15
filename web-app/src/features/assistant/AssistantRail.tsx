@@ -40,7 +40,7 @@ export function AssistantQueue({
         <span className="rec-muted">{String(queuedPlayerIds.length)} {queuedPlayerIds.length === 1 ? 'player' : 'players'}</span>
       </div>
       {firstDiffers ? (
-        <p className="rec-rail-note">Your first queued player differs from the Best Pick, <strong className="rec-accent">{bestPick.playerName}</strong>.</p>
+        <p className="rec-rail-note">Your first queued player differs from the best-value pick, <strong className="rec-accent">{bestPick.playerName}</strong>.</p>
       ) : null}
       {queuedPlayerIds.length === 0 ? (
         <p className="rec-rail-note">Empty. Queue players you would take at your next pick.</p>

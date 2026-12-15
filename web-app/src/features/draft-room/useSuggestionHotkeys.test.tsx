@@ -162,6 +162,23 @@ describe('on the Assistant, where the cards are the keys\' only targets', () => 
     main.remove();
   });
 
+  it('acts on the call with key 1, since the list below it starts at #2', () => {
+    const main = assistantPage({ cards: ['wr-2', 'wr-3', 'wr-4'], hint: true });
+    const call = document.createElement('div');
+    call.setAttribute('data-suggestion-call', 'wr-1');
+    call.getBoundingClientRect = () => box(120);
+    main.prepend(call);
+    expect(press(document.body, '1').defaultPrevented).toBe(true);
+    expect(press(document.body, '3').defaultPrevented).toBe(true);
+    expect(mocks.draftPlayer.mock.calls.map((call) => (call[0] as Player).id)).toEqual(['wr-1', 'wr-3']);
+    // Scrolled out of view, the call is no target either.
+    mocks.draftPlayer.mockClear();
+    call.getBoundingClientRect = () => ({ ...box(120), top: -400, bottom: -280, y: -400 });
+    expect(press(document.body, '1').defaultPrevented).toBe(false);
+    expect(mocks.draftPlayer).not.toHaveBeenCalled();
+    main.remove();
+  });
+
   it('does nothing while the hint is hidden, or the card is scrolled out of view, not laid out or not rendered', () => {
     const noHint = assistantPage({ cards: ['wr-1', 'wr-2', 'wr-3', 'wr-4'], hint: false });
     for (const key of ['1', '2', '3', '4']) expect(press(document.body, key).defaultPrevented).toBe(false);

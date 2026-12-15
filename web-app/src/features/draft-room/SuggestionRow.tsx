@@ -22,11 +22,11 @@ import {
 /**
  * The Assistant's ranked row, two lines so "who, and can I wait?" reads at a glance: rank, name and a quiet
  * "WR3 · DET · Bye 6 · ADP 14" line; then the chips that set this card apart and the line that does the same in words.
- * Availability and actions sit on the right. The leader is the list's largest row and holds its one filled action;
- * the other three are compact, with outlined actions.
+ * Availability and actions sit on the right. The call above holds the #1 pick and the page's one filled action, so
+ * every row's actions are outlined.
  */
 export const SuggestionRow = React.memo(function SuggestionRow(props: SuggestionCardProps): React.ReactElement {
-  const { recommendation, rank, shortcut, player, isQueued, isSelected, draftStatus, onToggleQueue, onSelect, onExplain, lead = false, signals } = props;
+  const { recommendation, rank, shortcut, player, isQueued, isSelected, draftStatus, onToggleQueue, onSelect, onExplain, signals } = props;
   const { availability, verdict, summary, flag, explanationDetails } = useSuggestionCardModel(props);
   const ids = getSuggestionIds(recommendation.playerId);
   const name = recommendation.playerName;
@@ -37,7 +37,6 @@ export const SuggestionRow = React.memo(function SuggestionRow(props: Suggestion
       className={ROW_CARD}
       data-selected={isSelected || undefined}
       data-suggestion-card=""
-      data-lead={lead || undefined}
       aria-labelledby={ids.name}
       onClick={(event) => {
         if (event.target instanceof Element && event.target.closest('button, a, input, select, textarea')) return;
@@ -48,7 +47,7 @@ export const SuggestionRow = React.memo(function SuggestionRow(props: Suggestion
       <div className="suggestion-identity">
         <div className="suggestion-title">
           <span className="suggestion-rank">
-            {isSelected && !lead ? <Eye className="mr-1 inline size-4" aria-hidden="true" /> : null}
+            {isSelected ? <Eye className="mr-1 inline size-4" aria-hidden="true" /> : null}
             #{String(rank)}
           </span>
           <h3 id={ids.name} className="suggestion-name">
@@ -65,14 +64,14 @@ export const SuggestionRow = React.memo(function SuggestionRow(props: Suggestion
               card's keyboard-reachable Details trigger and always stays. */}
           {verdict && signals?.showVerdict === false ? null : <VerdictChip verdict={verdict} withRule={false} details={explanationDetails} />}
           <CardFlagChip flag={flag} player={player} />
-          {/* The leader links to its full reasoning; selecting any other card shows its analysis beside the list. */}
-          <SuggestionReason summary={summary} playerName={name} onFullReasoning={lead || !onSelect ? () => { onExplain(recommendation.playerId); } : undefined} />
+          {/* Selecting a row shows its full reasoning beside the list; without that, the row links to it. */}
+          <SuggestionReason summary={summary} playerName={name} onFullReasoning={onSelect ? undefined : () => { onExplain(recommendation.playerId); }} />
         </div>
       </div>
       <SuggestionAvailability availability={availability} />
       <div className="suggestion-actions" data-suggestion-action={recommendation.playerId}>
-        <SuggestionPrimaryAction {...props} quiet={!lead} />
-        <SuggestionQueueButton playerId={recommendation.playerId} name={name} isQueued={isQueued} primary={!hasPrimaryAction(props)} compact quiet={!lead} onToggleQueue={onToggleQueue} />
+        <SuggestionPrimaryAction {...props} quiet />
+        <SuggestionQueueButton playerId={recommendation.playerId} name={name} isQueued={isQueued} primary={!hasPrimaryAction(props)} compact quiet onToggleQueue={onToggleQueue} />
         <SuggestionKeyHint id={ids.hint} shortcut={shortcut} />
       </div>
       <SuggestionError playerId={recommendation.playerId} draftStatus={draftStatus} />

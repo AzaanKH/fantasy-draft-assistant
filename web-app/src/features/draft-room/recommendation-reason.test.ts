@@ -125,7 +125,7 @@ describe('getRecommendationReason', () => {
     );
   });
 
-  it('puts a legal-roster requirement ahead of other factors', () => {
+  it('puts a fillable-roster requirement ahead of other factors', () => {
     const factors = decisionFactors();
     const feasibilityFactors: RecommendationDecisionFactors = {
       ...factors,
@@ -143,17 +143,13 @@ describe('getRecommendationReason', () => {
       recommendation(feasibilityFactors),
       'best-pick',
       'draft-timing'
-    )).toBe('Keeps a legal roster possible with 1 selection left.');
+    )).toBe('Keeps your roster fillable with 1 selection left.');
   });
 
-  it('explains Ranked Fit and Best Player by their own reason, not by attached Best Pick factors', () => {
+  it('explains Ranked Fit and Best Player by their own rule in plain words, not by attached Best Pick factors', () => {
     const pick = { ...recommendation(), reason: 'Trusted ECR Anchor #8 among players who keep a legal roster' };
-    expect(getRecommendationReason(pick, 'ranked-fit', 'draft-timing')).toBe(
-      'Trusted ECR Anchor #8 among players who keep a legal roster.'
-    );
-    expect(getRecommendationReason(pick, 'best-player')).toBe(
-      'Trusted ECR Anchor #8 among players who keep a legal roster.'
-    );
+    expect(getRecommendationReason(pick, 'ranked-fit', 'draft-timing')).toBe('Highest-ranked player who still fits your roster, ECR #8.');
+    expect(getRecommendationReason(pick, 'best-player')).toBe('Highest-ranked player left, ECR #8.');
   });
 
   it('reduces legacy recommendation text to its first plain-language reason', () => {

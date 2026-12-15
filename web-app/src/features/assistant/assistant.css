@@ -137,7 +137,7 @@
 .rec-section-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; margin-bottom: 8px; }
 .rec-section-heading h2 { font-size: var(--text-base); line-height: 1.5rem; font-weight: 700; }
 .rec-lead-heading { margin-bottom: 0; min-height: 36px; }
-.rec-lead-hint { display: inline-flex; }
+.rec-lead-hint { display: inline-flex; align-items: center; gap: 12px; }
 .rec-lead-hint[data-hidden] { visibility: hidden; }
 .rec-lead-tools { display: flex; align-items: center; gap: 8px; margin-left: auto; }
 .rec-lead-tools .rec-search { width: 280px; min-height: 36px; }

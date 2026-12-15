@@ -279,7 +279,8 @@ describe('Assistant navigation to a player the catalog no longer has', () => {
     const notice = analysisPanel().querySelector('[data-missing-selection]');
     expect(notice?.textContent).toBe('That player isn\u2019t available any more.');
     expect(notice?.getAttribute('role')).toBe('status');
-    const leader = container.querySelector('.suggestion-list .suggestion-row h3')?.textContent;
+    // The leader is the call's player.
+    const leader = document.querySelector('h1')?.textContent.replace(/^Draft /, '');
     expect(analysisPanel().querySelector('.rec-analysis-name')?.textContent).toBe(leader);
     expect(analysisPanel().querySelector('.rec-card-label')?.textContent).toMatch(/#1$/);
     const second = container.querySelectorAll<HTMLButtonElement>('.suggestion-list [data-suggestion-select]')[1];
@@ -367,7 +368,7 @@ describe('Assistant tier navigation', () => {
     click(button('Position tiers'));
     click(button(/^Receiver 3/));
     expect(analysisPanel().querySelector('h2')?.textContent).toBe('Receiver 3');
-    expect(analysisPanel().textContent).toContain('Ranked Fit · #3 overall');
+    expect(analysisPanel().textContent).toContain('Fits my roster · #3 overall');
     expect(analysisPanel().textContent).not.toContain('Analysis unavailable');
   });
 });
@@ -474,10 +475,20 @@ describe('Assistant main action by draft mode', () => {
     expect(container.textContent).not.toContain('autopick');
   });
 
-  it('shows one analysis area for card #1 by default, and switches its subject when another card is picked', () => {
+  it('shows the call\'s #1 once: the list starts at #2 under "Other options", and the analysis follows a picked row', () => {
     renderPage('live');
-    const cards = container.querySelector('ol[aria-label="Suggested picks, best first"]');
-    expect(cards?.querySelectorAll(':scope > li > article')).toHaveLength(4);
+    expect(document.querySelector('h1')?.textContent).toBe('Draft Receiver 1');
+    expect(container.querySelector('.rec-lead-heading h2')?.textContent).toBe('Other options');
+    const cards = container.querySelector('ol[aria-label="Other options, best first"]');
+    const rows = [...(cards?.querySelectorAll<HTMLElement>(':scope > li > article') ?? [])];
+    // The #1 player is not repeated in the list: it holds #2-#4, each keeping its own number key.
+    expect(rows.map((row) => row.querySelector('h3')?.textContent)).toEqual(['Receiver 2', 'Receiver 3', 'Receiver 4']);
+    expect(rows.map((row) => row.querySelector('.suggestion-rank')?.textContent)).toEqual(['#2', '#3', '#4']);
+    expect(rows.map((row) => row.querySelector('.suggestion-key')?.textContent)).toEqual(['Shortcut key 2', 'Shortcut key 3', 'Shortcut key 4']);
+    expect(cards?.getAttribute('aria-keyshortcuts')).toBe('2 3 4');
+    expect(cards?.querySelector('[data-suggestion-player="wr-1"]')).toBeNull();
+    // The hint names the call's key too.
+    expect(container.querySelector('.suggestion-shortcut-hint')?.getAttribute('title')).toContain('1 for the call or 2 to 4 for an option');
     expect(container.querySelectorAll('section[aria-label="Viewed player analysis"]')).toHaveLength(1);
     expect(container.textContent).not.toContain('Deep analysis');
     expect(analysisPanel().querySelector('h2')?.textContent).toBe('Receiver 1');
@@ -496,7 +507,7 @@ describe('Assistant main action by draft mode', () => {
     click(select);
     expect(analysisPanel().querySelector('h2')?.textContent).toBe('Receiver 3');
     expect(select.getAttribute('aria-pressed')).toBe('true');
-    expect(labelled('View analysis for Receiver 1').getAttribute('aria-pressed')).toBe('false');
+    expect(labelled('View analysis for Receiver 2').getAttribute('aria-pressed')).toBe('false');
     // Draft and Queue are separate controls: neither changes the analysis subject.
     click(labelled('Add Receiver 2 to queue'));
     expect(analysisPanel().querySelector('h2')?.textContent).toBe('Receiver 3');
@@ -511,7 +522,7 @@ describe('Assistant main action by draft mode', () => {
     const subject = (): string | null | undefined => container.querySelector('.rec-decision')?.getAttribute('data-decision-subject');
     expect(decisionBlocks()).toBe(1);
     for (let round = 0; round < 3; round += 1) {
-      for (const name of ['Receiver 2', 'Receiver 3', 'Receiver 4', 'Receiver 1']) {
+      for (const name of ['Receiver 2', 'Receiver 3', 'Receiver 4']) {
         click(labelled(`View analysis for ${name}`));
         expect(decisionBlocks()).toBe(1);
         expect(analysisPanel().querySelector('h2')?.textContent).toBe(name);
@@ -523,9 +534,9 @@ describe('Assistant main action by draft mode', () => {
       click(button('Suggestions'));
       expect(decisionBlocks()).toBe(1);
     }
-    // Every card shows its availability, the selected one included, so the four compare at a glance. The analysis
+    // Every row shows its availability, the selected one included, so they compare at a glance. The analysis
     // states cost of waiting and the fallback once, and refers to availability once in its secondary style.
-    expect(container.querySelectorAll('.suggestion-row [data-card-availability] strong')).toHaveLength(4);
+    expect(container.querySelectorAll('.suggestion-row [data-card-availability] strong')).toHaveLength(3);
     expect(container.querySelector('.suggestion-row[data-selected] [data-card-availability] strong')?.textContent).toMatch(/^\d+%$/);
     // The card's figure is the only availability display; the analysis adds what waiting costs instead.
     expect(container.querySelectorAll('[data-availability]')).toHaveLength(0);
@@ -540,12 +551,12 @@ describe('Assistant main action by draft mode', () => {
     const search = container.querySelector<HTMLInputElement>('#rec-view-panel-suggestions .rec-search input');
     if (!search) throw new Error('No search');
     type(search, 'Receiver 7');
-    expect(container.querySelector('ol[aria-label="Suggested picks, best first"]')).toBeNull();
+    expect(container.querySelector('ol[aria-label="Other options, best first"]')).toBeNull();
     expect(container.querySelector('#rec-pool-heading')?.textContent).toBe('Search results');
     expect(container.querySelector('.rec-pool-list')?.textContent).toContain('Receiver 7');
     click(labelled('Clear search'));
     expect(search.value).toBe('');
-    expect(container.querySelectorAll('ol[aria-label="Suggested picks, best first"] > li')).toHaveLength(4);
+    expect(container.querySelectorAll('ol[aria-label="Other options, best first"] > li')).toHaveLength(3);
   });
 
   it('searches every available player, the model\'s shortlists and the players deeper than them', () => {
@@ -650,24 +661,14 @@ describe('Assistant main action by draft mode', () => {
     expect(select.textContent).not.toContain('Comparing');
   });
 
-  it('opens Full reasoning in the analysis Why tab instead of growing the card', () => {
+  it('keeps Full reasoning in the analysis beside the rows, never as a link on a row', () => {
     renderPage('live');
-    // Only the leader's card carries the link; selecting any other card shows its analysis beside the list.
-    const toggles = container.querySelectorAll<HTMLButtonElement>('.suggestion-row .suggestion-reason-toggle');
-    expect(toggles).toHaveLength(1);
-    const toggle = container.querySelector<HTMLButtonElement>('.suggestion-row[data-lead] .suggestion-reason-toggle');
-    if (!toggle) throw new Error('No Full reasoning');
-    const leader = /^Full reasoning for (.+)$/.exec(toggle.getAttribute('aria-label') ?? '')?.[1];
-    click(toggle);
-    expect(analysisPanel().querySelector('h2')?.textContent).toBe(leader);
-    expect(container.querySelector('#rec-tab-why')?.getAttribute('aria-selected')).toBe('true');
-    expect(analysisPanel().querySelector('details[data-full-reasoning]')?.hasAttribute('open')).toBe(true);
+    expect(container.querySelectorAll('.suggestion-row .suggestion-reason-toggle')).toHaveLength(0);
+    click(labelled('View analysis for Receiver 3'));
+    expect(analysisPanel().querySelector('h2')?.textContent).toBe('Receiver 3');
+    expect(analysisPanel().querySelector('details[data-full-reasoning]')).not.toBeNull();
     // Nothing inside the card expands.
     expect(container.querySelector('.suggestion-row [aria-expanded], .suggestion-reason-detail')).toBeNull();
-    // Collapsed by hand, the next Full reasoning opens it again.
-    act(() => { analysisPanel().querySelector('details[data-full-reasoning]')?.removeAttribute('open'); });
-    click(toggle);
-    expect(analysisPanel().querySelector('details[data-full-reasoning]')?.hasAttribute('open')).toBe(true);
   });
 
   it('moves through search results with the arrow keys, queues with q, and focuses the search with /', () => {
@@ -692,16 +693,18 @@ describe('Assistant main action by draft mode', () => {
     expect(document.activeElement).toBe(search);
   });
 
-  it('acts on 1-4 only when focus is on the list or a card, never on a control inside a card', () => {
+  it('acts on 1-4 only when focus is on the list or a card, never on a control inside a card; 1 is the call', () => {
     renderPage('mock');
-    const toggle = container.querySelector<HTMLButtonElement>('ol[aria-label="Suggested picks, best first"] .suggestion-reason-toggle');
-    if (!toggle) throw new Error('No Full reasoning toggle');
-    act(() => { toggle.dispatchEvent(new KeyboardEvent('keydown', { key: '1', bubbles: true })); });
+    const queue = container.querySelector<HTMLButtonElement>('ol[aria-label="Other options, best first"] button[aria-label="Add Receiver 2 to queue"]');
+    if (!queue) throw new Error('No Queue on the row');
+    act(() => { queue.dispatchEvent(new KeyboardEvent('keydown', { key: '2', bubbles: true })); });
     expect(mocks.draftPlayer).not.toHaveBeenCalled();
-    const card = container.querySelector<HTMLElement>('ol[aria-label="Suggested picks, best first"] article');
+    const card = container.querySelector<HTMLElement>('ol[aria-label="Other options, best first"] article');
     if (!card) throw new Error('No card');
+    act(() => { card.dispatchEvent(new KeyboardEvent('keydown', { key: '2', bubbles: true })); });
+    expect(mocks.draftPlayer).toHaveBeenLastCalledWith(expect.objectContaining({ id: 'wr-2' }));
     act(() => { card.dispatchEvent(new KeyboardEvent('keydown', { key: '1', bubbles: true })); });
-    expect(mocks.draftPlayer).toHaveBeenCalledWith(expect.objectContaining({ id: 'wr-1' }));
+    expect(mocks.draftPlayer).toHaveBeenLastCalledWith(expect.objectContaining({ id: 'wr-1' }));
   });
 
   it('drafts the leader in Quick Mock', () => {
@@ -806,13 +809,13 @@ describe('Assistant decision hero', () => {
     expect(document.querySelector('.rec-context')?.textContent).not.toContain('Receiver 1');
     click(button('Suggestions'));
     // The availability map's 90% survival, not the recommendation's own 40%: the page's one source for the estimate.
-    expect([...hero().querySelectorAll('.call-stat')].map((stat) => stat.textContent)).toEqual(['10%gone by 2.12', '+59over fill-in', 'Tier 13 WRs left']);
+    expect([...hero().querySelectorAll('.call-stat')].map((stat) => stat.textContent)).toEqual(['90%available at 2.12', '+59over fill-in', 'Tier 13 WRs left']);
     const draft = [...hero().querySelectorAll('button')].find((candidate) => candidate.textContent === 'Draft 1');
     if (draft) click(draft);
     expect(mocks.draftPlayer).toHaveBeenCalledWith(expect.objectContaining({ id: 'wr-1' }));
     // The lens toggle lives in the hero only.
-    expect(document.querySelectorAll('[role="group"][aria-label="Decision lens"]')).toHaveLength(1);
-    expect(hero().querySelector('[role="group"][aria-label="Decision lens"]')).not.toBeNull();
+    expect(document.querySelectorAll('[role="group"][aria-label="Recommend by"]')).toHaveLength(1);
+    expect(hero().querySelector('[role="group"][aria-label="Recommend by"]')).not.toBeNull();
   });
 
   it('keeps the recommendation fixed while viewing another player and comparing the pair', () => {
@@ -826,7 +829,6 @@ describe('Assistant decision hero', () => {
     expect(hero().querySelector('[data-headshot-label]')?.textContent).toBe('R1');
     expect(analysisPanel().querySelector('.rec-analysis-name')?.textContent).toBe('Receiver 3');
     expect(analysisPanel().querySelector('[data-headshot-label]')?.textContent).toBe('R3');
-    expect(container.querySelector('.suggestion-row[data-lead] h3')?.textContent).toBe('Receiver 1');
     expect(container.querySelector('.suggestion-row[data-selected] h3')?.textContent).toBe('Receiver 3');
 
     click(button('Compare with Receiver 1'));
@@ -841,7 +843,7 @@ describe('Assistant decision hero', () => {
     try {
       renderPage('mock');
       // The mock's Ranked Fit has no leader, so Best Pick's top pick differs and the hero offers the switch.
-      const switchButton = [...hero().querySelectorAll('button')].find((candidate) => candidate.textContent.includes('Best Pick picks'));
+      const switchButton = [...hero().querySelectorAll('button')].find((candidate) => candidate.textContent.includes('Best value:'));
       if (!switchButton) throw new Error('No lens switch button');
       act(() => { switchButton.focus(); });
       click(switchButton);
