@@ -166,9 +166,10 @@ describe('season range row', () => {
 
   it('writes the range and the experts\' average and span as text, with no agreement tag', () => {
     const row = renderRow(new Map([[leader.id, { floor: 259, projection: 284, ceiling: 313 }]]), { best: 11, worst: 57, average: 16.4 });
-    expect(row?.textContent).toBe('Season rangeFloor 259Proj 284Ceiling 313Experts avg #16 · #11–#57');
+    expect(row?.textContent).toBe('Season range259313Proj 284Experts avg #16 · #11–#57');
+    expect(row?.querySelector('[role="img"]')?.getAttribute('aria-label')).toBe('Range 259 to 313, projection 284');
     expect(row?.textContent).not.toMatch(/Agree|Split/);
-    // The bar repeats the text, so only the values are read out.
+    // The track itself is drawing only: the label names the range.
     expect(row?.querySelector('.range-track')?.getAttribute('aria-hidden')).toBe('true');
   });
 
