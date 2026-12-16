@@ -67,9 +67,9 @@
    its button instead of running past the card's clipped edge. */
 .call-actions .rec-action, .call-secondary { height: auto; white-space: normal; text-wrap: balance; }
 
-/* The season range and the experts' ranks: one 32px line under the call (the skeleton's height). On a narrow screen
+/* The season range and the experts' ranks: one 28px line under the call (the skeleton's height). On a narrow screen
    the parts wrap; every value stays text. */
-.call-range { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; min-height: 32px; padding: 5px var(--call-pad); border-top: 1px solid var(--color-border); color: var(--color-muted-foreground); font-size: var(--text-sm); }
+.call-range { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; min-height: 28px; padding: 3px var(--call-pad); border-top: 1px solid var(--color-border); color: var(--color-muted-foreground); font-size: var(--text-sm); }
 .call-range .range-bar { flex: 1 1 240px; }
 .call-range p strong { color: var(--color-foreground); font-weight: 600; }
 
