@@ -12,7 +12,7 @@ import { WorkspaceTestProvider } from '@/workspace/workspace-test-helpers';
 import { DraftDock } from './DraftDock';
 import { storeSuggestionShortcutScope, SUGGESTION_SHORTCUT_STORAGE_KEY } from './suggestion-shortcut-preference';
 import { SuggestionHotkeys } from './useSuggestionHotkeys';
-import { SuggestionActionsProvider } from './SuggestionActionsContext';
+import { SuggestionActionsProvider, useSharedSuggestionActions, type SuggestionActions } from './SuggestionActionsContext';
 
 function player(index: number): Player {
   const base = VISUAL_PLAYERS[0];
@@ -58,12 +58,17 @@ vi.mock('./DraftQueuePanel', () => ({ DraftQueuePanel: () => createElement('div'
 
 let container: HTMLDivElement;
 let root: Root;
+let shared: SuggestionActions | null = null;
+function Probe(): null {
+  shared = useSharedSuggestionActions();
+  return null;
+}
 let store: ReturnType<typeof createDraftStore>;
 function render(): void {
   act(() => {
     root.render(createElement(WorkspaceTestProvider, { store, children: createElement(TooltipProvider, null, createElement(SuggestionActionsProvider, null,
       createElement(DraftDock, { expanded: true, onExpandedChange: vi.fn(), onOpenAssistant: vi.fn() }),
-      createElement(SuggestionHotkeys))) }));
+      createElement(SuggestionHotkeys), createElement(Probe))) }));
   });
 }
 beforeEach(() => {
@@ -117,6 +122,26 @@ it('keeps the guards: not a held key, not while typing, not with a dialog open, 
   expect(press(document.body, '1').defaultPrevented).toBe(false);
   expect(mocks.draftPlayer).not.toHaveBeenCalled();
   expect(window.localStorage.getItem(SUGGESTION_SHORTCUT_STORAGE_KEY)).toBe('focused');
+});
+
+it('acts on key 5 only after "Show another option" adds it, back to four on a new lens, and never in the dock', () => {
+  expect(press(document.body, '5').defaultPrevented).toBe(false);
+  act(() => { expect(shared?.showAnother()).toBe(true); });
+  expect(shared?.suggestions).toHaveLength(5);
+  // The dock keeps its four cards whatever the Assistant added.
+  const tab = [...container.querySelectorAll<HTMLElement>('[role="tab"]')].find((item) => item.textContent.includes('Suggestions'));
+  act(() => { tab?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); tab?.click(); });
+  expect(container.querySelectorAll('[data-suggestion-player]')).toHaveLength(4);
+  expect(press(document.body, '5').defaultPrevented).toBe(true);
+  expect(mocks.draftPlayer.mock.calls.map((call) => (call[0] as Player).id)).toEqual(['wr-5']);
+  act(() => { store.getState().setDecisionLens('best-player'); });
+  expect(shared?.suggestions).toHaveLength(4);
+  expect(press(document.body, '5').defaultPrevented).toBe(false);
+  // Six players in all: two more can be added, then there is none left.
+  act(() => { shared?.showAnother(); });
+  act(() => { shared?.showAnother(); });
+  act(() => { expect(shared?.showAnother()).toBe(false); });
+  expect(shared?.suggestions).toHaveLength(6);
 });
 
 it.each([

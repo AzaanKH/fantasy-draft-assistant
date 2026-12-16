@@ -37,7 +37,7 @@ export const ACTIONS = 'mt-auto flex gap-2 pt-3';
 export interface SuggestionCardProps {
   readonly recommendation: Recommendation;
   readonly rank: number;
-  /** 1-4: the number key that acts on this card. */
+  /** 1-9: the number key that acts on this card (5-9 only after the Assistant's "Show another option"). */
   readonly shortcut: number;
   readonly player?: Player;
   readonly action: PoolEnterAction;

@@ -21,13 +21,14 @@ const press = (target: HTMLElement, key: string, repeat: boolean): KeyboardEvent
   return event;
 };
 
-it('lets the first press of Enter, Space, Q and 1-4 through and swallows every repeat of a held key', () => {
-  for (const key of ['Enter', ' ', 'q', 'Q', '1', '2', '3', '4']) {
+it('lets the first press of Enter, Space, Q and 1-9 through and swallows every repeat of a held key', () => {
+  const keys = ['Enter', ' ', 'q', 'Q', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
+  for (const key of keys) {
     expect(press(button, key, false).defaultPrevented).toBe(false);
     expect(press(button, key, true).defaultPrevented).toBe(true);
   }
   // Each key reached the page exactly once.
-  expect(seen).toHaveBeenCalledTimes(8);
+  expect(seen).toHaveBeenCalledTimes(keys.length);
 });
 
 it('keeps typing repeats in a field, but never a repeated Enter', () => {
