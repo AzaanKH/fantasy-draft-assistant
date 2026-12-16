@@ -867,42 +867,55 @@ describe('Assistant decision hero', () => {
     }
   });
 
-  it('offers Compare when every lens agrees and opens the analysis on it', () => {
+  function compareCards(): HTMLElement[] {
+    return [...container.querySelectorAll<HTMLElement>('.cmp-card')];
+  }
+
+  it('opens Compare top 4 in place of the option list, from either view, and returns focus to it on close', () => {
     act(() => { draftStore.setState({ decisionLens: 'best-pick' }); });
     try {
       renderPage('mock');
-      click(button('Compare options'));
-      expect(document.getElementById('rec-tab-compare')?.getAttribute('aria-selected')).toBe('true');
-      click(labelled('View analysis for Receiver 4'));
-      click(button('Why this player?'));
-      click(button('Compare options'));
-      expect(analysisPanel().querySelector('.rec-compare caption')?.textContent).toContain('Compare Receiver 4 and Receiver 1.');
-      click(labelled('Change comparison player'));
-      const partner = [...document.querySelectorAll<HTMLButtonElement>('ul[aria-label="Comparison players"] button')].find((item) => item.textContent.includes('Receiver 3'));
-      if (!partner) throw new Error('Receiver 3 is not offered for comparison');
-      click(partner);
-      expect(analysisPanel().querySelector('.rec-compare caption')?.textContent).toContain('Compare Receiver 4 and Receiver 3.');
-      click(button('Compare options'));
-      expect(analysisPanel().querySelector('.rec-compare caption')?.textContent).toContain('Compare Receiver 4 and Receiver 1.');
+      click(button('Position tiers'));
+      const trigger = button('Compare top 4');
+      act(() => { trigger.focus(); });
+      click(trigger);
+      expect(trigger.getAttribute('aria-expanded')).toBe('true');
+      expect(container.querySelector('.suggestion-list')).toBeNull();
+      expect(document.activeElement?.id).toBe('cmp-heading');
+      expect(compareCards().map((card) => card.querySelector('h3')?.textContent)).toEqual(['Receiver 1', 'Receiver 2', 'Receiver 3', 'Receiver 4']);
+      // Every card has the same rows in the same order.
+      const rows = compareCards().map((card) => [...card.querySelectorAll('dt')].map((term) => term.textContent).join('|'));
+      expect(new Set(rows.map((row) => row.replace(/^At \S+/, 'At'))).size).toBe(1);
+      // The call's card holds the view's one filled Draft; the call's own goes quiet and the others Queue.
+      const [call, ...others] = compareCards();
+      const draft = call?.querySelector<HTMLButtonElement>('button[data-variant="default"]');
+      expect(draft?.textContent).toMatch(/^Draft /);
+      expect(container.querySelectorAll('main button[data-variant="default"]')).toHaveLength(1);
+      others.forEach((card) => { expect(card.querySelector('button')?.textContent.trim()).toBe('Queue'); });
+      if (draft) click(draft);
+      expect(mocks.draftPlayer).toHaveBeenCalledWith(expect.objectContaining({ id: 'wr-1' }));
+
+      act(() => { document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); });
+      expect(compareCards()).toHaveLength(0);
+      expect(container.querySelector('.suggestion-list')).not.toBeNull();
+      expect(document.activeElement).toBe(trigger);
+      expect(trigger.getAttribute('aria-expanded')).toBe('false');
     } finally {
       act(() => { draftStore.setState({ decisionLens: 'ranked-fit' }); });
     }
   });
 
-  it.each(['closed tier analysis', 'unranked player'])('starts Compare options with the leader for a %s', (scenario) => {
+  it('drafts in Sleeper, not in the compare cards: every card Queues, as the call does', () => {
     act(() => { draftStore.setState({ decisionLens: 'best-pick' }); });
     try {
-      renderPage('mock', { initialSelectedPlayerId: scenario === 'unranked player' ? 'wr-100' : 'wr-3' });
-      if (scenario === 'closed tier analysis') {
-        click(button('Position tiers'));
-        click(button(/^Receiver 3/));
-        click(button('Close analysis'));
-        expect(container.querySelector('.rec-tiers-analysis')).toBeNull();
-      } else {
-        expect(analysisPanel().querySelector('.rec-analysis-name')?.textContent).toBe('Receiver 100');
-      }
-      click(button('Compare options'));
-      expect(analysisPanel().querySelector('.rec-compare caption')?.textContent).toContain('Compare Receiver 1 and Receiver 2.');
+      renderPage('live');
+      click(button('Compare top 4'));
+      expect(compareCards()).toHaveLength(4);
+      expect(container.querySelector('.cmp-card button[data-variant="default"]')).toBeNull();
+      click(labelled('Add Receiver 2 to queue'));
+      expect(mocks.togglePlayerQueued).toHaveBeenCalledWith('wr-2');
+      click(button('Close'));
+      expect(compareCards()).toHaveLength(0);
     } finally {
       act(() => { draftStore.setState({ decisionLens: 'ranked-fit' }); });
     }

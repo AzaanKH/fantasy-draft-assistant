@@ -67,7 +67,7 @@ export async function checkAssistantGlance(browser: Browser, viewport: { readonl
         const companion = call?.querySelector('[data-provider-instruction]');
         if (companion) need('provider instruction', companion, /^Make the pick in /);
         else need('primary action', call?.querySelector('.call-actions .rec-action'), /^(Draft \S|Record pick)/);
-        need('second action', call?.querySelector('.call-secondary'), /(: \S|Compare options)/);
+        need('second action', call?.querySelector('.call-secondary'), /(: \S|Compare top \d)/);
         need('availability figure', call?.querySelector('.call-stat'), /^\d{1,3}%available at \d+\.\d+$/);
         const nextTurns = [...document.querySelectorAll('[data-next-turn]')].filter(shown).map((element) => (element.textContent ?? '').trim());
         return { missing, nextTurns, scrolled: window.scrollY };

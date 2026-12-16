@@ -42,6 +42,7 @@ export function DecisionHero({
   roster,
   draft,
   previewName,
+  comparing = false,
   onCompare,
 }: {
   /** The selected lens's order. */
@@ -64,8 +65,10 @@ export function DecisionHero({
   readonly draft: { readonly mode: AssistantDraftMode; readonly provider: DraftProvider | null; readonly nextPickLabel: string | null };
   /** The player Roster needs previews: on screen too, so the call's short name must not echo his. */
   readonly previewName?: string;
-  /** Opens Compare on the call, when every lens agrees. */
-  readonly onCompare: (playerId: string, origin: HTMLElement) => void;
+  /** Compare top 4 is open: its call card holds the view's one filled Draft, so the call's own goes quiet. */
+  readonly comparing?: boolean;
+  /** Opens or closes Compare top 4 when every lens agrees; `origin` gets focus back when it closes. */
+  readonly onCompare: (origin: HTMLElement) => void;
 }): React.ReactElement {
   const hero = view.preferred;
   const heroId = hero?.playerId;
@@ -105,6 +108,7 @@ export function DecisionHero({
             roster={roster}
             draft={draft}
             previewName={previewName}
+            comparing={comparing}
             onCompare={onCompare}
           />
         </div>
@@ -113,7 +117,7 @@ export function DecisionHero({
   );
 }
 
-function HeroCall({ view, output, lens, onLensChange, byPosition, availabilityById, player, range, experts, scale, need, roster, draft, previewName, onCompare }: {
+function HeroCall({ view, output, lens, onLensChange, byPosition, availabilityById, player, range, experts, scale, need, roster, draft, previewName, comparing, onCompare }: {
   readonly view: DraftDecisionView;
   readonly output: HeroOutput;
   readonly lens: DecisionLens;
@@ -128,7 +132,8 @@ function HeroCall({ view, output, lens, onLensChange, byPosition, availabilityBy
   readonly roster: { readonly players: readonly Player[]; readonly requirements: RosterRequirements };
   readonly draft: { readonly mode: AssistantDraftMode; readonly provider: DraftProvider | null; readonly nextPickLabel: string | null };
   readonly previewName: string | undefined;
-  readonly onCompare: (playerId: string, origin: HTMLElement) => void;
+  readonly comparing: boolean;
+  readonly onCompare: (origin: HTMLElement) => void;
 }): React.ReactElement | null {
   // Roster needs' own test, so the call never claims value the lineup preview shows on the bench.
   const starts = React.useMemo(
@@ -170,7 +175,7 @@ function HeroCall({ view, output, lens, onLensChange, byPosition, availabilityBy
         </div>
         <div className="call-actions">
           <ViewedPlayerAction player={player} playerName={hero.playerName} mode={draft.mode} provider={draft.provider}
-            nextPickLabel={draft.nextPickLabel} draftLabel={`Draft ${short}`} keepsFocus />
+            nextPickLabel={draft.nextPickLabel} draftLabel={`Draft ${short}`} quiet={comparing} keepsFocus />
           {other ? (
             <Button variant="outline" className="call-secondary" title={`Switch to ${DECISION_LENS_LABELS[other.lens]}`}
               onClick={() => { onLensChange(other.lens); }}>
@@ -178,8 +183,9 @@ function HeroCall({ view, output, lens, onLensChange, byPosition, availabilityBy
               {DECISION_LENS_LABELS[other.lens]}: {shortPlayerName(other.recommendation.playerName, other.recommendation.position, [hero.playerName, ...onScreen])}
             </Button>
           ) : (
-            <Button variant="outline" className="call-secondary" onClick={(event) => { onCompare(hero.playerId, event.currentTarget); }}>
-              <GitCompareArrows className="size-4" aria-hidden="true" /> Compare options
+            <Button variant="outline" className="call-secondary" aria-expanded={comparing} aria-controls={comparing ? 'cmp' : undefined}
+              onClick={(event) => { onCompare(event.currentTarget); }}>
+              <GitCompareArrows className="size-4" aria-hidden="true" /> Compare top {String(Math.min(view.recommendations.length, 4))}
             </Button>
           )}
         </div>

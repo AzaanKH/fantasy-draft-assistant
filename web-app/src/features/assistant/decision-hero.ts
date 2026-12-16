@@ -9,7 +9,7 @@ const plural = (count: number, word: string): string => `${String(count)} ${word
  * The player's value over a fill-in starter: the guarded figure every other surface shows, so the two never differ.
  * Left out below 0: "-109 over fill-in" never argues for the call, and the reason line explains a late pick.
  */
-function heroValueOverReplacement(recommendation: Recommendation): number | undefined {
+export function heroValueOverReplacement(recommendation: Recommendation): number | undefined {
   const vor = recommendation.diagnostics?.valueOverReplacement ?? recommendation.decisionFactors?.leagueValue.valueOverReplacement;
   return typeof vor === 'number' && Number.isFinite(vor) && Math.round(vor) >= 0 ? vor : undefined;
 }

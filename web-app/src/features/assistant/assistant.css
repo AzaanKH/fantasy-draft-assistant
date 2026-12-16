@@ -530,3 +530,15 @@
 .rec-viewed-action-control { display: inline-flex; flex: none; max-width: 100%; }
 .rec-viewed-action .rec-action-note { margin-top: 0; flex: 1 1 120px; line-height: 1rem; }
 .rec-viewed-action-error { flex-basis: 100%; color: var(--color-danger); font-size: var(--text-xs); font-weight: 600; }
+
+/* Compare top 4: one value card per player, the same rows in the same order. Narrow windows wrap the cards inside
+   their own grid, never past the page. */
+.cmp-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
+.cmp-card { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-card); text-align: center; font-size: var(--text-sm); }
+.cmp-card h3, .cmp-tier { font: 700 var(--text-display-title)/1 var(--font-display); text-transform: uppercase; }
+.cmp-card h3 { font-size: 1.5rem; }
+.cmp-tier { padding: 6px; background: var(--color-surface-inset); }
+.cmp-card dl div { display: grid; grid-template-columns: 1fr auto; gap: 4px; padding-bottom: 6px; text-align: left; }
+.cmp-card dt { color: var(--color-muted-foreground); }
+.cmp-card dd { font-weight: 600; white-space: nowrap; }
+.cmp-card .range-bar { grid-column: span 2; }

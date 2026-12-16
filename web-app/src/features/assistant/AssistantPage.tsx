@@ -25,6 +25,7 @@ import { collectRecommendations } from './assistant-pool';
 import { PositionTiersView } from './PositionTiersView';
 import { AssistantDataProvider, type AssistantData } from './AssistantDataContext';
 import { DecisionHero } from './DecisionHero';
+import { CompareTopCards } from './CompareTopCards';
 import { useTierDrawer } from './useTierDrawer';
 import { AnalysisPinProbe } from './AnalysisPinProbe';
 import { useAssistantSubject } from './useAssistantSubject';
@@ -191,16 +192,24 @@ export function AssistantPage({
     setSelectedLens(lens);
     resetSubject();
   }, [resetSubject, setSelectedLens]);
-  const setAnalysisTab = subject.setTab;
-  // Compare the visible subject against the recommendation. A closed tier sheet has no visible subject.
-  const comparisonSubject = (view === 'suggestions' || tierDrawer.isOpen) && subject.subject.viewed.kind === 'recommendation'
-    ? subject.viewedPlayerId
-    : undefined;
-  const openCompare = React.useCallback((playerId: string, origin: HTMLElement) => {
-    if (view === 'tiers') openTierDrawer(origin);
-    explain(comparisonSubject ?? playerId);
-    setAnalysisTab('compare');
-  }, [comparisonSubject, explain, openTierDrawer, setAnalysisTab, view]);
+  // Compare top 4 opens in place of the option list, and focus returns to the button that opened it when it closes.
+  const [comparing, setComparing] = React.useState(false);
+  const compareOrigin = React.useRef<HTMLElement | null>(null);
+  const compareHeading = React.useRef<HTMLHeadingElement>(null);
+  const closeCompare = React.useCallback(() => {
+    setComparing(false);
+    compareOrigin.current?.focus();
+  }, []);
+  const toggleCompare = React.useCallback((origin: HTMLElement) => {
+    if (comparing) { closeCompare(); return; }
+    compareOrigin.current = origin;
+    flushSync(() => {
+      setView('suggestions');
+      setComparing(true);
+    });
+    compareHeading.current?.focus({ preventScroll: true });
+    compareHeading.current?.scrollIntoView({ block: 'nearest' });
+  }, [closeCompare, comparing, setView]);
   /** The summary's "Queue & roster": switch the dock to the queue, then bring it on screen with focus on its heading. */
   const revealQueue = React.useCallback(() => {
     flushSync(() => { setDock('queue'); });
@@ -278,7 +287,8 @@ export function AssistantPage({
         roster={heroRoster}
         draft={{ mode, provider: liveSync.connection?.provider ?? null, nextPickLabel }}
         previewName={rosterSubject?.playerName}
-        onCompare={openCompare}
+        comparing={comparing}
+        onCompare={toggleCompare}
       />
       <AssistantContextBar
         tabs={<AssistantViewTabs view={view} onChange={setView} />}
@@ -311,11 +321,13 @@ export function AssistantPage({
       ) : (
       <SuggestionsLayout
         main={(<>
-          <LeadHeading cardsShown={!deferredSearch} cardCount={Math.min(overall.recommendations.length, SUGGESTION_COUNT)}
+          <LeadHeading cardsShown={!deferredSearch && !comparing} cardCount={Math.min(overall.recommendations.length, SUGGESTION_COUNT)}
             search={<AssistantSearch ref={searchRef} value={searchQuery} onChange={setSearchQuery} onArrowDown={focusFirstResult} />} />
 
           {/* A search replaces the four cards with its matches, directly under the search box; clearing it brings them back. */}
-          {deferredSearch ? null : (
+          {comparing ? (
+            <CompareTopCards ref={compareHeading} recommendations={overall.recommendations} callId={overall.preferred?.playerId} onClose={closeCompare} />
+          ) : deferredSearch ? null : (
             <DraftSuggestions
               variant="assistant"
               selectedPlayerId={subject.viewedPlayerId}
