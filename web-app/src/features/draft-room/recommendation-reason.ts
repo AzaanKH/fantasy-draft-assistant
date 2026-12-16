@@ -34,16 +34,19 @@ export function getRecommendationReason(
   divergenceFactor: DecisionDivergenceFactor | null = null
 ): string {
   const factors = recommendation.decisionFactors;
-  // Only Best Pick's order comes from its factors; the other lenses say why they rank the player.
-  if (!factors || lens !== 'best-pick') {
-    return sentenceCase(recommendation.reason.split(' · ')[0] ?? recommendation.reason);
+  // Only Best Pick's order comes from its factors; the other lenses say why they rank the player, in plain words.
+  if (lens !== 'best-pick') {
+    const rank = recommendation.diagnostics?.expertRank ?? factors?.playerQuality.ecrRank;
+    const at = typeof rank === 'number' ? `, ${RANKING_LABELS.short} #${String(rank)}` : '';
+    return lens === 'ranked-fit' ? `Highest-ranked player who still fits your roster${at}.` : `Highest-ranked player left${at}.`;
   }
+  if (!factors) return sentenceCase(recommendation.reason.split(' · ')[0] ?? recommendation.reason);
 
   if (factors.conservativeBoundary.feasibilityException) {
     const selectionLabel = factors.rosterFit.selectionsRemaining === 1
       ? 'selection'
       : 'selections';
-    return `Keeps a legal roster possible with ${String(factors.rosterFit.selectionsRemaining)} ${selectionLabel} left.`;
+    return `Keeps your roster fillable with ${String(factors.rosterFit.selectionsRemaining)} ${selectionLabel} left.`;
   }
 
   const reasonFactor = getReasonFactor(recommendation, divergenceFactor);

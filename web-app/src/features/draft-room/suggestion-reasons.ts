@@ -101,7 +101,7 @@ export interface TakeOrWaitVerdict {
   readonly kind: TakeOrWaitDecision['kind'];
   readonly label: (typeof VERDICT_LABELS)[TakeOrWaitDecision['kind']];
   /**
-   * The plain conclusion: "likely gone by 2.08". Never a figure another part of the page shows (the card's %, the
+   * The plain conclusion: "unlikely to last to 2.08", in the page's availability framing. Never a figure another part of the page shows (the card's %, the
    * analysis's cost of waiting), so each timing fact is stated once.
    */
   readonly reason: string;
@@ -111,9 +111,9 @@ export interface TakeOrWaitVerdict {
 export function describeTakeOrWait(decision: TakeOrWaitDecision): TakeOrWaitVerdict {
   const at = decision.nextPickLabel ?? 'your next pick';
   const reasons: Readonly<Record<TakeOrWaitDecision['basis'], string>> = {
-    'likely-gone': `likely gone by ${at}`,
-    'may-be-gone': `may be gone by ${at}`,
-    'tier-end': `last of the tier, may be gone by ${at}`,
+    'likely-gone': `unlikely to last to ${at}`,
+    'may-be-gone': `may not last to ${at}`,
+    'tier-end': `last of the tier, may not last to ${at}`,
     'cost-unknown': `likely still there at ${at}, but it isn't known whether waiting is safe`,
     'cost-material': `likely still there at ${at}, but waiting has a real cost`,
     'cost-small': `likely still there at ${at}, and waiting costs little`,

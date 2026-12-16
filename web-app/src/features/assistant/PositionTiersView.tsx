@@ -5,7 +5,7 @@ import { getInjuryTag } from '@/lib/player-status';
 import { getPlayerRisk } from '@/lib/player-risk';
 import { PositionTag } from '@/components/PositionTag';
 import { OFFENSIVE_POSITIONS, POSITIONS, type Player, type Position } from '@fantasy-draft/shared/league';
-import type { Recommendation } from '@fantasy-draft/shared/draft';
+import { DECISION_LENS_LABELS, type Recommendation } from '@fantasy-draft/shared/draft';
 import { MAX_PLAYER_NAME_LENGTH } from '@fantasy-draft/shared/units';
 import { ArrowDown, ArrowLeft, ArrowRight, Check, Plus, Search, X } from 'lucide-react';
 import * as React from 'react';
@@ -164,7 +164,7 @@ const TierRow = React.memo(function TierRow({
     tierRankText(player.ecrRank),
     player.team,
     drafted ? (draftedPickLabel ? `Drafted ${draftedPickLabel}` : 'Drafted') : null,
-    isBestPick ? 'Best Pick' : null,
+    isBestPick ? DECISION_LENS_LABELS['best-pick'] : null,
     isSelected ? 'Viewing' : null,
     firstLikely && nextPickLabel ? firstLikelyText(nextPickLabel) : null,
   ].filter(Boolean).join(', ');

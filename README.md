@@ -12,7 +12,7 @@ Submit your picks in the provider's own draft room.
 ## What it does
 
 - **Draft workspace.** Follow the snake draft board, search the player pool, keep a shortlist, and track your roster.
-- **Draft decisions.** Compare three decision lenses. Ranked Fit, the default, follows expert rankings among players who keep a legal roster possible. Best Pick also weighs league value, roster fit, and draft timing. Best Player follows the rankings alone. A separate Best Value list shows actionable Sleeper market discounts. Explanations cover positional depth, tiers, and the chance a player lasts until your next pick.
+- **Draft decisions.** Compare three ways to rank. Fits my roster, the default, follows expert rankings among players who still fit your lineup. Best value also weighs league value, roster fit, and draft timing. Best overall follows the rankings alone. A separate market list shows actionable Sleeper discounts. Explanations cover positional depth, tiers, and the chance a player lasts until your next pick.
 - **Assistant.** Inspect a recommendation, compare alternatives, ask whether you can wait, and review roster needs. Its answers come from the app's ranking and draft calculations.
 - **Live sync.** Connect a provider draft by URL or ID. Sleeper and Yahoo use the local server; ESPN uses observations from your signed-in browser tab.
 - **Mock drafts and recovery.** Practice locally. During a live sync outage, record provisional picks and reconcile them when the provider returns.

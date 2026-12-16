@@ -49,7 +49,7 @@ function describeOpenSlot(position: Position, need: PositionNeed | undefined): s
 
 /**
  * The call's one reason, in plain words, from the same figures as the lens's why-text: Ranked Fit and Best Player
- * rank by the rankings alone (Ranked Fit only among players who keep a legal roster possible), so their line is the
+ * rank by the rankings alone (Ranked Fit only among players who keep a fillable roster possible), so their line is the
  * rank. Best Pick's line is the first deciding factor that holds for this player.
  */
 export function getHeroReason(
@@ -76,7 +76,7 @@ export function getHeroReason(
   const value = vor === undefined ? null : `${formatSignedNumber(Math.round(vor))} points over a fill-in ${position}`;
   const fallback = benchOnly
     ? describeDepth(position, factors?.depthValue)
-    : value ? `Projects ${value}${overall ? `, ${overall}` : ''}` : `Best Pick's top choice${overall ? `, ${overall}` : ''}`;
+    : value ? `Projects ${value}${overall ? `, ${overall}` : ''}` : `Top pick for value${overall ? `, ${overall}` : ''}`;
   if (!factors) return fallback;
   if (factors.conservativeBoundary.feasibilityException) {
     return `Keeps your roster fillable with ${plural(factors.rosterFit.selectionsRemaining, 'pick')} left`;
@@ -109,9 +109,9 @@ export function getHeroReason(
   return fallback;
 }
 
-/** The skip row's lead-in: a choice only on the clock; while waiting, just who should last to your pick. */
-export function getSkipRowLabel(position: Position, pickLabel: string, onClock: boolean): string {
-  return onClock ? `Skip ${position} now? Still there at ${pickLabel}:` : `Likely there at ${pickLabel}:`;
+/** The skip row's lead-in, in the page's one availability framing: the chance each player is still there. */
+export function getSkipRowLabel(pickLabel: string): string {
+  return `If you wait, available at ${pickLabel}`;
 }
 
 /** The top pick of each lens, as the decision output names them. */
@@ -147,11 +147,11 @@ export function shortPlayerName(name: string, position?: Position, among?: Itera
 }
 
 export interface HeroStat {
-  readonly key: 'gone' | 'value' | 'tier';
+  readonly key: 'available' | 'value' | 'tier';
   readonly value: string;
   readonly label: string;
   readonly title: string;
-  /** The gone-by figure reads as urgent once the player is more likely gone than not. */
+  /** The availability figure reads as urgent once the player is more likely gone than not. */
   readonly urgent?: boolean;
 }
 
@@ -163,14 +163,14 @@ export function getHeroStats(recommendation: Recommendation, availability: NextP
   const stats: HeroStat[] = [];
   const diagnostics = recommendation.diagnostics;
   if (availability.kind === 'estimate') {
-    const gone = Math.round((1 - availability.probability) * 100);
+    const available = Math.round(availability.probability * 100);
     const at = availability.pickLabel ?? 'your next pick';
     stats.push({
-      key: 'gone',
-      value: `${String(gone)}%`,
-      label: `gone by ${at}`,
-      title: `Estimated chance ${recommendation.playerName} is drafted before ${at}. An estimate, not a guarantee.`,
-      urgent: gone >= 50,
+      key: 'available',
+      value: `${String(available)}%`,
+      label: `available at ${at}`,
+      title: `Estimated chance ${recommendation.playerName} is still there at ${at}. An estimate, not a guarantee.`,
+      urgent: available < 50,
     });
   }
   const vor = starts === false ? undefined : heroValueOverReplacement(recommendation);

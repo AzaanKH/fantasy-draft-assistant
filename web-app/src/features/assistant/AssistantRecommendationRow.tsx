@@ -1,3 +1,4 @@
+import { DECISION_LENS_LABELS } from '@fantasy-draft/shared/draft';
 import { PositionTag } from '@/components/PositionTag';
 import { Button } from '@/components/ui/button';
 import { describeMissingAvailability, formatAvailabilityPercent, type NextPickAvailability } from '@/lib/next-pick-availability';
@@ -89,7 +90,7 @@ export const AssistantRecommendationRow = React.memo(function AssistantRecommend
           <span className="rec-meta">
             <PositionTag position={entry.position} />
             <span>{entry.team}</span>
-            {isBestPick ? <span className="rec-accent">Best Pick</span> : null}
+            {isBestPick ? <span className="rec-accent">{DECISION_LENS_LABELS['best-pick']}</span> : null}
             {limited ? (
               <span className="rec-limited" title={entry.recommendation ? 'Ranked only within his position for this pick.' : 'No model estimate for this player; draft and queue still work.'}>
                 {entry.recommendation ? `Outside top ${String(depth)}` : 'Limited analysis'}
@@ -104,7 +105,7 @@ export const AssistantRecommendationRow = React.memo(function AssistantRecommend
         </span>
         <span className="rec-candidate-action" data-pool-action={entry.playerId}>
           {action === 'draft' ? (
-            // Outlined: the leader's card holds the page's one filled Draft, so a list of rows is not a wall of them.
+            // Outlined: the call holds the page's one filled Draft, so a list of rows is not a wall of them.
             <Button size="sm" variant={state === 'failed' ? 'destructive' : 'outline'} disabled={pickInFlight}
               aria-busy={state === 'pending' || undefined} aria-describedby={state === 'failed' ? errorId : undefined}
               aria-label={state === 'failed' ? `Retry drafting ${name}` : `Draft ${name}`}

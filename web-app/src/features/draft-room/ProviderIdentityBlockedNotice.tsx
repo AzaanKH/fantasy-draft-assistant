@@ -40,8 +40,8 @@ export function ProviderIdentityBlockedNotice({
           <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
             The provider's picks include {String(count)} drafted{' '}
             {count === 1 ? 'player' : 'players'} that cannot map to canonical
-            player data. The resolved picks remain visible, but Best Pick, Best
-            Player, tier supply, and next-pick availability stay off until every
+            player data. The resolved picks remain visible, but recommendations,
+            tier supply, and next-pick availability stay off until every
             identity resolves.
           </p>
         </div>

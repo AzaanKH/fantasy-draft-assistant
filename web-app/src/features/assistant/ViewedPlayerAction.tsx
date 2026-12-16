@@ -23,7 +23,7 @@ export function ViewedPlayerAction({ player, playerName, mode, provider, nextPic
   readonly provider: DraftProvider | null;
   readonly nextPickLabel: string | null;
   readonly isQueued?: boolean;
-  /** Outlined, beside the suggestion cards, whose leader holds the page's one filled action. */
+  /** Outlined, beside the decision hero, whose call holds the page's one filled action. */
   readonly quiet?: boolean;
   /** The Draft button's text; the decision hero names the player ("Draft Hart"). */
   readonly draftLabel?: string;

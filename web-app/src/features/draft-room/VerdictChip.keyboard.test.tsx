@@ -35,10 +35,10 @@ it('opens the verdict rule and the card details from keyboard focus, keeping the
 it('leaves the rule to the list description inside the suggestion list, keeping the verdict and its reason', () => {
   act(() => {
     root.render(createElement(TooltipProvider, { delayDuration: 0,
-      children: createElement(VerdictChip, { verdict: { kind: 'take-now', label: 'Take now', reason: 'likely gone by 2.08' }, withRule: false }) }));
+      children: createElement(VerdictChip, { verdict: { kind: 'take-now', label: 'Take now', reason: 'unlikely to last to 2.08' }, withRule: false }) }));
   });
   const spoken = container.querySelector('button.suggestion-verdict .sr-only')?.textContent;
-  expect(spoken).toBe('Take now: likely gone by 2.08.');
+  expect(spoken).toBe('Take now: unlikely to last to 2.08.');
   expect(spoken).not.toContain(VERDICT_RULE);
 });
 

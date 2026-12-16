@@ -78,8 +78,8 @@ it.each([true, false])('opens Why for the active recommendation from the player 
   expect(badge?.textContent).toBe('Recommended');
   expect(badge?.closest('.draft-pool-name-line')?.querySelector('.draft-pool-name')?.textContent).toBe(rankedFit.playerName);
   act(() => { badge?.focus(); });
-  expect(document.querySelector('[role="tooltip"]')?.textContent).toContain('Ranked Fit');
-  expect(document.querySelector('[role="tooltip"]')?.textContent).toContain('Trusted ranking.');
+  expect(document.querySelector('[role="tooltip"]')?.textContent).toContain('Fits my roster');
+  expect(document.querySelector('[role="tooltip"]')?.textContent).toContain('Highest-ranked player who still fits your roster');
   act(() => { badge?.click(); });
   expect(onOpenAssistant).toHaveBeenCalledWith({ lens: 'why', selectedPlayerId: rankedFit.playerId });
   expect(store.getState().draftHistory).toHaveLength(0);

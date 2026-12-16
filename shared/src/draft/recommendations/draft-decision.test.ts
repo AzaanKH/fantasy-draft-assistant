@@ -193,10 +193,10 @@ describe('createDraftDecisionOutput', () => {
     );
 
     expect(output.decisionDivergenceFactor).toBe(factor);
-    expect(output.decisionDivergenceExplanation).toContain('Best Pick prefers Roster Builder over ECR Leader because');
+    expect(output.decisionDivergenceExplanation).toContain('Best value prefers Roster Builder over ECR Leader because');
     expect(output.decisionDivergenceExplanation).toContain(expected);
     expect(output.decisionDivergenceExplanation).toContain(
-      'while ECR Leader remains Ranked Fit at ECR #1.'
+      'while ECR Leader stays first in Fits my roster at ECR #1.'
     );
   });
 
@@ -251,7 +251,7 @@ describe('createDraftDecisionOutput', () => {
       'ranked-fit'
     );
 
-    expect(output.selectedView.explanationByPlayerId.get('fit')).toMatch(/Ranked Fit orders .* Best Pick analysis, which does not change this order: .*to his Best Pick score/);
+    expect(output.selectedView.explanationByPlayerId.get('fit')).toMatch(/Fits my roster orders .* Best value analysis, which does not change this order: .*to his Best value score/);
     expect(output.bestPickView.explanationByPlayerId.get('fit')).toMatch(/value adds 2\.0 to his score/);
   });
 });

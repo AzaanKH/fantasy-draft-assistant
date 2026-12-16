@@ -8,7 +8,6 @@ import { PlayerHeadshot } from '@/components/PlayerHeadshot';
 import { DraftIcon } from '@/components/DraftIcon';
 import { Button } from '@/components/ui/button';
 import { SUGGESTION_COUNT } from '@/features/draft-room/DraftSuggestions';
-import { useTurnStatus } from '@/features/draft-room/DraftTurnBanner';
 import { getNextPickAvailability, type NextPickAvailability } from '@/lib/next-pick-availability';
 import type { AssistantDraftMode } from './assistant-context';
 import { HeroTopRow } from './AssistantLayout';
@@ -112,8 +111,6 @@ function HeroCall({ view, output, lens, onLensChange, byPosition, availabilityBy
   readonly previewName: string | undefined;
   readonly onCompare: (playerId: string, origin: HTMLElement) => void;
 }): React.ReactElement | null {
-  // Keeper-aware: a reserved keeper at your slot is not a pick you can skip anything with.
-  const onClock = useTurnStatus()?.kind === 'on-clock';
   // Roster needs' own test, so the call never claims value the lineup preview shows on the bench.
   const starts = React.useMemo(
     () => player ? startsInLineup(previewCandidate(roster.players, player, roster.requirements)) : undefined,
@@ -141,7 +138,8 @@ function HeroCall({ view, output, lens, onLensChange, byPosition, availabilityBy
 
   return (
     <>
-      <div className="call-main">
+      {/* Key 1 acts on the call (data-suggestion-call); the list below holds 2-4. */}
+      <div className="call-main" data-suggestion-call={hero.playerId}>
         <span className="call-headshot" data-position={hero.position}>
           <PlayerHeadshot playerId={hero.playerId} name={hero.playerName} position={hero.position} team={player?.team} className="call-headshot-image helmet" />
           {player?.team ? <span className="call-team">{player.team}</span> : null}
@@ -155,10 +153,10 @@ function HeroCall({ view, output, lens, onLensChange, byPosition, availabilityBy
           <ViewedPlayerAction player={player} playerName={hero.playerName} mode={draft.mode} provider={draft.provider}
             nextPickLabel={draft.nextPickLabel} draftLabel={`Draft ${short}`} keepsFocus />
           {other ? (
-            <Button variant="outline" className="call-secondary" title={`Switch to the ${DECISION_LENS_LABELS[other.lens]} lens`}
+            <Button variant="outline" className="call-secondary" title={`Switch to ${DECISION_LENS_LABELS[other.lens]}`}
               onClick={() => { onLensChange(other.lens); }}>
               <ArrowLeftRight className="size-4" aria-hidden="true" />
-              {DECISION_LENS_LABELS[other.lens]} picks {shortPlayerName(other.recommendation.playerName, other.recommendation.position, [hero.playerName, ...onScreen])}
+              {DECISION_LENS_LABELS[other.lens]}: {shortPlayerName(other.recommendation.playerName, other.recommendation.position, [hero.playerName, ...onScreen])}
             </Button>
           ) : (
             <Button variant="outline" className="call-secondary" onClick={(event) => { onCompare(hero.playerId, event.currentTarget); }}>
@@ -181,13 +179,14 @@ function HeroCall({ view, output, lens, onLensChange, byPosition, availabilityBy
           ) : null}
           {skip && skipAt ? (
             <div className="call-skip">
-              <span className="call-skip-label">{getSkipRowLabel(skip.position, skipAt, onClock)}</span>
+              <span className="call-skip-label">{getSkipRowLabel(skipAt)}</span>
               <ul>
                 {skip.players.map((item) => {
                   const percent = Math.round(item.probability * 100);
                   return (
                     <li key={item.playerId} title={`${String(percent)}% chance ${item.playerName} is still there at ${skipAt}`}>
                       <span className="call-skip-name">{item.playerName}</span>
+                      {/* A full 0-100 track with a tick at 50%, so 77% and 90% read differently. */}
                       <span className="call-skip-bar" aria-hidden="true"><i style={{ width: `${String(percent)}%` }} /></span>
                       <strong>{percent}%</strong>
                     </li>

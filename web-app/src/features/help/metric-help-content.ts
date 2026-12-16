@@ -13,8 +13,8 @@ export const METRIC_HELP = {
       ? 'Model rank: the player-quality baseline for recommendations. Lower ranks are better.'
       : 'Expert consensus rank: the player-quality baseline for recommendations. Lower ranks are better.',
     detail: IS_DEMO
-      ? 'Model rank blends an experimental projection model with Sleeper rank. Best Pick starts from this baseline and also considers your roster, league value, tiers, and draft timing.'
-      : 'ECR combines expert rankings. Best Pick starts from this baseline and also considers your roster, league value, tiers, and draft timing.',
+      ? 'Model rank blends an experimental projection model with Sleeper rank. Best value starts from this baseline and also considers your roster, league value, tiers, and draft timing.'
+      : 'ECR combines expert rankings. Best value starts from this baseline and also considers your roster, league value, tiers, and draft timing.',
   },
   tier: {
     title: 'Position tier',
@@ -37,24 +37,24 @@ export const METRIC_HELP = {
     detail: 'Waiting cost compares this player with the Expected Next-Pick Alternative: the same-position fallback with the highest probability-weighted value at your next pick. It is part of Draft Timing and is an estimate, not a guarantee.',
   },
   bestPick: {
-    title: 'Best Pick',
-    summary: 'The available player recommended for improving your completed roster.',
-    detail: `The decision considers ${IS_DEMO ? 'model rankings' : 'expert rankings'}, league value, roster needs, useful reserves, tier supply, and next-pick timing. Best Pick can differ from Ranked Fit, the default lens, which follows the trusted player-quality ranking among players who keep a legal roster, without value or timing adjustments.`,
+    title: 'Best value',
+    summary: 'The available player who adds the most to your finished roster.',
+    detail: `It weighs ${IS_DEMO ? 'model rankings' : 'expert rankings'}, league value, roster needs, useful backups, tier supply and next-pick timing. It can differ from Fits my roster, the default, which follows the rankings among players who still fit your lineup, without value or timing.`,
   },
   rankedFit: {
-    title: 'Ranked Fit',
-    summary: 'The best-ranked available player who keeps a legal completed roster possible.',
-    detail: `Ranked Fit, the default lens, follows ${IS_DEMO ? 'model rankings' : 'expert rankings'} among players who leave enough selections to fill every starting spot. It does not add league value or draft timing; Best Pick does.`,
+    title: 'Fits my roster',
+    summary: 'The highest-ranked available player who still fits your starting lineup.',
+    detail: `The default. It follows ${IS_DEMO ? 'model rankings' : 'expert rankings'} among players who leave enough picks to fill every starting spot. It does not add league value or draft timing; Best value does.`,
   },
   bestPlayer: {
-    title: 'Best Player',
-    summary: 'The best-ranked available player, with no roster or timing adjustments.',
-    detail: `Best Player follows ${IS_DEMO ? 'model rankings' : 'expert rankings'} alone. Ranked Fit limits that order to players who keep a legal roster; Best Pick also weighs league value and draft timing.`,
+    title: 'Best overall',
+    summary: 'The highest-ranked available player, whatever your roster needs.',
+    detail: `It follows ${IS_DEMO ? 'model rankings' : 'expert rankings'} alone. Fits my roster limits that order to players who still fit your lineup; Best value also weighs league value and draft timing.`,
   },
   recommendationRank: {
     title: 'Rank for this pick',
-    summary: "This player's place among available players in the current decision lens.",
-    detail: 'Rank #1 is the first choice in that lens. Ranked Fit follows the trusted player-quality ranking among players who keep a legal roster; Best Pick also weighs league value and draft timing; Best Player follows the ranking alone. This rank can change as players are drafted.',
+    summary: "This player's place among available players in the current view.",
+    detail: 'Rank #1 is the first choice. Fits my roster follows the rankings among players who still fit your lineup; Best value also weighs league value and draft timing; Best overall follows the rankings alone. This rank can change as players are drafted.',
   },
 } as const satisfies Record<HelpMetric, { readonly title: string; readonly summary: string; readonly detail: string }>;
 

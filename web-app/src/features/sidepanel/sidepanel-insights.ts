@@ -20,8 +20,8 @@ export function getMissingSurvivalText(recommendation: Recommendation | undefine
 }
 /** One-line forms of the full lens ordering sentences (getDecisionLensOrderSentence), for the compact hero. */
 const COMPACT_LENS_RULES: Readonly<Record<Exclude<DecisionLens, 'best-pick'>, string>> = {
-  'ranked-fit': 'Ranked Fit: the rankings, keeping a legal roster.',
-  'best-player': 'Best Player: the rankings alone.',
+  'ranked-fit': 'Fits my roster: top-ranked who fits your lineup.',
+  'best-player': 'Best overall: the rankings alone.',
 };
 
 /**
@@ -76,7 +76,7 @@ export function getAnswerHeadline({ name, verdict, onClock, explainsComparison }
   return `${name} is the best current option.`;
 }
 
-/** "Can I wait?" answered from the shared verdict: "No. Likely gone by 2.08." */
+/** "Can I wait?" answered from the shared verdict: "No. Unlikely to last to 2.08." */
 export function getWaitAnswer(verdict: TakeOrWaitVerdict | null, finalPick: boolean): string {
   if (finalPick) return 'This is your final pick, so there is nothing to wait for.';
   if (!verdict) return 'There is no estimate yet of whether he lasts to your next pick.';

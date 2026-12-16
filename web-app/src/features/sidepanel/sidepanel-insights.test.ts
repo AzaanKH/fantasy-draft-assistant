@@ -20,7 +20,7 @@ describe('the side panel answer, from the shared verdict', () => {
   });
 
   it('answers Can I wait? in the verdict\'s words', () => {
-    expect(getWaitAnswer(verdict(0.2), false)).toBe('No. Likely gone by 2.08.');
+    expect(getWaitAnswer(verdict(0.2), false)).toBe('No. Unlikely to last to 2.08.');
     expect(getWaitAnswer(verdict(0.9, 0), false)).toBe('Yes. Likely still there at 2.08, and waiting costs little.');
     expect(getWaitAnswer(verdict(0.9, 40), false)).toBe('Probably. Likely still there at 2.08, but waiting has a real cost.');
     expect(getWaitAnswer(null, true)).toMatch(/final pick/);
@@ -59,12 +59,12 @@ describe('the compact decision explanation, per Decision Lens', () => {
 
   it('gives a Ranked Fit pick the one-line Ranked Fit rule, leaving Best Pick timing to Can I wait?', () => {
     const explanation = getCompactDecisionExplanation(timedPick, 'ranked-fit');
-    expect(explanation).toBe('Ranked Fit: the rankings, keeping a legal roster.');
+    expect(explanation).toBe('Fits my roster: top-ranked who fits your lineup.');
     expect(explanation).not.toMatch(/If you wait|moved this pick/);
   });
 
   it('gives a Best Player pick the one-line Best Player rule', () => {
-    expect(getCompactDecisionExplanation(timedPick, 'best-player')).toBe('Best Player: the rankings alone.');
+    expect(getCompactDecisionExplanation(timedPick, 'best-player')).toBe('Best overall: the rankings alone.');
   });
 
   it('keeps the timing flag in Best Pick, whose order it set', () => {
@@ -79,13 +79,13 @@ describe('the compact decision explanation, per Decision Lens', () => {
 
   it('leads a Ranked Fit final pick with the Ranked Fit rule and says timing does not apply', () => {
     const explanation = getCompactDecisionExplanation(finalPick, 'ranked-fit');
-    expect(explanation).toBe('Ranked Fit: the rankings, keeping a legal roster. This is your last pick, so timing does not apply.');
+    expect(explanation).toBe('Fits my roster: top-ranked who fits your lineup. This is your last pick, so timing does not apply.');
     expect(explanation).not.toMatch(/most value|If you wait|moved this pick/);
   });
 
   it('leads a Best Player final pick with the Best Player rule and says timing does not apply', () => {
     const explanation = getCompactDecisionExplanation(finalPick, 'best-player');
-    expect(explanation).toBe('Best Player: the rankings alone. This is your last pick, so timing does not apply.');
+    expect(explanation).toBe('Best overall: the rankings alone. This is your last pick, so timing does not apply.');
     expect(explanation).not.toMatch(/most value|If you wait|moved this pick/);
   });
 

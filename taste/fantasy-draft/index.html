@@ -1,0 +1,446 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Taste · Fantasy Draft design system</title>
+<style>
+  @font-face { font-family: "Barlow Condensed"; font-weight: 600; font-display: swap; src: url(../../web-app/src/assets/fonts/typeface-1.woff2) format("woff2"); }
+  @font-face { font-family: "Barlow Condensed"; font-weight: 700; font-display: swap; src: url(../../web-app/src/assets/fonts/typeface-2.woff2) format("woff2"); }
+  @font-face { font-family: "DM Sans"; font-weight: 400; font-display: swap; src: url(../../web-app/src/assets/fonts/typeface-3.woff2) format("woff2"); }
+  @font-face { font-family: "DM Sans"; font-weight: 500; font-display: swap; src: url(../../web-app/src/assets/fonts/typeface-4.woff2) format("woff2"); }
+  @font-face { font-family: "DM Sans"; font-weight: 600; font-display: swap; src: url(../../web-app/src/assets/fonts/typeface-5.woff2) format("woff2"); }
+  @font-face { font-family: "DM Sans"; font-weight: 700; font-display: swap; src: url(../../web-app/src/assets/fonts/typeface-6.woff2) format("woff2"); }
+  :root { --canvas: #141414; --canvas-ink: #8a8a8a; --canvas-ink-strong: #ededed; --canvas-panel: rgba(28,28,28,.92); --canvas-line: rgba(255,255,255,.1); }
+  /* Values copied from docs/design-system/tokens.json (night palette). Names map 1:1: --taste-surface = --night-surface, etc. */
+  :root {
+    --taste-ground: #05091e;
+    --taste-surface: #141b38;
+    --taste-raised: #1c2643;
+    --taste-inset: #0b1027;
+    --taste-line: #34415e;
+    --taste-ink: #ffffff;
+    --taste-ink-soft: #a5b3cb;
+    --taste-ink-subtle: #5b6a8a;
+    --taste-accent: #03fffa;
+    --taste-accent-subtle: #0a3447;
+    --taste-on-accent: #051827;
+    --taste-clock: #fde047;
+    --taste-good: #49e8cc;
+    --taste-bad: #ff8a97;
+    --taste-sans: "DM Sans", system-ui, sans-serif;
+    --taste-display: "Barlow Condensed", "DM Sans", sans-serif;
+    --taste-radius: 8px;
+    --taste-ease: cubic-bezier(.22, 1, .36, 1);
+  }
+</style>
+<script src="canvas.js"></script>
+</head>
+<body>
+<!--
+TASTE · Fantasy Draft (draft workspace + Assistant), design system v4 proposal
+Source:   the app's own tokens (docs/design-system/tokens.json, web-app/src/design-tokens.css), live demo /assistant and /draft,
+          Sleeper draft room (taste/sleeper-draft) for the board's look, FantasyPros Draft Assistant for the advice patterns
+          (pick predictor, recommendations by need, opponents' needs, post-draft grade) · 2026-12-15
+Feels:    Sleeper's navy draft room with a calm analyst beside you: one loud call, every number backed by a plain sentence
+Rules:    - No pills, no accent stripes: radius 4/6/8/12 only, state is a tint plus a word (lint: agent/no-pill-shape, no-accent-stripe)
+          - Barlow Condensed 700 only for the call and figures (call 56/52, stat 28/28); all other text DM Sans 400–700, 13–17px
+          - One cyan #03fffa fill per view, on the call's action; rows use outline buttons; yellow #fde047 only when you are on the clock
+          - Availability is always "% available at your next pick", drawn on one 0–100 track with the 50% mark; never "gone by"
+          - Feedback 150ms, content 180ms, ease cubic-bezier(.22,1,.36,1); content moves ≤4px; keyboard moves never animate
+Swaps:    none: DM Sans and Barlow Condensed are the app's OFL faces, loaded from web-app/src/assets/fonts
+Avoid:    repeating the #1 pick in three places, jargon in labels ("anchor", "legal roster", "lens"), two cyan buttons on screen
+-->
+
+<template id="palette" data-name="Palette · night ground, one cyan, position colours" data-w="680">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font: 12px/16px var(--taste-sans); }
+    .wrap { padding: 28px; }
+    .strip { display: flex; height: 110px; border-radius: 8px; overflow: hidden; outline: 1px solid var(--taste-line); }
+    .keys { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px 16px; margin-top: 20px; }
+    .keys i { display: block; height: 22px; border-radius: 4px; margin-bottom: 6px; outline: 1px solid rgba(255,255,255,.06); }
+    .role { color: var(--taste-ink-soft); }
+    h4 { grid-column: 1 / -1; margin: 10px 0 0; font: 600 11px/1 var(--taste-sans); letter-spacing: .04em; text-transform: uppercase; color: var(--taste-ink-subtle); }
+  </style>
+  <div class="wrap">
+    <div class="strip">
+      <div style="flex:44;background:#05091e"></div><div style="flex:28;background:#141b38"></div><div style="flex:8;background:#1c2643"></div><div style="flex:5;background:#0b1027"></div><div style="flex:5;background:#a5b3cb"></div><div style="flex:3;background:#03fffa"></div><div style="flex:2;background:#0a3447"></div><div style="flex:1.5;background:#fde047"></div><div style="flex:1;background:#ff80ad"></div><div style="flex:1;background:#49e8cc"></div><div style="flex:1;background:#4ad0ee"></div><div style="flex:1;background:#ffaf16"></div><div style="flex:1;background:#b5a3ff"></div><div style="flex:1;background:#fff"></div>
+    </div>
+    <div class="keys">
+      <div><i style="background:#05091e"></i>#05091E<div class="role">background</div></div>
+      <div><i style="background:#141b38"></i>#141B38<div class="role">surface · cards, cells</div></div>
+      <div><i style="background:#1c2643"></i>#1C2643<div class="role">raised · popovers, hover</div></div>
+      <div><i style="background:#0b1027"></i>#0B1027<div class="role">inset · tracks, wells</div></div>
+      <div><i style="background:#34415e"></i>#34415E<div class="role">border · 1px only</div></div>
+      <div><i style="background:#a5b3cb"></i>#A5B3CB<div class="role">muted text · 7.97:1</div></div>
+      <div><i style="background:#03fffa"></i>#03FFFA<div class="role">primary · one per view</div></div>
+      <div><i style="background:#0a3447"></i>#0A3447<div class="role">primary subtle · selected</div></div>
+      <div><i style="background:#fde047"></i>#FDE047<div class="role">on the clock only</div></div>
+      <div><i style="background:#49e8cc"></i>#49E8CC<div class="role">good · value, can wait</div></div>
+      <div><i style="background:#ff8a97"></i>#FF8A97<div class="role">bad · at risk, injury</div></div>
+      <div><i style="background:#051827"></i>#051827<div class="role">ink on any fill</div></div>
+      <h4>Positions (board cells, tags, roster slots: one set everywhere)</h4>
+      <div><i style="background:#ff80ad"></i>#FF80AD<div class="role">QB</div></div>
+      <div><i style="background:#49e8cc"></i>#49E8CC<div class="role">RB</div></div>
+      <div><i style="background:#4ad0ee"></i>#4AD0EE<div class="role">WR</div></div>
+      <div><i style="background:#ffaf16"></i>#FFAF16<div class="role">TE</div></div>
+      <div><i style="background:#b5a3ff"></i>#B5A3FF<div class="role">K, keeper</div></div>
+      <div><i style="background:#b4c2d9"></i>#B4C2D9<div class="role">DEF</div></div>
+    </div>
+  </div>
+</template>
+
+<template id="fonts" data-name="Fonts · DM Sans for reading, Barlow Condensed for the call" data-w="620">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); }
+    .fam { padding: 24px 28px; display: grid; grid-template-columns: auto 1fr; gap: 6px 24px; align-items: end; border-bottom: 1px solid var(--taste-line); }
+    .aa { font-size: 96px; line-height: .8; }
+    .set { font-size: 14px; line-height: 21px; color: var(--taste-ink-soft); word-break: break-all; }
+    .w { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: baseline; padding: 8px 0; border-top: 1px solid var(--taste-line); font-size: 20px; }
+    .w span { font: 400 12px var(--taste-sans); color: var(--taste-ink-soft); }
+    .name { grid-column: 1 / -1; margin-top: 4px; font: 12px var(--taste-sans); color: var(--taste-ink-subtle); }
+  </style>
+  <div class="fam" style="font-family:var(--taste-display)">
+    <div class="aa" style="font-weight:700">Aa</div>
+    <div class="set">ABCDEFGHIJKLMNOPQRSTUVWXYZ 0123456789 +−%</div>
+    <div class="w" style="font-weight:700;font-size:26px">Draft Jahmyr Gibbs · 72% <span>700 · the call, stat figures, lineup slot codes</span></div>
+    <div class="name">Barlow Condensed 600/700 · OFL · never for names in lists or body copy</div>
+  </div>
+  <div class="fam" style="font-family:var(--taste-sans)">
+    <div class="aa" style="font-weight:700;letter-spacing:-0.03em">Aa</div>
+    <div class="set">ABCDEFGHIJKLMNOPQRSTUVWXYZ abcdefghijklmnopqrstuvwxyz 0123456789</div>
+    <div class="w" style="font-weight:700">Bijan Robinson <span>700 · player names, panel titles</span></div>
+    <div class="w" style="font-weight:600">Queue · Compare <span>600 · buttons, tags, tabs</span></div>
+    <div class="w" style="font-weight:500">74% available at 1.05 <span>500 · figures in rows (tabular)</span></div>
+    <div class="w" style="font-weight:400">Last RB in Tier 1, 19 pts over the next <span>400 · reasons, meta</span></div>
+    <div class="name">DM Sans 400–700 · OFL</div>
+  </div>
+</template>
+
+<template id="type-scale" data-name="Type scale · the call to the caption" data-w="700">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font-family: var(--taste-sans); }
+    .row { display: grid; grid-template-columns: 1fr 240px; align-items: baseline; gap: 20px; padding: 12px 28px; border-top: 1px solid var(--taste-line); }
+    .row:first-child { border-top: 0; padding-top: 26px; } .row:last-child { padding-bottom: 26px; }
+    .label { font-size: 11px; line-height: 15px; color: var(--taste-ink-subtle); font-variant-numeric: tabular-nums; }
+  </style>
+  <div class="row"><span style="font:700 56px/52px var(--taste-display);letter-spacing:-0.005em"><span style="color:var(--taste-accent)">Take</span> McBride</span><span class="label">call · Barlow 700 · 56/52 · −0.005em</span></div>
+  <div class="row"><span style="font:700 28px/28px var(--taste-display);font-variant-numeric:tabular-nums">72%</span><span class="label">stat figure · Barlow 700 · 28/28</span></div>
+  <div class="row"><span style="font:700 18px/24px var(--taste-sans);letter-spacing:-0.01em">Best available</span><span class="label">panel title · 700 · 18/24 · −0.01em</span></div>
+  <div class="row"><span style="font:700 17px/22px var(--taste-sans)">Bijan Robinson</span><span class="label">player name · 700 · 17/22 · 0</span></div>
+  <div class="row"><span style="font:400 15px/22px var(--taste-sans);color:var(--taste-ink-soft)">19 pts behind Gibbs. Next RB tier is 22 pts lower.</span><span class="label">reason · 400 · 15/22 · 0</span></div>
+  <div class="row"><span style="font:400 13px/18px var(--taste-sans);color:var(--taste-ink-soft)">RB2 · ATL · Bye 11 · ADP 2.0</span><span class="label">meta · 400 · 13/18 · 0</span></div>
+  <div class="row"><span style="font:600 11px/14px var(--taste-sans);letter-spacing:.04em;text-transform:uppercase;color:var(--taste-ink-soft)">Starters</span><span class="label">section label · 600 · 11/14 · +0.04em caps</span></div>
+</template>
+
+<template id="signature" data-name="Signature · the call, refined (Assistant hero)" data-w="960">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font-family: var(--taste-sans); padding: 24px; }
+    .card { background: var(--taste-surface); border: 1px solid var(--taste-line); border-radius: 12px; overflow: hidden; }
+    .top { display: flex; justify-content: space-between; align-items: center; padding: 12px 18px; border-bottom: 1px solid var(--taste-line); font-size: 14px; color: var(--taste-ink-soft); }
+    .top b { color: var(--taste-ink); font-weight: 600; }
+    .seg { display: flex; background: var(--taste-inset); border: 1px solid var(--taste-line); border-radius: 8px; padding: 3px; gap: 2px; }
+    .seg button { font: 600 13px/1 var(--taste-sans); color: var(--taste-ink-soft); background: none; border: 0; border-radius: 6px; padding: 8px 11px; cursor: pointer; transition: background-color 150ms var(--taste-ease), color 150ms var(--taste-ease); }
+    .seg button[aria-pressed="true"] { background: var(--taste-accent-subtle); color: var(--taste-accent); }
+    .seg button:hover { color: var(--taste-ink); }
+    .seg button:focus-visible, .act:focus-visible { outline: 2px solid var(--taste-accent); outline-offset: 2px; }
+    .hero { display: grid; grid-template-columns: 112px 1fr auto; gap: 22px; align-items: center; padding: 22px 22px 20px;
+            background: radial-gradient(120% 140% at 0% 0%, #0f2a45 0%, rgba(15,42,69,0) 60%), var(--taste-surface); }
+    .shot { width: 112px; height: 112px; border-radius: 10px; position: relative; overflow: hidden; background: linear-gradient(180deg, #1f6fb2, #0d3a66); }
+    .shot::before { content: ""; position: absolute; left: 50%; top: 18%; width: 46%; height: 50%; translate: -50% 0; border-radius: 46% 46% 42% 42%; background: radial-gradient(circle at 50% 40%, #6e4630, #4a2c1c); }
+    .shot::after { content: ""; position: absolute; left: 50%; bottom: -14%; width: 96%; height: 44%; translate: -50% 0; border-radius: 50% 50% 0 0; background: linear-gradient(180deg, #e9eef5, #bfc9d8); }
+    .team { position: absolute; right: 6px; bottom: 6px; z-index: 1; font: 700 11px/1 var(--taste-sans); color: var(--taste-on-accent); background: #fff; border-radius: 4px; padding: 3px 5px; }
+    .eyebrow { font: 600 11px/14px var(--taste-sans); letter-spacing: .04em; text-transform: uppercase; color: var(--taste-ink-soft); }
+    h2 { margin: 4px 0 6px; font: 700 56px/52px var(--taste-display); letter-spacing: -0.005em; }
+    h2 em { font-style: normal; color: var(--taste-accent); }
+    .why { font-size: 15px; line-height: 22px; color: var(--taste-ink-soft); }
+    .why b { color: #49e8cc; font-weight: 600; }
+    .acts { display: grid; gap: 8px; justify-items: stretch; min-width: 170px; }
+    .act { font: 600 15px/1 var(--taste-sans); border-radius: 8px; padding: 13px 18px; cursor: pointer; border: 0; transition: background-color 150ms var(--taste-ease), transform 150ms var(--taste-ease); }
+    .act:active { transform: scale(.98); }
+    .go { background: var(--taste-accent); color: var(--taste-on-accent); } .go:hover { background: #5cfffc; }
+    .alt { background: transparent; color: var(--taste-ink); border: 1px solid var(--taste-line); } .alt:hover { background: var(--taste-raised); }
+    .kbd { font: 500 11px/1 var(--taste-sans); color: var(--taste-ink-subtle); text-align: center; }
+    .stats { display: grid; grid-template-columns: repeat(3, 132px) 1fr; border-top: 1px solid var(--taste-line); }
+    .stat { padding: 14px 18px; border-right: 1px solid var(--taste-line); }
+    .stat b { display: block; font: 700 28px/28px var(--taste-display); font-variant-numeric: tabular-nums; }
+    .stat span { font-size: 13px; color: var(--taste-ink-soft); }
+    .fall { padding: 12px 18px; display: grid; gap: 7px; }
+    .fall > span { font-size: 12px; color: var(--taste-ink-soft); }
+    .m { display: grid; grid-template-columns: 150px 1fr 40px; gap: 10px; align-items: center; font-size: 14px; }
+    .track { position: relative; height: 6px; border-radius: 3px; background: var(--taste-inset); }
+    .track i { position: absolute; inset: 0 auto 0 0; border-radius: 3px; background: var(--taste-good); }
+    .track::after { content: ""; position: absolute; left: 50%; top: -3px; bottom: -3px; width: 1px; background: var(--taste-ink-subtle); }
+    .pct { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+    @media (prefers-reduced-motion: reduce) { .seg button, .act { transition: none; } }
+  </style>
+  <div class="card">
+    <div class="top"><span>Pick <b>1.01</b> · your next pick is <b>1.05</b>, 4 picks away</span>
+      <div class="seg" role="group" aria-label="Recommend by">
+        <button type="button" aria-pressed="true" title="Highest-ranked player who still fits your starting lineup">Fits my roster</button>
+        <button type="button" aria-pressed="false" title="Most points over the player you would get later">Best value</button>
+        <button type="button" aria-pressed="false" title="Expert consensus rank, ignoring roster">Best overall</button>
+      </div>
+    </div>
+    <div class="hero">
+      <div class="shot" role="img" aria-label="Player headshot"><span class="team">DET</span></div>
+      <div>
+        <div class="eyebrow">Your call at 1.01</div>
+        <h2><em>Draft</em> Jahmyr Gibbs</h2>
+        <div class="why">RB · <b>Last RB in Tier 1.</b> 125 pts over the RB you would start instead.</div>
+      </div>
+      <div class="acts"><button class="act go" type="button">Draft Gibbs</button><button class="act alt" type="button">Compare top 4</button><span class="kbd">Enter drafts · C compares</span></div>
+    </div>
+    <div class="stats">
+      <div class="stat"><b>72%</b><span>available at 1.05</span></div>
+      <div class="stat"><b>+125</b><span>pts over fill-in</span></div>
+      <div class="stat"><b>Tier 1</b><span>1 RB left</span></div>
+      <div class="fall"><span>If you wait, available at 1.05</span>
+        <div class="m"><span>Puka Nacua</span><span class="track"><i style="width:80%"></i></span><span class="pct">80%</span></div>
+        <div class="m"><span>Ja'Marr Chase</span><span class="track"><i style="width:77%"></i></span><span class="pct">77%</span></div>
+        <div class="m"><span>Amon-Ra St. Brown</span><span class="track"><i style="width:90%"></i></span><span class="pct">90%</span></div>
+      </div>
+    </div>
+  </div>
+</template>
+<script>
+  taste.setup('signature', (root) => {
+    const bs = [...root.querySelectorAll('.seg button')]
+    const on = (e) => bs.forEach((b) => b.setAttribute('aria-pressed', String(b === e.currentTarget)))
+    bs.forEach((b) => b.addEventListener('click', on))
+    return () => bs.forEach((b) => b.removeEventListener('click', on))
+  })
+</script>
+
+<template id="buttons" data-name="Button · primary, secondary, icon, every state" data-w="620">
+  <style>
+    :host { display: block; background: var(--taste-ground); font-family: var(--taste-sans); }
+    .grid { display: grid; grid-template-columns: repeat(5, auto); justify-content: start; gap: 14px 16px; padding: 26px; align-items: center; }
+    .label { font-size: 11px; color: var(--taste-ink-subtle); }
+    button { font: 600 14px/1 var(--taste-sans); border-radius: 6px; padding: 11px 16px; cursor: pointer; border: 1px solid transparent;
+             transition: background-color 150ms var(--taste-ease), border-color 150ms var(--taste-ease), transform 150ms var(--taste-ease); }
+    .p { background: var(--taste-accent); color: var(--taste-on-accent); } .p:hover, .p.h { background: #5cfffc; }
+    .s { background: transparent; color: var(--taste-ink); border-color: var(--taste-line); } .s:hover, .s.h { background: var(--taste-raised); border-color: #4a5878; }
+    .i { width: 36px; height: 36px; padding: 0; display: grid; place-items: center; background: transparent; color: var(--taste-ink); border-color: var(--taste-line); font-size: 16px; } .i:hover, .i.h { background: var(--taste-raised); }
+    button:active, .a { transform: scale(.97); }
+    button:focus-visible, .f { outline: 2px solid var(--taste-accent); outline-offset: 2px; }
+    button:disabled { background: var(--taste-inset); color: var(--taste-ink-subtle); border-color: var(--taste-line); cursor: default; }
+    @media (prefers-reduced-motion: reduce) { button { transition: none; } }
+  </style>
+  <div class="grid">
+    <span class="label">rest</span><span class="label">hover</span><span class="label">press</span><span class="label">focus</span><span class="label">disabled</span>
+    <button class="p" type="button">Draft</button><button class="p h" type="button">Draft</button><button class="p a" type="button">Draft</button><button class="p f" type="button">Draft</button><button class="p" type="button" disabled>Draft</button>
+    <button class="s" type="button">Queue</button><button class="s h" type="button">Queue</button><button class="s a" type="button">Queue</button><button class="s f" type="button">Queue</button><button class="s" type="button" disabled>Queue</button>
+    <button class="i" type="button" aria-label="Add to queue">+</button><button class="i h" type="button" aria-label="Add to queue">+</button><button class="i a" type="button" aria-label="Add to queue">+</button><button class="i f" type="button" aria-label="Add to queue">+</button><button class="i" type="button" aria-label="Add to queue" disabled>+</button>
+  </div>
+</template>
+
+<template id="tags" data-name="Tags · position, tier and verdict (tint + word)" data-w="600">
+  <style>
+    :host { display: block; background: var(--taste-ground); font-family: var(--taste-sans); color: var(--taste-ink); padding: 24px 26px; }
+    .r { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 16px; }
+    .r:last-child { margin-bottom: 0; }
+    .l { width: 72px; font-size: 11px; color: var(--taste-ink-subtle); }
+    .pos { font: 700 12px/1 var(--taste-sans); color: var(--taste-on-accent); border-radius: 4px; padding: 5px 6px; }
+    .tier { font: 600 12px/1 var(--taste-sans); border-radius: 4px; padding: 5px 7px; background: var(--taste-raised); color: var(--taste-ink); }
+    .tier b { color: var(--taste-clock); font-weight: 700; }
+    .v { font: 600 12px/1 var(--taste-sans); border-radius: 4px; padding: 6px 8px; }
+    .wait { background: rgba(73,232,204,.14); color: #49e8cc; }
+    .likely { background: rgba(165,179,203,.14); color: #c9d3e3; }
+    .risk { background: rgba(253,224,71,.14); color: #fde047; }
+    .gone { background: rgba(255,138,151,.14); color: #ff8a97; }
+    .reach { background: rgba(181,163,255,.14); color: #c8bbff; }
+  </style>
+  <div class="r"><span class="l">Position</span><span class="pos" style="background:#ff80ad">QB</span><span class="pos" style="background:#49e8cc">RB</span><span class="pos" style="background:#4ad0ee">WR</span><span class="pos" style="background:#ffaf16">TE</span><span class="pos" style="background:#b5a3ff">K</span><span class="pos" style="background:#b4c2d9">DEF</span></div>
+  <div class="r"><span class="l">Tier</span><span class="tier"><b>T1</b> · 1 left</span><span class="tier">T2 · 4 left</span><span class="tier">T3 · 9 left</span></div>
+  <div class="r"><span class="l">Verdict</span><span class="v wait">Can wait</span><span class="v likely">Likely there</span><span class="v risk">At risk</span><span class="v gone">Won't last</span><span class="v reach">Reach</span></div>
+</template>
+
+<template id="suggestion-row" data-name="List row · alternative pick, rest, hover, selected" data-w="720">
+  <style>
+    :host { display: block; background: var(--taste-ground); font-family: var(--taste-sans); color: var(--taste-ink); padding: 18px; }
+    .row { display: grid; grid-template-columns: 26px 48px 1fr 150px auto; gap: 14px; align-items: center; padding: 12px 14px; margin-bottom: 8px;
+           background: var(--taste-surface); border: 1px solid var(--taste-line); border-radius: 8px; transition: background-color 150ms var(--taste-ease), border-color 150ms var(--taste-ease); }
+    .row:hover, .row.h { background: var(--taste-raised); }
+    .row.sel { background: var(--taste-accent-subtle); border-color: rgba(3,255,250,.5); }
+    .n { font: 600 13px/1 var(--taste-sans); color: var(--taste-ink-subtle); text-align: center; }
+    .ph { width: 48px; height: 48px; border-radius: 6px; background: radial-gradient(circle at 50% 40%, #5a3925 0 24%, transparent 25%), radial-gradient(ellipse at 50% 108%, #a71930 0 46%, transparent 47%), #c8102e; }
+    .nm b { font-size: 17px; font-weight: 700; } .nm .meta { font-size: 13px; color: var(--taste-ink-soft); margin-left: 6px; }
+    .rs { display: flex; gap: 8px; align-items: center; margin-top: 5px; font-size: 14px; color: var(--taste-ink-soft); }
+    .v { font: 600 12px/1 var(--taste-sans); border-radius: 4px; padding: 5px 7px; background: rgba(73,232,204,.14); color: #49e8cc; }
+    .pk b { display: block; font: 600 15px/1 var(--taste-sans); font-variant-numeric: tabular-nums; text-align: right; }
+    .track { display: block; position: relative; height: 4px; border-radius: 2px; background: var(--taste-inset); margin: 7px 0 4px; }
+    .track i { position: absolute; inset: 0 auto 0 0; border-radius: 2px; background: var(--taste-good); }
+    .track::after { content: ""; position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: var(--taste-ink-subtle); }
+    .pk small { display: block; font-size: 11px; color: var(--taste-ink-subtle); text-align: right; }
+    button { font: 600 14px/1 var(--taste-sans); color: var(--taste-ink); background: transparent; border: 1px solid var(--taste-line); border-radius: 6px; padding: 10px 0; width: 104px; cursor: pointer; }
+    button:hover { background: var(--taste-raised); } button:focus-visible { outline: 2px solid var(--taste-accent); outline-offset: 2px; }
+    @media (prefers-reduced-motion: reduce) { .row { transition: none; } }
+  </style>
+  <div class="row"><span class="n">2</span><span class="ph"></span><div class="nm"><b>Bijan Robinson</b><span class="meta">RB2 · ATL · Bye 11</span><div class="rs"><span class="v">Can wait</span>19 pts behind Gibbs</div></div><div class="pk"><b>74%</b><span class="track"><i style="width:74%"></i></span><small>available at 1.05</small></div><button type="button">Queue</button></div>
+  <div class="row h"><span class="n">3</span><span class="ph" style="filter:hue-rotate(200deg)"></span><div class="nm"><b>Christian McCaffrey</b><span class="meta">RB3 · SF · Bye 8</span><div class="rs"><span class="v">Can wait</span>12 pts behind Gibbs</div></div><div class="pk"><b>75%</b><span class="track"><i style="width:75%"></i></span><small>available at 1.05</small></div><button type="button">Queue</button></div>
+  <div class="row sel"><span class="n">4</span><span class="ph" style="filter:hue-rotate(100deg)"></span><div class="nm"><b>Puka Nacua</b><span class="meta">WR1 · LAR · Bye 11</span><div class="rs"><span class="v" style="background:rgba(165,179,203,.14);color:#c9d3e3">Likely there</span>Top WR, 5 pts behind Gibbs</div></div><div class="pk"><b>80%</b><span class="track"><i style="width:80%"></i></span><small>available at 1.05</small></div><button type="button">Queued ✓</button></div>
+</template>
+
+<template id="predictor" data-name="Meter · pick predictor across your next two picks" data-w="620">
+  <style>
+    :host { display: block; background: var(--taste-ground); font-family: var(--taste-sans); color: var(--taste-ink); padding: 22px; }
+    .card { background: var(--taste-surface); border: 1px solid var(--taste-line); border-radius: 12px; padding: 16px 18px; }
+    h3 { margin: 0 0 2px; font: 700 18px/24px var(--taste-sans); } p { margin: 0 0 14px; font-size: 13px; color: var(--taste-ink-soft); }
+    .head, .r { display: grid; grid-template-columns: 170px 1fr 1fr; gap: 14px; align-items: center; }
+    .head { font: 600 11px/14px var(--taste-sans); letter-spacing: .04em; text-transform: uppercase; color: var(--taste-ink-subtle); padding-bottom: 8px; border-bottom: 1px solid var(--taste-line); }
+    .r { padding: 9px 0; border-bottom: 1px solid var(--taste-line); font-size: 14px; }
+    .r:last-child { border-bottom: 0; }
+    .r b { font-weight: 700; } .r small { color: var(--taste-ink-soft); font-size: 12px; margin-left: 4px; }
+    .m { display: grid; grid-template-columns: 1fr 38px; gap: 8px; align-items: center; font-weight: 600; font-variant-numeric: tabular-nums; }
+    .m span:last-child { text-align: right; }
+    .track { position: relative; height: 6px; border-radius: 3px; background: var(--taste-inset); }
+    .track i { position: absolute; inset: 0 auto 0 0; border-radius: 3px; }
+    .track::after { content: ""; position: absolute; left: 50%; top: -3px; bottom: -3px; width: 1px; background: var(--taste-ink-subtle); }
+    .hi { background: var(--taste-good); } .mid { background: var(--taste-clock); } .lo { background: var(--taste-bad); }
+  </style>
+  <div class="card">
+    <h3>Will he be there?</h3>
+    <p>Chance each player is still available, from 2,000 simulated drafts.</p>
+    <div class="head"><span>Player</span><span>At 1.05</span><span>At 2.08</span></div>
+    <div class="r"><span><b>Bijan Robinson</b><small>RB</small></span><span class="m"><span class="track"><i class="hi" style="width:74%"></i></span><span>74%</span></span><span class="m"><span class="track"><i class="lo" style="width:2%"></i></span><span>2%</span></span></div>
+    <div class="r"><span><b>Trey McBride</b><small>TE</small></span><span class="m"><span class="track"><i class="hi" style="width:82%"></i></span><span>82%</span></span><span class="m"><span class="track"><i class="mid" style="width:41%"></i></span><span>41%</span></span></div>
+    <div class="r"><span><b>Josh Allen</b><small>QB</small></span><span class="m"><span class="track"><i class="hi" style="width:97%"></i></span><span>97%</span></span><span class="m"><span class="track"><i class="hi" style="width:68%"></i></span><span>68%</span></span></div>
+  </div>
+</template>
+
+<template id="board-cells" data-name="Board cell · upcoming, yours, on the clock, drafted, keeper" data-w="700">
+  <style>
+    :host { display: block; background: var(--taste-ground); font-family: var(--taste-sans); color: var(--taste-ink); padding: 22px; }
+    .g { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+    .lab { font-size: 11px; color: var(--taste-ink-subtle); margin-bottom: 6px; }
+    .c { height: 64px; border-radius: 8px; background: var(--taste-surface); border: 1px solid transparent; position: relative; padding: 8px 9px; font-size: 13px; }
+    .no { position: absolute; right: 8px; top: 7px; font: 600 12px/1 var(--taste-sans); color: var(--taste-ink-soft); font-variant-numeric: tabular-nums; }
+    .ar { position: absolute; left: 9px; bottom: 6px; color: var(--taste-ink-subtle); font-size: 12px; }
+    .mine { background: rgba(3,255,250,.08); border-color: rgba(3,255,250,.45); }
+    .mine em { font-style: normal; font-weight: 600; color: var(--taste-accent); position: absolute; left: 9px; top: 26px; }
+    .clock { background: var(--taste-clock); color: var(--taste-on-accent); }
+    .clock .no, .clock .ar { color: rgba(5,24,39,.6); } .clock b { position: absolute; left: 9px; top: 26px; font-weight: 700; }
+    .pick { color: var(--taste-on-accent); } .pick .no { color: rgba(5,24,39,.6); }
+    .pick b { display: block; font-weight: 700; } .pick small { font-size: 11px; }
+    .keep { background: #b5a3ff; }
+    .keep .k { position: absolute; left: 9px; bottom: 6px; font: 700 10px/1 var(--taste-sans); letter-spacing: .04em; text-transform: uppercase; background: rgba(5,24,39,.16); border-radius: 3px; padding: 3px 4px; }
+  </style>
+  <div class="g">
+    <div><div class="lab">upcoming</div><div class="c"><span class="no">3.07</span><span class="ar">→</span></div></div>
+    <div><div class="lab">your pick</div><div class="c mine"><span class="no">3.05</span><em>In 14</em><span class="ar">→</span></div></div>
+    <div><div class="lab">on the clock</div><div class="c clock"><span class="no">1.01</span><b>0:58</b><span class="ar">→</span></div></div>
+    <div><div class="lab">drafted</div><div class="c pick" style="background:#4ad0ee"><b>P. Nacua</b><small>WR · LAR</small><span class="no">1.04</span></div></div>
+    <div><div class="lab">keeper</div><div class="c pick keep"><b>B. Irving</b><small>RB · TB</small><span class="no">8.05</span><span class="k">Keeper</span></div></div>
+  </div>
+</template>
+
+<template id="opponents" data-name="Panel · teams picking before you, by need" data-w="560">
+  <style>
+    :host { display: block; background: var(--taste-ground); font-family: var(--taste-sans); color: var(--taste-ink); padding: 22px; }
+    .card { background: var(--taste-surface); border: 1px solid var(--taste-line); border-radius: 12px; padding: 16px 18px; }
+    h3 { margin: 0; font: 700 16px/22px var(--taste-sans); } p { margin: 2px 0 12px; font-size: 13px; color: var(--taste-ink-soft); }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th { font: 600 11px/14px var(--taste-sans); letter-spacing: .04em; text-transform: uppercase; color: var(--taste-ink-subtle); text-align: center; padding: 0 0 8px; }
+    th:first-child, td:first-child { text-align: left; }
+    td { padding: 7px 0; border-top: 1px solid var(--taste-line); text-align: center; }
+    .need { display: inline-block; width: 30px; border-radius: 4px; padding: 4px 0; font-weight: 700; font-size: 11px; color: var(--taste-on-accent); }
+    .ok { color: var(--taste-ink-subtle); }
+    .sum { margin-top: 12px; font-size: 14px; } .sum b { color: var(--taste-clock); }
+  </style>
+  <div class="card">
+    <h3>Before your pick</h3>
+    <p>What the 4 teams ahead of you still need to start.</p>
+    <table>
+      <tr><th>Team</th><th>QB</th><th>RB</th><th>WR</th><th>TE</th></tr>
+      <tr><td>Team 1</td><td class="ok">—</td><td><span class="need" style="background:#49e8cc">2</span></td><td><span class="need" style="background:#4ad0ee">1</span></td><td class="ok">—</td></tr>
+      <tr><td>Team 2</td><td class="ok">—</td><td><span class="need" style="background:#49e8cc">1</span></td><td><span class="need" style="background:#4ad0ee">2</span></td><td><span class="need" style="background:#ffaf16">1</span></td></tr>
+      <tr><td>Team 3</td><td><span class="need" style="background:#ff80ad">1</span></td><td><span class="need" style="background:#49e8cc">2</span></td><td><span class="need" style="background:#4ad0ee">1</span></td><td class="ok">—</td></tr>
+      <tr><td>Team 4</td><td class="ok">—</td><td><span class="need" style="background:#49e8cc">2</span></td><td><span class="need" style="background:#4ad0ee">2</span></td><td class="ok">—</td></tr>
+    </table>
+    <div class="sum"><b>All 4 need an RB.</b> Expect a run before 1.05.</div>
+  </div>
+</template>
+
+<template id="why" data-name="Panel · why this pick, three facts and one disclosure" data-w="460">
+  <style>
+    :host { display: block; background: var(--taste-ground); font-family: var(--taste-sans); color: var(--taste-ink); padding: 22px; }
+    .card { background: var(--taste-surface); border: 1px solid var(--taste-line); border-radius: 12px; padding: 16px 18px; }
+    h3 { margin: 0 0 12px; font: 700 18px/24px var(--taste-sans); }
+    .f { display: grid; grid-template-columns: 96px 1fr; gap: 12px; padding: 10px 0; border-top: 1px solid var(--taste-line); font-size: 14px; line-height: 20px; }
+    .f span { color: var(--taste-ink-soft); font-size: 13px; }
+    .f b { font-weight: 600; } .good { color: var(--taste-good); } .warn { color: var(--taste-clock); }
+    details { border-top: 1px solid var(--taste-line); padding-top: 10px; font-size: 14px; }
+    summary { cursor: pointer; font-weight: 600; list-style: none; border-radius: 4px; }
+    summary::after { content: " ↓"; color: var(--taste-ink-soft); }
+    details[open] summary::after { content: " ↑"; }
+    summary:focus-visible { outline: 2px solid var(--taste-accent); outline-offset: 2px; }
+    details p { margin: 8px 0 0; color: var(--taste-ink-soft); font-size: 13px; line-height: 19px; }
+  </style>
+  <div class="card">
+    <h3>Why Gibbs</h3>
+    <div class="f"><span>Value</span><b class="good">125 pts more than the RB you'd start instead</b></div>
+    <div class="f"><span>Roster</span><b>Fills RB1. 8 starters and 1 FLEX still open.</b></div>
+    <div class="f"><span>Scarcity</span><b class="warn">Last Tier 1 RB. Next tier is 11.7 pts lower.</b></div>
+    <details><summary>Full reasoning</summary><p>Ranked by expert consensus, then limited to players who still let you fill every starting slot. Waiting until 1.05 costs 11.2 expected points.</p></details>
+  </div>
+</template>
+
+<template id="motion" data-name="Motion · the call's name swaps after a pick (180ms, 4px)" data-w="520" data-h="220">
+  <style>
+    :host { display: block; position: relative; height: 100%; background: var(--taste-ground); font-family: var(--taste-sans); color: var(--taste-ink); }
+    .stage { padding: 34px 30px; }
+    .e { font: 600 11px/14px var(--taste-sans); letter-spacing: .04em; text-transform: uppercase; color: var(--taste-ink-soft); }
+    h2 { margin: 6px 0 4px; font: 700 48px/46px var(--taste-display); transition: opacity 180ms var(--taste-ease), transform 180ms var(--taste-ease); }
+    h2 em { font-style: normal; color: var(--taste-accent); }
+    h2.out { opacity: 0; transform: translateY(4px); }
+    .s { font-size: 14px; color: var(--taste-ink-soft); transition: opacity 180ms var(--taste-ease); }
+    .s.out { opacity: 0; }
+    .pause { position: absolute; right: 12px; bottom: 10px; font: 12px var(--taste-sans); background: none; border: 0; color: var(--taste-ink-subtle); cursor: pointer; }
+    .pause:focus-visible { outline: 2px solid var(--taste-accent); outline-offset: 2px; border-radius: 3px; }
+    @media (prefers-reduced-motion: reduce) { h2, .s { transition: none; } }
+  </style>
+  <div class="stage"><div class="e">Your call at 1.05</div><h2><span class="nm">Puka Nacua</span></h2><div class="s">WR · Top WR, fills WR1</div></div>
+  <button class="pause" type="button">Pause</button>
+</template>
+<script>
+  taste.setup('motion', (root) => {
+    const h = root.querySelector('h2'), nm = root.querySelector('.nm'), s = root.querySelector('.s'), btn = root.querySelector('.pause')
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) { btn.hidden = true; return }
+    const calls = [['Puka Nacua', 'WR · Top WR, fills WR1'], ['Trey McBride', 'TE · 1 Tier 1 TE left'], ['Bijan Robinson', 'RB · 2 Tier 2 RBs left']]
+    let i = 0, paused = false, t
+    const id = setInterval(() => {
+      if (paused) return
+      h.classList.add('out'); s.classList.add('out')
+      t = setTimeout(() => { i = (i + 1) % calls.length; nm.textContent = calls[i][0]; s.textContent = calls[i][1]; h.classList.remove('out'); s.classList.remove('out') }, 180)
+    }, 2400)
+    btn.addEventListener('click', () => { paused = !paused; btn.textContent = paused ? 'Play' : 'Pause' })
+    return () => { clearInterval(id); clearTimeout(t) }
+  })
+</script>
+
+<template id="application" data-name="Application · post-draft report card" data-w="560">
+  <style>
+    :host { display: block; background: var(--taste-ground); font-family: var(--taste-sans); color: var(--taste-ink); padding: 22px; }
+    .card { background: var(--taste-surface); border: 1px solid var(--taste-line); border-radius: 12px; overflow: hidden; }
+    .hd { display: grid; grid-template-columns: auto 1fr; gap: 18px; align-items: center; padding: 18px; background: radial-gradient(120% 160% at 0% 0%, #0f2a45 0%, rgba(15,42,69,0) 60%); }
+    .gr { font: 700 72px/60px var(--taste-display); color: var(--taste-accent); }
+    .hd b { display: block; font: 700 18px/24px var(--taste-sans); } .hd span { font-size: 14px; color: var(--taste-ink-soft); }
+    .rows { border-top: 1px solid var(--taste-line); }
+    .r { display: grid; grid-template-columns: 44px 1fr 60px 52px; gap: 12px; align-items: center; padding: 10px 18px; border-bottom: 1px solid var(--taste-line); font-size: 14px; }
+    .pos { font: 700 12px/1 var(--taste-sans); color: var(--taste-on-accent); border-radius: 4px; padding: 5px 0; text-align: center; }
+    .g { font: 700 20px/1 var(--taste-display); text-align: right; } .d { font-size: 12px; color: var(--taste-ink-soft); text-align: right; font-variant-numeric: tabular-nums; }
+    .best { padding: 12px 18px; font-size: 14px; color: var(--taste-ink-soft); } .best b { color: var(--taste-ink); }
+  </style>
+  <div class="card">
+    <div class="hd"><div class="gr">A−</div><div><b>Your draft, ranked 2nd of 12</b><span>1,742 projected starter points, 61 over the league median.</span></div></div>
+    <div class="rows">
+      <div class="r"><span class="pos" style="background:#49e8cc">RB</span><span>Gibbs, Irving (keeper), Hampton</span><span class="g" style="color:#49e8cc">A</span><span class="d">+48</span></div>
+      <div class="r"><span class="pos" style="background:#4ad0ee">WR</span><span>Nacua, Olave, Pickens</span><span class="g">B+</span><span class="d">+19</span></div>
+      <div class="r"><span class="pos" style="background:#ffaf16">TE</span><span>Kincaid</span><span class="g" style="color:#ff8a97">C</span><span class="d">−14</span></div>
+    </div>
+    <div class="best">Best value: <b>Bucky Irving</b>, kept at 8.05, projects like a 3rd-rounder.</div>
+  </div>
+</template>
+</body>
+</html>

@@ -243,7 +243,7 @@ function getDecisionDivergence(
 
   return {
     factor,
-    explanation: `Best Pick prefers ${bestPick.playerName} over ${rankedFit.playerName} because ${tradeoff}, while ${rankedFit.playerName} remains Ranked Fit ${rankedFitMeaning}.`,
+    explanation: `Best value prefers ${bestPick.playerName} over ${rankedFit.playerName} because ${tradeoff}, while ${rankedFit.playerName} stays first in Fits my roster ${rankedFitMeaning}.`,
   };
 }
 

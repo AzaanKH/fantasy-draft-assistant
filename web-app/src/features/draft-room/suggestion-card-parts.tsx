@@ -53,11 +53,7 @@ export interface SuggestionCardProps {
    * Omitted, the card words its own first two facts.
    */
   readonly summary?: PlainSuggestionSummary | null;
-  /**
-   * Assistant list: the first card is the leader (the largest row and the list's one filled action), and the chips
-   * are chosen across the list so each sets its card apart (selectCardSignals). Omitted, a card shows its own.
-   */
-  readonly lead?: boolean;
+  /** Assistant list: chips chosen across the list so each sets its card apart (selectCardSignals). Omitted, a card shows its own. */
   readonly signals?: { readonly showVerdict: boolean; readonly flag: CardFlag | null };
   /** Another pick is saving somewhere in the workspace; Draft and Record wait for it. */
   readonly pickInFlight: boolean;
@@ -275,7 +271,7 @@ export function hasPrimaryAction({ action, player, positionFull }: Pick<Suggesti
 export function SuggestionPrimaryAction({ recommendation, player, action, positionFull, pickInFlight, draftStatus, onDraft, onRecord, quiet = false }: Pick<
   SuggestionCardProps, 'recommendation' | 'player' | 'action' | 'positionFull' | 'pickInFlight' | 'draftStatus' | 'onDraft' | 'onRecord'
 > & {
-  /** Outlined, for every card but the list's leader: one filled action per list, so the eye lands on it first. */
+  /** Outlined, on the Assistant's rows: the call above holds the page's one filled action. */
   readonly quiet?: boolean;
 }): React.ReactElement | null {
   const name = recommendation.playerName;
@@ -313,7 +309,7 @@ export function SuggestionQueueButton({ playerId, name, isQueued, primary, compa
   readonly primary: boolean;
   /** The Assistant row shows the secondary Queue as an icon button. */
   readonly compact: boolean;
-  /** Outlined even as the card's primary action: only the list's leader gets the filled button. */
+  /** Outlined even as the card's primary action: the Assistant's call holds the page's one filled button. */
   readonly quiet?: boolean;
   readonly onToggleQueue: (playerId: string) => void;
 }): React.ReactElement {

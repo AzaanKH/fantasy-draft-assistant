@@ -172,7 +172,7 @@ describe('Draft Workspace decision integration', () => {
       decisionDivergenceFactor: 'league-value',
     });
     expect(initial.decisionDivergenceExplanation).toBe(
-      'Best Pick prefers Roster Builder over ECR Leader because Roster Builder is +45 pts over a fill-in starter, 43 more than ECR Leader in this league, while ECR Leader remains Ranked Fit at ECR #1.'
+      'Best value prefers Roster Builder over ECR Leader because Roster Builder is +45 pts over a fill-in starter, 43 more than ECR Leader in this league, while ECR Leader stays first in Fits my roster at ECR #1.'
     );
 
     const stateBeforeSwitch = draftStore.getState();
@@ -559,7 +559,7 @@ describe('Draft Workspace decision integration', () => {
       })
     );
     expect(blockedMarkup).toContain('Live recommendations paused');
-    expect(blockedMarkup).toContain('Best Pick');
+    expect(blockedMarkup).toContain('recommendations, tier supply');
     expect(blockedMarkup).toContain('refresh player identity data');
 
     const resolvedProviderTruth = [

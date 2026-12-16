@@ -2,7 +2,7 @@
  * Browser gate: the Assistant's suggestions, analysis geometry, cold load and failure recovery.
  */
 import { type Browser, type Locator, type Page } from 'playwright';
-import { ANALYSIS_MAX_HEIGHT, CARD_CHIP_SELECTOR, CARD_HEIGHT, COMPARE_DEFAULT_PHONE, COMPARE_LABEL_WIDTHS, LARGE_TEXT_DATASETS, LARGE_TEXT_ROOT, LARGE_TEXT_WIDTHS, LEAD_CARD_HEIGHT, MAX_CARD_CHIPS, MAX_COLD_LOAD_CLS, MIN_ANSWER_HEIGHT, MIN_CARD_NAME_WIDTH, MIN_SHORT_ANSWER_HEIGHT, MIN_POOL_ROWS_ABOVE_FOLD, MOCK_TIMEOUT_MS, ORIGIN, PINNED_ANALYSIS_WIDTH, RAIL_SUMMARY_HEIGHT, READING_ROOM_ROOTS, READING_ROOM_VIEWPORT, ROW_MAX_HEIGHT, ROW_MIN_HEIGHT, SHORT_WINDOW_ROOTS, SHORT_WINDOWS, SIDE_GAP, SUGGESTION_CARDS, TIER_CLOSE_HEIGHT, type GateTheme } from './config.js';
+import { ANALYSIS_MAX_HEIGHT, CARD_CHIP_SELECTOR, CARD_HEIGHT, COMPARE_DEFAULT_PHONE, COMPARE_LABEL_WIDTHS, LARGE_TEXT_DATASETS, LARGE_TEXT_ROOT, LARGE_TEXT_WIDTHS, MAX_CARD_CHIPS, MAX_COLD_LOAD_CLS, MIN_ANSWER_HEIGHT, MIN_CARD_NAME_WIDTH, MIN_SHORT_ANSWER_HEIGHT, MIN_POOL_ROWS_ABOVE_FOLD, MOCK_TIMEOUT_MS, ORIGIN, PINNED_ANALYSIS_WIDTH, RAIL_SUMMARY_HEIGHT, READING_ROOM_ROOTS, READING_ROOM_VIEWPORT, ROW_MAX_HEIGHT, ROW_MIN_HEIGHT, SHORT_WINDOW_ROOTS, SHORT_WINDOWS, SIDE_GAP, SUGGESTION_CARDS, TIER_CLOSE_HEIGHT, type GateTheme } from './config.js';
 import { GateFailure, activateStorage, advanceMockToRound, assert, assertNoConsoleErrors, clippedText, forEachTheme, gateContext, gatePage, openPausedMockAssistant, startMockUntilOnClock, waitForAnimations, waitForPaint, waitForScrollSettled, watchErrors } from './harness.js';
 
 /** How often the page states the analysis subject's timing facts, and whether the analysis follows the selected card. */
@@ -85,9 +85,10 @@ export async function assertSingleDecision(page: Page, label: string): Promise<v
   const repeats = ([['waiting cost', facts.waitingCost], ['fallback', facts.fallback]] as const)
     .filter(([, times]) => times !== 1);
   assert(repeats.length === 0, `${label}: each timing fact must appear once: ${repeats.map(([fact, times]) => `${fact} ${String(times)}x`).join(', ')}`);
-  // The card's big figure is the page's only availability display: every card shows it so the four compare, and
+  // The card's big figure is the page's only availability display: every row shows it so they compare, and
   // neither the analysis nor a card's reason line restates it.
-  assert(facts.cardPercents === facts.cards && (facts.cards === 0 || facts.selectedCardPercent === 1), `${label}: ${String(facts.cardPercents)} of ${String(facts.cards)} cards show a numeric availability % (selected: ${String(facts.selectedCardPercent)})`);
+  // On first load the analysis explains the call's #1, which has no row, so no row is selected yet.
+  assert(facts.cardPercents === facts.cards && (facts.selected === '' || facts.selectedCardPercent === 1), `${label}: ${String(facts.cardPercents)} of ${String(facts.cards)} cards show a numeric availability % (selected: ${String(facts.selectedCardPercent)})`);
   assert(facts.availability === 0, `${label}: the analysis repeats the card's availability figure`);
   assert(facts.timingSummaries === 0, `${label}: ${String(facts.timingSummaries)} card reason lines restate availability`);
   assert(facts.vor <= 1, `${label}: the analysis repeats VOR (${String(facts.vor)}x)`);
@@ -99,7 +100,7 @@ export async function assertSingleDecision(page: Page, label: string): Promise<v
   assert(facts.selected === '' || facts.subject === facts.selected, `${label}: the analysis shows ${facts.subject} while ${facts.selected} is selected`);
 }
 
-/** The leader is exactly LEAD_CARD_HEIGHT tall, every other card CARD_HEIGHT, and all are wholly on screen below the sticky header. */
+/** Every row is exactly CARD_HEIGHT tall and wholly on screen below the sticky header. */
 export async function assertCardsKeepHeight(page: Page, label: string): Promise<void> {
   const cards = await page.evaluate(() => {
     const top = document.querySelector('.draft-app-header')?.getBoundingClientRect().bottom ?? 0;
@@ -108,12 +109,12 @@ export async function assertCardsKeepHeight(page: Page, label: string): Promise<
       return { name: card.querySelector('h3')?.textContent?.trim() ?? '?', height: Math.round(box.height * 10) / 10, whole: box.top >= top - 1 && box.bottom <= window.innerHeight + 1 };
     });
   });
-  const off = cards.filter((card, index) => Math.abs(card.height - (index === 0 ? LEAD_CARD_HEIGHT : CARD_HEIGHT)) > 0.5 || !card.whole);
-  assert(cards.length === SUGGESTION_CARDS && off.length === 0, `${label}: the leader must stay ${String(LEAD_CARD_HEIGHT)}px, the other cards ${String(CARD_HEIGHT)}px, all whole: ${cards.map((card) => `${card.name} ${String(card.height)}px${card.whole ? '' : ' (cut)'}`).join(', ')}`);
+  const off = cards.filter((card) => Math.abs(card.height - CARD_HEIGHT) > 0.5 || !card.whole);
+  assert(cards.length === SUGGESTION_CARDS && off.length === 0, `${label}: every row must stay ${String(CARD_HEIGHT)}px, all whole: ${cards.map((card) => `${card.name} ${String(card.height)}px${card.whole ? '' : ' (cut)'}`).join(', ')}`);
 }
 
 /**
- * At 1280x800 the Assistant shows all four suggestion cards whole, and its analysis states each fact once: after
+ * At 1280x800 the Assistant shows all three suggestion rows whole, and its analysis states each fact once: after
  * selecting every card repeatedly and resizing across the rail breakpoint, one decision block remains (F1). At
  * 1920x1080 no card name is truncated (F4).
  */
@@ -124,7 +125,7 @@ export async function checkAssistantSuggestions(browser: Browser): Promise<void>
     const errors = watchErrors(page);
     await openPausedMockAssistant(page);
     await page.locator('.suggestion-list .suggestion-row').nth(SUGGESTION_CARDS - 1).waitFor({ timeout: 20_000 });
-    // The four cards sit whole on screen once the decision hero above them is scrolled away.
+    // The rows sit whole on screen once the decision hero above them is scrolled away.
     await scrollPastHero(page);
     const cards = await page.evaluate(() => {
       const top = document.querySelector('.draft-app-header')?.getBoundingClientRect().bottom ?? 0;
@@ -145,12 +146,11 @@ export async function checkAssistantSuggestions(browser: Browser): Promise<void>
       const cut = await cutFactValues(page);
       assert(cut.length === 0, `${label} ${theme}: analysis fact values are cut off: ${cut.join('; ')}`);
     });
-    // Full reasoning opens the analysis's Why tab with the reasoning expanded; the card itself never grows (R9-3), so
-    // card 4 stays whole and its key keeps working.
-    await page.locator('.suggestion-list .suggestion-row').first().locator('.suggestion-reason-toggle').click();
-    assert(await page.locator('#rec-tab-why[aria-selected="true"]').count() === 1, `${label}: Full reasoning did not open Why this player?`);
-    assert(await page.locator('.rec-side .rec-analysis details[data-full-reasoning][open]').count() === 1, `${label}: Full reasoning did not expand the reasoning in the analysis`);
-    await assertCardsKeepHeight(page, `${label}, after Full reasoning`);
+    // Rows carry no Full reasoning link: the analysis beside them holds it, and selecting a row never grows it (R9-3).
+    assert(await page.locator('.suggestion-list .suggestion-reason-toggle').count() === 0, `${label}: a row carries its own Full reasoning link`);
+    await page.locator('.suggestion-list .suggestion-row').first().locator('[data-suggestion-select]').click();
+    assert(await page.locator('.rec-side .rec-analysis details[data-full-reasoning]').count() === 1, `${label}: the analysis lost its Full reasoning`);
+    await assertCardsKeepHeight(page, `${label}, after selecting the first row`);
     await page.locator('.suggestion-list .suggestion-row').nth(1).locator('[data-suggestion-select]').click();
     await page.locator('.suggestion-list .suggestion-row').nth(2).hover();
     await assertCardsKeepHeight(page, `${label}, after selecting and hovering`);
@@ -163,7 +163,7 @@ export async function checkAssistantSuggestions(browser: Browser): Promise<void>
       // to 854px), and the pinned column never scrolls: the tab answer is the only scroller.
       const { analysis: intended } = await intendedAnalysisHeights(page);
       const heights: number[] = [];
-      for (const index of [1, 2, 3, 0]) {
+      for (const index of [1, 2, 0]) {
         await selectButtons.nth(index).click();
         await assertSingleDecision(page, `${label}, round ${String(round)} after selecting card ${String(index + 1)}`);
         heights.push((await decisionFacts(page)).analysisHeight);
@@ -1049,7 +1049,7 @@ export async function checkInFlowSelectionReveals(browser: Browser): Promise<voi
       if (inFlow && !stacked && !after.onScreen) failures.push(`${label}: the new player's name is not wholly on screen below the header: y=${String(Math.round(after.top))}..${String(Math.round(after.bottom))} in a ${String(viewport.height)}px window`);
       if ((!inFlow || stacked) && after.scrollY !== before.scrollY) failures.push(`${label}: the page moved from ${String(before.scrollY)} to ${String(after.scrollY)}px`);
       if (stacked) {
-        const card = page.locator('.suggestion-row[data-lead] .suggestion-select');
+        const card = page.locator('.suggestion-list .suggestion-row').first().locator('.suggestion-select');
         const leader = (await card.textContent() ?? '').trim();
         await card.click();
         const revealed = await identityOnScreen();

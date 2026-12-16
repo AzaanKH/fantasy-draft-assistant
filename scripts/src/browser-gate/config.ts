@@ -81,8 +81,8 @@ export const MIN_TEXT_CONTRAST = 4.5;
 /** Laptop-height viewports whose board must still show three whole rounds late in the draft (pick 11.05). */
 export const LATER_ROUND_VIEWPORTS = [{ width: 1280, height: 800 }, { width: 1366, height: 768 }] as const;
 export const LATER_ROUND = 11;
-/** The Assistant shows this many suggestion cards, all fully visible at 1280x800. */
-export const SUGGESTION_CARDS = 4;
+/** The Assistant's list rows (#2-#4; the call above holds #1), all fully visible at 1280x800. */
+export const SUGGESTION_CARDS = 3;
 /**
  * The analysis's intended height (assistant.css --rec-analysis-height): at most 680px, otherwise what the window
  * leaves below the sticky header (16px above, 16px below), minus the one-line summary and its 12px gap. The tier
@@ -101,11 +101,7 @@ export const TIER_CLOSE_HEIGHT = 36;
 export const MAX_CARD_CHIPS = 2;
 /** Chip-like marks counted on a card: status and verdict chips, badges and position tags. */
 export const CARD_CHIP_SELECTOR = '.status-chip, [data-slot="badge"], .position-tag';
-/**
- * Suggestion card heights, loaded or loading, closed or after any interaction (draft-design.css): the leader is the
- * list's one large row, and cards 2-4 are compact so the best-available list starts higher.
- */
-export const LEAD_CARD_HEIGHT = 104;
+/** Suggestion row height, loaded or loading, closed or after any interaction (draft-design.css): every row is compact. */
 export const CARD_HEIGHT = 66;
 /** A suggestion card's name keeps at least this width (or its whole text) at any width, so it never shrinks to initials. */
 export const MIN_CARD_NAME_WIDTH = 96;

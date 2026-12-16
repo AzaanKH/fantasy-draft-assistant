@@ -86,24 +86,26 @@ describe('break-UI datasets', () => {
     expect(page.querySelector('[data-visual-screen="assistant"]')).not.toBeNull();
     if (dataset === 'empty') expect(page.querySelector('.call-name')).toBeNull();
     else {
-      // Huge included: a 1,000+ player board still has a call, cards and a lineup preview.
+      // Huge included: a 1,000+ player board still has a call, other options and a lineup preview. With one player,
+      // the call is the only option, so the list says there are no others.
       expect(page.querySelector('.call-name')?.textContent).toMatch(/^Draft /);
-      expect(page.querySelectorAll('[data-suggestion-list] > li').length).toBeGreaterThan(0);
+      if (dataset === 'one') expect(page.querySelector('[data-suggestions-empty]')?.textContent).toBe('No other options.');
+      else expect(page.querySelectorAll('[data-suggestion-list] > li').length).toBeGreaterThan(0);
       expect(page.querySelector('[data-starter-points]')).not.toBeNull();
     }
     // A swapped catalog opens on its leader, never on a demo player it doesn't have.
     expect(page.textContent).not.toContain(MISSING_SELECTION_NOTICE);
-    // The shortcut hint names only keys that have a card: none, one, or four.
+    // The shortcut hint names only keys that have a pick (1 is the call): none, one, or four.
     const hint = page.querySelector('.rec-lead-hint');
     if (dataset === 'empty') expect(hint?.hasAttribute('data-hidden')).toBe(true);
-    else expect(hint?.textContent).toBe(dataset === 'one' ? 'Press 1' : 'Press 1–4');
+    else expect(hint?.querySelector('.suggestion-shortcut-hint')?.textContent).toBe(dataset === 'one' ? 'Press 1' : 'Press 1–4');
   });
 
   it('holds up under the worst case: names, byes, counts, the cliff and the tier notes', () => {
     const page = renderVisual('/__visual/assistant?state=roster&data=worst&lens=best-player');
     // "St. Brown" is shared with a rostered player, and three Moores are on screen: full names, not "Brown"/"Moore".
     expect(page.querySelector('.call-name')?.textContent).toBe('Draft Amon-Ra St. Brown');
-    expect(page.querySelector('.call-secondary')?.textContent).toBe('Best Pick picks Brian Moore');
+    expect(page.querySelector('.call-secondary')?.textContent).toBe('Best value: Brian Moore');
     // A late pick's negative value over a fill-in is left out.
     expect([...page.querySelectorAll('.call-stat')].map((stat) => stat.textContent)).not.toContainEqual(expect.stringContaining('over fill-in'));
     // The unknown bye reads like the missing ADP.

@@ -77,9 +77,11 @@ export async function checkFocusRingContrast(browser: Browser, theme: 'light' | 
     const page = await context.newPage();
     const errors = watchErrors(page);
     await openPausedMockAssistant(page);
-    await page.locator('.suggestion-list .suggestion-row').nth(3).waitFor({ timeout: 20_000 });
+    await page.locator('.suggestion-list .suggestion-row').nth(2).waitFor({ timeout: 20_000 });
     const samples = [
-      ['primary button (leader Draft)', '.suggestion-list .suggestion-row [data-suggestion-action] button[aria-label^="Draft "]'],
+      ['primary button (the call\'s Draft)', '.call .call-actions button.rec-action'],
+      ['outline button (row Draft)', '.suggestion-list .suggestion-row [data-suggestion-action] button[aria-label^="Draft "]'],
+      ['selected lens segment', '.rec-lens button[aria-pressed="true"]'],
       ['outline button (card Queue)', '.suggestion-list .suggestion-row [data-suggestion-action] button[aria-label$=" to queue"]'],
       ['card name button', '.suggestion-list .suggestion-select'],
       ['view tab', '#rec-view-suggestions'],
