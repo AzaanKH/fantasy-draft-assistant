@@ -7,7 +7,7 @@ import { FADE_KEYFRAMES, MOTION_MS, useChangeAnimation, usePrefersReducedMotion 
 import { PlayerHeadshot } from '@/components/PlayerHeadshot';
 import { DraftIcon } from '@/components/DraftIcon';
 import { Button } from '@/components/ui/button';
-import { SUGGESTION_COUNT } from '@/features/draft-room/DraftSuggestions';
+import { SUGGESTION_COUNT } from '@/features/draft-room/SuggestionActionsContext';
 import { getRecommendationVerdict } from '@/features/draft-room/suggestion-reasons';
 import { getNextPickAvailability, type NextPickAvailability } from '@/lib/next-pick-availability';
 import { countTeamsNeeding, teamsBefore, type AssistantDraftMode, type PickTile } from './assistant-context';
@@ -39,6 +39,7 @@ export function DecisionHero({
   needs,
   roster,
   draft,
+  cardCount = SUGGESTION_COUNT,
   pickTiles,
   previewName,
   onCompare,
@@ -58,6 +59,8 @@ export function DecisionHero({
   /** My drafted players and the league's lineup: the call's starter gain, and the names its short labels must not echo. */
   readonly roster: { readonly players: readonly Player[]; readonly requirements: RosterRequirements };
   readonly draft: { readonly mode: AssistantDraftMode; readonly provider: DraftProvider | null; readonly nextPickLabel: string | null };
+  /** Rows under "Other options", the call included: their names are on screen too. */
+  readonly cardCount?: number;
   /** The rail's picks before my next one (keeper slots skipped): the "Why now" sentence counts their distinct teams. */
   readonly pickTiles: readonly PickTile[];
   /** The player Roster needs previews: on screen too, so the call's short name must not echo his. */
@@ -93,6 +96,7 @@ export function DecisionHero({
             need={needs.find((item) => item.position === hero.position)}
             roster={roster}
             draft={draft}
+            cardCount={cardCount}
             pickTiles={pickTiles}
             previewName={previewName}
             onCompare={onCompare}
@@ -103,7 +107,7 @@ export function DecisionHero({
   );
 }
 
-function HeroCall({ view, output, lens, onLensChange, byPosition, availabilityById, player, need, roster, draft, pickTiles, previewName, onCompare }: {
+function HeroCall({ view, output, lens, onLensChange, byPosition, availabilityById, player, need, roster, draft, cardCount, pickTiles, previewName, onCompare }: {
   readonly view: DraftDecisionView;
   readonly output: HeroOutput;
   readonly lens: DecisionLens;
@@ -114,6 +118,7 @@ function HeroCall({ view, output, lens, onLensChange, byPosition, availabilityBy
   readonly need: PositionNeed | undefined;
   readonly roster: { readonly players: readonly Player[]; readonly requirements: RosterRequirements };
   readonly draft: { readonly mode: AssistantDraftMode; readonly provider: DraftProvider | null; readonly nextPickLabel: string | null };
+  readonly cardCount: number;
   readonly pickTiles: readonly PickTile[];
   readonly previewName: string | undefined;
   readonly onCompare: (playerId: string, origin: HTMLElement) => void;
@@ -147,7 +152,7 @@ function HeroCall({ view, output, lens, onLensChange, byPosition, availabilityBy
   // Names on screen beside the call: the cards, Roster needs' candidates and preview, the other lens's pick, the skip
   // row and my roster.
   const onScreen = [
-    ...visiblePlayerNames(view.recommendations, SUGGESTION_COUNT, previewName),
+    ...visiblePlayerNames(view.recommendations, cardCount, previewName),
     ...(other ? [other.recommendation.playerName] : []),
     ...(skip?.players.map((item) => item.playerName) ?? []),
     ...roster.players.map((item) => item.name),

@@ -8,7 +8,8 @@ import { type AssistantLens } from '@/features/assistant/assistant-navigation';
 import { DraftReadinessBlockedNotice } from '@/features/draft-room/DraftReadinessBlockedNotice';
 import { useLiveDraftSync } from '@/features/draft-room/LiveDraftSyncProvider';
 import { ProviderIdentityBlockedNotice } from '@/features/draft-room/ProviderIdentityBlockedNotice';
-import { DraftSuggestions, SUGGESTION_COUNT } from '@/features/draft-room/DraftSuggestions';
+import { DraftSuggestions } from '@/features/draft-room/DraftSuggestions';
+import { useSharedSuggestionActions, useShownSuggestionCount } from '@/features/draft-room/SuggestionActionsContext';
 import { useDraftDecision } from '@/features/recommendations/DraftDecisionContext';
 import { usePlayerDataQuery } from '@/hooks/usePlayerData';
 import { useQueueActions } from '@/hooks/useQueueActions';
@@ -88,6 +89,10 @@ export function AssistantPage({
   const [dock, setDock] = useAssistantDock(initialLens === 'roster');
   const collapsedPlayerCount = useCollapsedPlayerCount();
   const decision = useDraftDecision();
+  const cardCount = useShownSuggestionCount(decision.overall.recommendations.length);
+  // "Show another option" is the Assistant's own: leaving the page takes the list back to four.
+  const resetShown = useSharedSuggestionActions()?.resetShown;
+  React.useEffect(() => resetShown, [resetShown]);
   const liveSync = useLiveDraftSync();
   const { players } = usePlayerDataQuery();
   const { needs } = useTeamNeeds();
@@ -301,6 +306,7 @@ export function AssistantPage({
         needs={needs}
         roster={heroRoster}
         draft={{ mode, provider: liveSync.connection?.provider ?? null, nextPickLabel }}
+        cardCount={cardCount}
         pickTiles={tiles}
         previewName={rosterSubject?.playerName}
         onCompare={openCompare}
@@ -336,7 +342,7 @@ export function AssistantPage({
       ) : (
       <SuggestionsLayout
         main={(<>
-          <LeadHeading cardsShown={!deferredSearch} cardCount={Math.min(overall.recommendations.length, SUGGESTION_COUNT)}
+          <LeadHeading cardsShown={!deferredSearch} cardCount={cardCount}
             search={<AssistantSearch ref={searchRef} value={searchQuery} onChange={setSearchQuery} onArrowDown={focusFirstResult} />} />
 
           {/* A search replaces the four cards with its matches, directly under the search box; clearing it brings them back. */}

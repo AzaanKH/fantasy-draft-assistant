@@ -48,7 +48,7 @@ export function isOverlayOpen(): boolean {
 }
 
 /**
- * Keys 1-4 on the clock, from anywhere in the workspace (/draft and /assistant), whichever dock tab is open. They act
+ * Keys 1-4 (up to 9 with the Assistant's extra rows) on the clock, from anywhere in the workspace (/draft and /assistant), whichever dock tab is open. They act
  * through the shared suggestion actions, so a card that is on screen shows the pending save and any failure inline,
  * exactly as for a click; otherwise the failure reaches the workspace notice.
  *
@@ -65,9 +65,10 @@ function useSuggestionHotkeys(): void {
   React.useEffect(() => {
     if (!isMyTurn || scope !== 'anywhere' || !actOnSuggestion || !suggestions) return;
     const onKeyDown = (event: KeyboardEvent): void => {
-      // A held 1-4 never reaches here: the held-key guard (main.tsx) stops its repeats first.
+      // A held number key never reaches here: the held-key guard (main.tsx) stops its repeats first.
       if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
-      if (!/^[1-4]$/.test(event.key)) return;
+      // 1-4, and on the Assistant up to 9 as "Show another option" adds rows: only keys with a suggestion act.
+      if (!/^[1-9]$/.test(event.key)) return;
       const target = event.target instanceof Element ? event.target : null;
       if (target?.closest(`[${SUGGESTION_LIST_ATTRIBUTE}]`)) return;
       if (isEditableTarget(event.target) || isEditableTarget(document.activeElement) || isOverlayOpen()) return;
