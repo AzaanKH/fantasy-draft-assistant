@@ -1,4 +1,5 @@
 import { deriveDraftState, effectiveKeepers } from '@/stores/draft/source';
+import { getKeeperPickNumbers } from '@/stores/draft/state';
 import { useCallback } from 'react';
 import { useStore } from 'zustand';
 import type { DerivedDraft } from '@fantasy-draft/shared/draft';
@@ -10,6 +11,8 @@ import type { DraftState, PreloadedKeeper } from '@/stores/draft/types';
 export interface DraftView extends DerivedDraft {
   readonly draftedPlayers: readonly { readonly playerName: string; readonly position: Player['position'] }[];
   readonly effectiveKeepers: readonly PreloadedKeeper[];
+  /** Slots the effective keepers fill. Every next-pick horizon (hero, rail, % estimates) skips them. */
+  readonly keeperPickNumbers: ReadonlySet<number>;
 }
 
 type Inputs = Pick<DraftState, 'draftProgress' | 'sessionMode' | 'draftHistory' | 'preloadedKeepers' | 'config' | 'shortlistedPlayerIds'>;
@@ -31,6 +34,7 @@ function selectDraftView(store: DraftViewStore, state: Inputs, players: readonly
     ...deriveDraftState(state, players),
     draftedPlayers: [...state.draftHistory, ...keepers],
     effectiveKeepers: keepers,
+    keeperPickNumbers: getKeeperPickNumbers(keepers, state.config.totalTeams, state.config.draftType),
   };
   catalogs.set(players, { inputs: state, view });
   return view;
