@@ -249,7 +249,7 @@
 .rec-candidate[data-gone] { color: var(--color-muted-foreground); }
 .rec-pool-band { padding: 10px 6px 4px; font: 700 var(--text-base)/1 var(--font-display); text-transform: uppercase; }
 .rec-pool-band small, .rec-pool-cut { margin-left: 8px; color: var(--color-muted-foreground); font: 500 var(--text-xs) var(--font-sans); text-transform: none; }
-.rec-pool-cut { margin: 0; padding: 2px; border-top: 1px dashed; text-align: center; }
+.rec-pool-cut { margin: 0; padding: 2px; border-top: 1px dashed; color: var(--color-warning); text-align: center; }
 .rec-candidate { min-height: var(--rec-row-min-height); padding: 4px 6px; border-top: 1px solid var(--color-border); border-radius: var(--radius-sm); }
 .rec-candidate-action { display: flex; justify-content: stretch; }
 .rec-candidate-action > button { width: 100%; }
@@ -306,7 +306,7 @@
 .rec-bp-line .rec-text-button { display: inline-flex; align-items: center; min-height: 20px; margin: -2px 0 -2px auto; }
 .rec-picks { gap: 4px; }
 .rec-pick { display: grid; flex: none; padding: 0 6px; border-radius: var(--radius-sm); background: var(--color-surface-raised); font-size: var(--text-2xs); line-height: .8125rem; text-align: center; }
-.rec-pick[data-clock] { background: var(--night-warning); color: var(--night-ink); }
+.rec-pick[data-clock] { background: var(--color-on-clock); color: var(--night-ink); }
 .rec-pick[data-mine] { background: var(--color-primary-subtle); box-shadow: inset 0 0 0 1px var(--color-primary); color: var(--color-primary); }
 .rec-strip { align-items: center; overflow: hidden; color: inherit; }
 .rec-bp-take { padding: 0 6px; border-radius: var(--radius-sm); background: var(--color-surface-raised); }

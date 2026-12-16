@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 import { gateWorkspaces } from '../gate-workspaces.js';
+import { clockColorRules } from './clock-color-lint-rules.mjs';
 import { decorationRules } from './decoration-lint-rules.mjs';
 import { typeRules } from './type-lint-rules.mjs';
 
@@ -83,6 +84,7 @@ function nodeOnlyTargetsLoadedBy(name, containingFile, mode) {
 export default {
   rules: {
     ...decorationRules,
+    ...clockColorRules,
     ...typeRules,
     'reasoned-disable': {
       meta: {

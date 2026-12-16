@@ -40,6 +40,10 @@ Pill shapes and accent stripes read as generated filler, and they were removed a
 
 `agent/no-pill-shape` and `agent/no-accent-stripe` enforce both rules in web-app and extension TSX class strings and CSS. Neither rule has a baseline exception, and a test keeps it that way.
 
+## Clock and warning
+
+`--color-on-clock` (#FDE047) means only "this pick is being made now". `--color-warning` (#FF8A3D dark, #8A4700 light) means caution. `agent/clock-color-scope` keeps each off the other's elements, and a token test keeps them apart in both themes.
+
 ## Import continuation
 
 Use the existing Paper file after MCP writes are available again. Read the Paper guide and validate DM Sans and Barlow Condensed before styling. Use the manifest's existing desktop binding, so its already-created header is preserved.
