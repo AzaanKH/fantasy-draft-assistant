@@ -174,7 +174,7 @@ export async function checkAssistantSuggestions(browser: Browser): Promise<void>
       assert(off.length === 0, `${label}, round ${String(round)}: the analysis should be ${String(intended)}px for this window on every card; measured ${heights.join(' / ')}px`);
       const side = await page.evaluate(() => {
         const column = document.querySelector('.rec-side');
-        const summary = document.querySelector('.rec-side-summary')?.getBoundingClientRect();
+        const summary = document.querySelector('.rec-bp')?.getBoundingClientRect();
         return {
           scrolls: column ? column.scrollHeight > column.clientHeight + 1 : true,
           summary: summary && summary.height > 0 ? { top: summary.top, bottom: summary.bottom } : null,
@@ -182,12 +182,12 @@ export async function checkAssistantSuggestions(browser: Browser): Promise<void>
         };
       });
       assert(!side.scrolls, `${label}, round ${String(round)}: the analysis column scrolls; only the tab answer may`);
-      assert(side.summary !== null && side.summary.top >= 0 && side.summary.bottom <= side.height, `${label}, round ${String(round)}: the "Next turn · Queue" summary is not on screen`);
-      // Teams pick before the manager's 2.08 here, so the strip names them and what they still need (round 11 item 7).
-      const strip = await page.locator('[data-upcoming-needs] [aria-hidden="true"]').textContent() ?? '';
-      assert(/^Before you: (T\d+(–\d+)? ([A-Z·]+|all open|set)|all \d+ teams need every position)/.test(strip.trim()), `${label}, round ${String(round)}: the strip does not say what the teams before your pick need ("${strip}")`);
-      const clipped = await clippedText(page, '.rec-side-summary-line');
-      assert(clipped.length === 0, `${label}, round ${String(round)}: summary lines are cut off: ${clipped.join(', ')}`);
+      assert(side.summary !== null && side.summary.top >= 0 && side.summary.bottom <= side.height, `${label}, round ${String(round)}: the Before your pick rail is not on screen`);
+      // Teams pick before the manager's 2.08 here, so the rail shows their picks, then yours with its distance.
+      const tiles = await page.locator('[data-rail-summary] .rec-picks > .rec-pick').allTextContents();
+      assert(tiles.length >= 3 && /^\d+\.\d+(Your pick, )?In \d+$/.test(tiles.at(-1) ?? ''), `${label}, round ${String(round)}: the rail does not show the picks through yours ("${tiles.join(' | ')}")`);
+      const clipped = await clippedText(page, '.rec-bp-line, .rec-picks');
+      assert(clipped.length === 0, `${label}, round ${String(round)}: rail lines are cut off: ${clipped.join(', ')}`);
       await page.setViewportSize({ width, height: width > 1280 ? 900 : 800 });
       await waitForPaint(page);
       await assertSingleDecision(page, `${label}, round ${String(round)} after resizing to ${String(width)}px`);
@@ -381,7 +381,7 @@ export async function checkAssistantAnswerRoom(browser: Browser, viewport: { rea
     await scrollPastHero(page);
     const { analysis: intended } = await intendedAnalysisHeights(page);
     // Measured in the second theme as well, so a theme-only size change (a font weight, a border) cannot hide.
-    const roomIn = (): Promise<{ visible: number; analysis: number; strip: string; stripShown: boolean; context: string }> => page.evaluate(() => {
+    const roomIn = (): Promise<{ visible: number; analysis: number; strip: string; stripShown: boolean; between: number; context: string }> => page.evaluate(() => {
       const answer = document.querySelector('.rec-side .rec-answer')?.getBoundingClientRect();
       const analysis = document.querySelector('.rec-side > .rec-analysis')?.getBoundingClientRect();
       const strip = document.querySelector('[data-rail-summary]');
@@ -391,6 +391,7 @@ export async function checkAssistantAnswerRoom(browser: Browser, viewport: { rea
         analysis: Math.round(analysis?.height ?? 0),
         strip: strip?.textContent ?? '',
         stripShown: stripBox !== undefined && stripBox.height > 0 && stripBox.top >= 0 && stripBox.bottom <= window.innerHeight,
+        between: strip?.querySelectorAll('.rec-picks > .rec-pick:not([data-mine])').length ?? -1,
         context: document.querySelector('.call [data-next-turn]')?.textContent ?? '',
       };
     });
@@ -405,10 +406,10 @@ export async function checkAssistantAnswerRoom(browser: Browser, viewport: { rea
     assert(Math.abs(room.analysis - intended) <= 1, `${label}: the analysis is ${String(room.analysis)}px; this window intends ${String(intended)}px`);
     // The next turn is said once, in the decision hero at the top of the page; the strip never repeats it.
     assert(/in \d+ pick/.test(room.context), `${label}: the bar does not say when the next turn is ("${room.context}")`);
-    assert(room.stripShown, `${label}: the queue and roster strip is not on screen`);
+    assert(room.stripShown, `${label}: the Before your pick rail is not on screen`);
     assert(!room.strip.includes('Next turn'), `${label}: the strip repeats the next turn the bar already states ("${room.strip}")`);
-    // At 1.12 the next turn is 2.01 with nobody picking in between, so the strip has no "Before your pick" line.
-    assert(!room.strip.includes('Before you'), `${label}: the strip lists teams before a back-to-back pick ("${room.strip}")`);
+    // At 1.12 the next turn is 2.01 with nobody picking in between: the rail says so and shows no other team's pick.
+    assert(room.between === 0 && room.strip.includes('Back to back'), `${label}: the rail lists picks before a back-to-back turn ("${room.strip}")`);
     const rows = await poolRowsAboveFold(page);
     // Best available rows stay one line (name, then its tags), between the 40px row floor and 44px, so a long name or
     // tag never doubles a row (item 11), and the large windows show whole rows before any scrolling (round 12, A4).
@@ -634,6 +635,24 @@ export async function checkPhoneAssistant(browser: Browser, width: number): Prom
     // Measure in the app's fonts: the fallback is narrower and hides a cut name.
     await page.evaluate(async () => { await document.fonts.ready; });
     const problems = [...await assistantOverflow(page, width, 'Suggestions'), ...(await suggestionCardProblems(page, { wholeNames: true })).slice(0, 4)];
+    // Before your pick: a one-line strip under the top bar keeps your own tile in view, and tapping it jumps to the
+    // full rail below the list (its expanded state), which must fit the screen too.
+    const strip = page.locator('[data-pick-strip]');
+    const stripFacts = await strip.evaluate((element) => {
+      const box = element.getBoundingClientRect();
+      const mine = element.querySelector('.rec-pick[data-mine]')?.getBoundingClientRect();
+      return { mine: mine !== undefined && mine.width > 0 && mine.left >= box.left - 0.5 && mine.right <= box.right + 0.5, height: box.height };
+    });
+    if (!stripFacts.mine) problems.push('the pick strip hides your pick');
+    if (stripFacts.height > 48) problems.push(`the pick strip is ${String(Math.round(stripFacts.height))}px, more than one line`);
+    await strip.tap();
+    await waitForScrollSettled(page);
+    const expanded = await page.evaluate(() => {
+      const box = document.getElementById('before-your-pick')?.getBoundingClientRect();
+      return { shown: box !== undefined && box.top >= 0 && box.bottom <= window.innerHeight, focused: document.activeElement?.id === 'before-your-pick' };
+    });
+    if (!expanded.shown || !expanded.focused) problems.push(`tapping the pick strip did not bring the rail on screen with focus (${JSON.stringify(expanded)})`);
+    problems.push(...await assistantOverflow(page, width, 'Before your pick'));
     // The dock below the list opens on Roster needs; Queue & roster is its other tab.
     await page.locator('.rec-rail [data-roster-needs]').waitFor({ timeout: 20_000 });
     problems.push(...await assistantOverflow(page, width, 'Roster needs'));
@@ -645,7 +664,7 @@ export async function checkPhoneAssistant(browser: Browser, width: number): Prom
     problems.push(...await assistantOverflow(page, width, 'Position tiers'));
     assert(problems.length === 0, `${label}: ${problems.join('; ')}`);
     assertNoConsoleErrors(errors, label);
-    console.log(`  ${label}: Suggestions, Roster needs, Queue & roster and Position tiers fit the screen; cards keep their parts apart`);
+    console.log(`  ${label}: Suggestions, the pick strip and its rail, Roster needs, Queue & roster and Position tiers fit the screen; cards keep their parts apart`);
   } finally {
     await page.close();
   }

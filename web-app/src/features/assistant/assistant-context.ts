@@ -1,23 +1,17 @@
-import { OFFENSIVE_POSITIONS, type Player, type Position } from '@fantasy-draft/shared/league';
-import { createSlotSequence, getKeeperPickNumber, type DraftPick, type KeeperSupplyEntry } from '@fantasy-draft/shared/draft';
+import { OFFENSIVE_POSITIONS, POSITIONS, type Player, type Position } from '@fantasy-draft/shared/league';
+import { createSlotSequence, type DraftPick } from '@fantasy-draft/shared/draft';
 import { type DraftProvider, type DraftType } from '@fantasy-draft/shared/sync';
 import { type RosterRequirements } from '@fantasy-draft/shared/league';
 import { formatDraftSyncAge, type DraftSynchronizationState } from '@/lib/draft-sync-state';
 import { getProviderName } from '@/lib/provider-name';
 import { getInjuryTag } from '@/lib/player-status';
+import { buildLineup } from './roster-needs';
 
 /** Starter positions shown as team needs; K and DEF are late-round context, not planning signals. */
 /** The starter positions the upcoming-teams context reports open. */
 export const NEED_POSITIONS = OFFENSIVE_POSITIONS;
 
 type TeamRoster = Readonly<Record<Position, readonly string[]>>;
-
-export interface UpcomingTeamPicks {
-  readonly teamIndex: number;
-  readonly teamName: string;
-  readonly pickLabels: readonly string[];
-  readonly openStarters: readonly Position[];
-}
 
 export interface PickWindow {
   readonly currentPick: number;
@@ -31,31 +25,29 @@ export interface PickWindow {
 
 /**
  * Matches the recommendation engine's Next-Pick Horizon: on the clock, the horizon is the manager's
- * following pick; otherwise it is their upcoming pick.
+ * following pick; otherwise it is their upcoming pick. Keeper-reserved slots (`reserved`, DraftView.keeperPickNumbers)
+ * are skipped, as the % estimates skip them, so the hero, the rail and the estimates name the same pick.
  */
 export function getPickWindow(
   currentPick: number,
   totalTeams: number,
   totalRounds: number,
   myPickPosition: number,
-  draftType: DraftType
+  draftType: DraftType,
+  reserved?: ReadonlySet<number>
 ): PickWindow {
   const totalPicks = totalTeams * totalRounds;
   const myTeamIndex = myPickPosition - 1;
   const order = createSlotSequence({ type: draftType, teams: totalTeams, rounds: totalRounds });
   const onClock = currentPick <= totalPicks &&
     order.at(currentPick).teamIndex === myTeamIndex;
-  const nextPick = order.nextForTeam(myTeamIndex, onClock ? currentPick + 1 : currentPick)?.pick ?? null;
+  const nextPick = order.nextForTeam(myTeamIndex, onClock ? currentPick + 1 : currentPick, reserved)?.pick ?? null;
   const end = nextPick ?? totalPicks + 1;
   const picksBetween: number[] = [];
-  for (let pick = onClock ? currentPick + 1 : currentPick; pick < end; pick += 1) picksBetween.push(pick);
+  for (let pick = onClock ? currentPick + 1 : currentPick; pick < end; pick += 1) if (!reserved?.has(pick)) picksBetween.push(pick);
   return { currentPick, onClock, nextPick, picksBetween };
 }
 
-/**
- * Picks from now until the manager's next turn, that turn included ("Next turn in 13 picks"), as every Assistant
- * surface states it; null when there is no later pick.
- */
 export function picksUntilTurn(window: Pick<PickWindow, 'currentPick' | 'nextPick'>): number | null {
   return window.nextPick === null ? null : window.nextPick - window.currentPick;
 }
@@ -73,62 +65,109 @@ export function formatNextTurn(count: number | null, nextPickLabel: string | nul
   return count === null || nextPickLabel === null ? null : `Next turn in ${formatPickCount(count)} (${nextPickLabel})`;
 }
 
-function getOpenStarters(roster: TeamRoster | undefined, requirements: RosterRequirements): Position[] {
-  return NEED_POSITIONS.filter((position) => (roster?.[position].length ?? 0) < requirements[position].starters);
+/** A team's open starting slots by group, as its lineup seats them: two RB slots open is one entry of 2. */
+export interface OpenSlot {
+  readonly group: Position | 'FLEX';
+  readonly count: number;
 }
 
-/** The picks a team will actually make: a future keeper slot is already filled. Swap for the shared keeper-aware horizon. */
-export function withoutKeeperPicks(
-  picks: readonly number[],
-  keepers: readonly Pick<KeeperSupplyEntry, 'teamIndex' | 'round'>[],
-  totalTeams: number,
-  draftType: DraftType
-): readonly number[] {
-  if (keepers.length === 0) return picks;
-  const reserved = new Set(keepers.map((keeper) => getKeeperPickNumber(keeper, totalTeams, draftType)));
-  return picks.filter((pick) => !reserved.has(pick));
+/**
+ * Open starting slots, counted with the same lineup the Roster needs tab draws (buildLineup), so a surplus RB fills
+ * FLEX and two empty RB spots read "RB ×2". K and DEF are late-round context and left out.
+ */
+export function openStarterSlots(roster: TeamRoster | undefined, requirements: RosterRequirements): readonly OpenSlot[] {
+  // Only positions decide which slots stay open, so projections are left at 0.
+  const players = roster ? POSITIONS.flatMap((position) => roster[position].map((id) => ({ id, name: '', position, projectedPoints: 0, ceilingScore: 0, byeWeek: 0 }))) : [];
+  const counts = new Map<OpenSlot['group'], number>();
+  for (const slot of buildLineup(players, requirements).slots) {
+    if (slot.player === null && slot.group !== 'K' && slot.group !== 'DEF') counts.set(slot.group, (counts.get(slot.group) ?? 0) + 1);
+  }
+  return [...counts].map(([group, count]) => ({ group, count }));
 }
 
-/** Groups the picks before the manager's next turn by team, with each team's open starter positions. */
-export function getUpcomingTeamPicks({
-  picks,
+/** One pick before the manager's next turn, in pick order. */
+export interface PickTile {
+  readonly pick: number;
+  readonly label: string;
+  readonly teamIndex: number;
+  readonly teamName: string;
+  readonly openSlots: readonly OpenSlot[];
+  /** Another team is on the clock with this pick. */
+  readonly onClock: boolean;
+}
+
+/** Team names from recorded picks; a team with none is "Team N" by its slot. */
+export function teamNamesFrom(draftHistory: readonly Pick<DraftPick, 'teamIndex' | 'teamName'>[]): ReadonlyMap<number, string> {
+  const names = new Map<number, string>();
+  draftHistory.forEach((pick) => {
+    if (pick.teamName && pick.teamName !== 'My Team') names.set(pick.teamIndex, pick.teamName);
+  });
+  return names;
+}
+
+/** Every other team's pick between now and the manager's next turn (PickWindow.picksBetween), one tile per pick. */
+export function getPickTiles({
+  window,
   totalTeams,
+  totalRounds,
   draftType,
   teamRosters,
   rosterRequirements,
   draftHistory,
 }: {
-  readonly picks: readonly number[];
+  readonly window: PickWindow;
   readonly totalTeams: number;
+  readonly totalRounds: number;
   readonly draftType: DraftType;
   readonly teamRosters: readonly TeamRoster[];
   readonly rosterRequirements: RosterRequirements;
   readonly draftHistory: readonly Pick<DraftPick, 'teamIndex' | 'teamName'>[];
-}): readonly UpcomingTeamPicks[] {
-  const teamNames = new Map<number, string>();
-  draftHistory.forEach((pick) => {
-    if (pick.teamName && pick.teamName !== 'My Team') teamNames.set(pick.teamIndex, pick.teamName);
+}): readonly PickTile[] {
+  if (window.nextPick === null) return [];
+  const names = teamNamesFrom(draftHistory);
+  const order = createSlotSequence({ type: draftType, teams: totalTeams, rounds: totalRounds });
+  const needs = new Map<number, readonly OpenSlot[]>();
+  return window.picksBetween.map((pick) => {
+    const { teamIndex, label } = order.at(pick);
+    let openSlots = needs.get(teamIndex);
+    if (!openSlots) {
+      openSlots = openStarterSlots(teamRosters[teamIndex], rosterRequirements);
+      needs.set(teamIndex, openSlots);
+    }
+    return { pick, label, teamIndex, teamName: names.get(teamIndex) ?? `Team ${String(teamIndex + 1)}`, openSlots, onClock: pick === window.currentPick };
   });
-  const byTeam = new Map<number, UpcomingTeamPicks>();
-  const order = createSlotSequence({ type: draftType, teams: totalTeams, rounds: Math.max(1, Math.ceil(Math.max(0, ...picks) / totalTeams)) });
-  picks.forEach((pick) => {
-    const teamIndex = order.at(pick).teamIndex;
-    const existing = byTeam.get(teamIndex);
-    const label = order.label(pick);
-    byTeam.set(teamIndex, existing
-      ? { ...existing, pickLabels: [...existing.pickLabels, label] }
-      : {
-          teamIndex,
-          teamName: teamNames.get(teamIndex) ?? `Team ${String(teamIndex + 1)}`,
-          pickLabels: [label],
-          openStarters: getOpenStarters(teamRosters[teamIndex], rosterRequirements),
-        });
-  });
-  return [...byTeam.values()];
 }
 
-export function countTeamsNeeding(teams: readonly UpcomingTeamPicks[], position: Position): number {
-  return teams.filter((team) => team.openStarters.includes(position)).length;
+/** Distinct teams among the tiles (a turn-around team picks twice), each with its open slots. */
+export function teamsBefore(tiles: readonly PickTile[]): ReadonlyMap<number, readonly OpenSlot[]> {
+  return new Map(tiles.map((tile) => [tile.teamIndex, tile.openSlots]));
+}
+
+export function countTeamsNeeding(tiles: readonly PickTile[], position: Position): number {
+  return [...teamsBefore(tiles).values()].filter((slots) => slots.some((slot) => slot.group === position)).length;
+}
+
+/**
+ * "3 of 4 need a TE": the starter position most of the teams before you still need, counted by team. Only when two
+ * or more share it; tied positions are named together. Every position tied says nothing unless every team needs all
+ * of them, as at the start of a draft.
+ */
+export function needTakeaway(tiles: readonly PickTile[]): string | null {
+  const teams = teamsBefore(tiles).size;
+  if (teams < 2) return null;
+  const counts = NEED_POSITIONS.map((position) => ({ position, count: countTeamsNeeding(tiles, position) }));
+  const most = Math.max(...counts.map(({ count }) => count));
+  if (most < 2) return null;
+  const top = counts.filter(({ count }) => count === most).map(({ position }) => position);
+  if (top.length === NEED_POSITIONS.length) return most === teams ? `All ${String(teams)} need every position` : null;
+  const last = top.at(-1) ?? '';
+  const named = top.length === 1 ? `${last === 'RB' ? 'an' : 'a'} ${last}` : `${top.slice(0, -1).join(', ')} or ${last}`;
+  return `${String(most)} of ${String(teams)} need ${named}`;
+}
+
+/** The latest picks before the current one, oldest first: what happened while the manager was in the other tab. */
+export function getJustPicked<P extends Pick<DraftPick, 'pickNumber'>>(draftHistory: readonly P[], currentPick: number, count = 2): readonly P[] {
+  return draftHistory.filter((pick) => pick.pickNumber < currentPick).sort((first, second) => first.pickNumber - second.pickNumber).slice(-count);
 }
 
 const DISPLAY_ONLY_ALERT_THRESHOLDS = {

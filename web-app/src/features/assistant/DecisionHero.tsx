@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button';
 import { SUGGESTION_COUNT } from '@/features/draft-room/DraftSuggestions';
 import { getRecommendationVerdict } from '@/features/draft-room/suggestion-reasons';
 import { getNextPickAvailability, type NextPickAvailability } from '@/lib/next-pick-availability';
-import { countTeamsNeeding, type AssistantDraftMode, type UpcomingTeamPicks } from './assistant-context';
+import { countTeamsNeeding, teamsBefore, type AssistantDraftMode, type PickTile } from './assistant-context';
 import { HeroTopRow } from './AssistantLayout';
 import { getDisagreeingLens, getHeroReason, getHeroStats, getSkipRow, getSkipRowLabel, shortPlayerName } from './decision-hero';
 import { previewCandidate, startsInLineup, visiblePlayerNames } from './roster-needs';
@@ -39,7 +39,7 @@ export function DecisionHero({
   needs,
   roster,
   draft,
-  teamsBefore,
+  pickTiles,
   previewName,
   onCompare,
 }: {
@@ -58,8 +58,8 @@ export function DecisionHero({
   /** My drafted players and the league's lineup: the call's starter gain, and the names its short labels must not echo. */
   readonly roster: { readonly players: readonly Player[]; readonly requirements: RosterRequirements };
   readonly draft: { readonly mode: AssistantDraftMode; readonly provider: DraftProvider | null; readonly nextPickLabel: string | null };
-  /** The teams picking before my next pick (keeper slots left out): the "Why now" sentence's demand fact. */
-  readonly teamsBefore: readonly UpcomingTeamPicks[];
+  /** The rail's picks before my next one (keeper slots skipped): the "Why now" sentence counts their distinct teams. */
+  readonly pickTiles: readonly PickTile[];
   /** The player Roster needs previews: on screen too, so the call's short name must not echo his. */
   readonly previewName?: string;
   /** Opens Compare on the call, when every lens agrees. */
@@ -93,7 +93,7 @@ export function DecisionHero({
             need={needs.find((item) => item.position === hero.position)}
             roster={roster}
             draft={draft}
-            teamsBefore={teamsBefore}
+            pickTiles={pickTiles}
             previewName={previewName}
             onCompare={onCompare}
           />
@@ -103,7 +103,7 @@ export function DecisionHero({
   );
 }
 
-function HeroCall({ view, output, lens, onLensChange, byPosition, availabilityById, player, need, roster, draft, teamsBefore, previewName, onCompare }: {
+function HeroCall({ view, output, lens, onLensChange, byPosition, availabilityById, player, need, roster, draft, pickTiles, previewName, onCompare }: {
   readonly view: DraftDecisionView;
   readonly output: HeroOutput;
   readonly lens: DecisionLens;
@@ -114,7 +114,7 @@ function HeroCall({ view, output, lens, onLensChange, byPosition, availabilityBy
   readonly need: PositionNeed | undefined;
   readonly roster: { readonly players: readonly Player[]; readonly requirements: RosterRequirements };
   readonly draft: { readonly mode: AssistantDraftMode; readonly provider: DraftProvider | null; readonly nextPickLabel: string | null };
-  readonly teamsBefore: readonly UpcomingTeamPicks[];
+  readonly pickTiles: readonly PickTile[];
   readonly previewName: string | undefined;
   readonly onCompare: (playerId: string, origin: HTMLElement) => void;
 }): React.ReactElement | null {
@@ -135,10 +135,11 @@ function HeroCall({ view, output, lens, onLensChange, byPosition, availabilityBy
   const other = getDisagreeingLens(output, lens);
   const tierSupply = hero.decisionFactors?.tierSupply;
   // Nothing urgent to argue when the verdict beside it says "Can wait"; the tier only when no stat or reason states it.
+  const teamCount = teamsBefore(pickTiles).size;
   const whyNow = getRecommendationVerdict(hero)?.kind === 'can-wait' ? null : getWhyNow({
     position: hero.position,
     nextPickLabel: draft.nextPickLabel,
-    teams: teamsBefore.length > 0 ? { total: teamsBefore.length, needing: countTeamsNeeding(teamsBefore, hero.position) } : undefined,
+    teams: teamCount > 0 ? { total: teamCount, needing: countTeamsNeeding(pickTiles, hero.position) } : undefined,
     tier: tierSupply && !stats.some((stat) => stat.key === 'tier') && !reason.includes('Tier')
       ? { tier: tierSupply.currentTier, remaining: tierSupply.remainingInTier }
       : undefined,
