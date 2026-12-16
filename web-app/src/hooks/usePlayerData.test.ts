@@ -37,6 +37,7 @@ const MERGE_INPUTS = new Set(['sleeper-adp', 'team-environment', 'fantasy-footba
 let shadowEnabled = false;
 let policySeason = 2026;
 let predictionEnabled: unknown;
+let rangeEnabled: unknown;
 let result: PlayerDataQueryResult;
 function Probe() { result = usePlayerDataQuery(); return null; }
 function render() { renderToStaticMarkup(createElement(WorkspaceTestProvider, {store: createDraftStore(), children: createElement(LivePlayerDataProvider, null, createElement(Probe))})); }
@@ -50,12 +51,14 @@ beforeEach(() => {
   shadowEnabled = false;
   policySeason = 2026;
   predictionEnabled = undefined;
+  rangeEnabled = undefined;
   draftState.connection = null;
   draftState.demo = false;
   draftState.totalTeams = null;
   vi.mocked(useQuery).mockImplementation(((options: { queryKey: string[]; enabled?: boolean }) => {
     const key = options.queryKey[0] ?? '';
     if (key === 'predictions') predictionEnabled = options.enabled;
+    if (key === 'season-ranges') rangeEnabled = options.enabled;
     const core = key === 'fantasypros-snapshot' || key === 'player-identity';
     const policy = key === 'recommendation-policy';
     const mergeInput = MERGE_INPUTS.has(key);
@@ -365,6 +368,76 @@ describe('player data loading boundaries', () => {
     shadowEnabled = false;
     render();
     expect(predictionEnabled).toBe(false);
+  });
+});
+
+describe('season ranges beside the live players', () => {
+  const coreAt = '2026-09-05T15:53:00.000Z';
+  const connected: PersistedDraftSyncConnection = { provider: 'sleeper', draftId: 'test', draftPosition: 5 };
+  function loadSources(rangeArtifact?: { readonly generatedAt: string; readonly season?: number }) {
+    loadedData = {
+      'fantasypros-snapshot': {
+        metadata: { season: 2026, refreshedAt: coreAt, sourceType: 'api' },
+        rankings: [{ fantasyProsId: 'fp-1', rank: 1, name: 'Test Player', position: 'WR', team: 'DET', byeWeek: 8, positionalRank: 1, bestRank: 1, worstRank: 9, avgRank: 3.2 }],
+        projections: [], news: [],
+      },
+      'player-identity': {
+        season: 2026, generatedAt: coreAt,
+        players: [{ canonicalId: 'player-1', fantasyProsId: 'fp-1', sleeperId: 'sleeper-1', name: 'Test Player', aliases: [], position: 'WR', team: 'DET' }],
+        coverage: { fantasyProsRankingMatchRate: 1, matchedDefenses: 32 },
+      },
+      ...(rangeArtifact ? { 'season-ranges': {
+        modelVersion: 'test', ...rangeArtifact,
+        players: [{ playerId: 'sleeper-1', name: 'Test Player', team: 'DET', position: 'WR', projectedPoints: 280, floorProjectedPoints: 250, ceilingProjectedPoints: 310, source: 'model' }],
+      } } : {}),
+    };
+  }
+  const fresh = { generatedAt: '2026-09-06T00:00:00.000Z', season: 2026 };
+
+  it.each([
+    ['preview, with no draft connected', null],
+    ['live, with a connected draft', connected],
+  ])('%s: loads the range on its own request and leaves the players and shadow gate alone', (_label, connection) => {
+    draftState.connection = connection;
+    loadSources();
+    render();
+    const before = result.players;
+    expect(result.seasonRangeById.size).toBe(0);
+    loadSources(fresh);
+    render();
+    expect(rangeEnabled).toBe(true);
+    expect(predictionEnabled).toBe(false);
+    expect(result.seasonRangeById.get('player-1')).toEqual({ floor: 250, projection: 280, ceiling: 310 });
+    // Live ordering reads the same records: the range sits beside them, and the experts' ranks come from the rankings.
+    expect(result.players).toEqual(before);
+    expect(result.expertRanksById.get('player-1')).toEqual({ best: 1, worst: 9, average: 3.2 });
+    expect(result.players[0]?.projectedPoints).not.toBe(280);
+  });
+
+  it('waits for the rankings and identities before asking', () => {
+    coreLoading = true;
+    render();
+    expect(rangeEnabled).toBe(false);
+  });
+
+  it.each([
+    ['older than the rankings', { generatedAt: '2026-09-01T00:00:00.000Z', season: 2026 }],
+    ['for another season', { ...fresh, season: 2025 }],
+    ['without a recorded season', { generatedAt: fresh.generatedAt }],
+  ])('live: hides an artifact %s', (_label, artifact) => {
+    loadSources(artifact);
+    render();
+    expect(result.seasonRangeById.size).toBe(0);
+  });
+
+  it('live hides a week-old artifact; the fixed demo snapshot keeps it', () => {
+    vi.setSystemTime(Date.parse('2026-09-20T00:00:00Z'));
+    loadSources(fresh);
+    render();
+    expect(result.seasonRangeById.size).toBe(0);
+    draftState.demo = true;
+    render();
+    expect(result.seasonRangeById.get('player-1')).toEqual({ floor: 250, projection: 280, ceiling: 310 });
   });
 });
 

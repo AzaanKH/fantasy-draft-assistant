@@ -1,0 +1,8 @@
+/* RangeBar: a season range on a shared scale, one line. The fill runs floor to ceiling in a quiet ink (the view's one
+   cyan fill stays on its action), the tick marks the projection. */
+.range-bar { display: flex; align-items: center; gap: 8px; min-width: 0; white-space: nowrap; }
+.range-bar strong { color: var(--color-foreground); font-weight: 600; }
+.range-track { position: relative; flex: 1 1 64px; height: 8px; border-radius: var(--radius-xs); background: var(--color-muted); }
+.range-track i { position: absolute; inset-block: 0; border-radius: inherit; background: var(--color-muted-foreground); }
+.range-track b { position: absolute; inset-block: -4px; width: 2px; translate: -1px; background: var(--color-foreground); }
+.range-bar[data-mini] { width: 130px; padding-block: 3px; }

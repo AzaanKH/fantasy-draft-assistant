@@ -1,7 +1,9 @@
 import { currentSeason } from '@fantasy-draft/shared/league';
 import { shadowSeasonEligibility, type ShadowPredictionDependencies, type ShadowPredictionFreshness } from '@fantasy-draft/shared/draft';
 import { useConnectionState, useDraftState } from '@/workspace/WorkspaceProvider';
-import { mergeCoreSources, type CorePlayerDataSources } from '@fantasy-draft/shared/draft';
+import { mergeCoreSources, seasonRangesById, type CorePlayerDataSources } from '@fantasy-draft/shared/draft';
+import type { SeasonRange } from '@fantasy-draft/shared/draft';
+import { expertRanksById as joinExpertRanks, seasonRangeArtifactReady, usableSeasonRanges } from '@/lib/season-range';
 import { createDataFreshnessItem, type DataFreshnessItem } from '@/lib/data-freshness';
 import {
   type DraftReadinessSourceObservation,
@@ -27,6 +29,8 @@ import {
 } from '@/lib/player-data/queries';
 
 const SAFE_RECOMMENDATION_POLICY = createSafeRecommendationPolicy(DRAFT_DISPLAY);
+
+const NO_SEASON_RANGES: ReadonlyMap<string, SeasonRange> = new Map();
 
 function normalizeTimestamp(value: string | null | undefined): string | null {
   const parsed = Date.parse(value ?? '');
@@ -83,6 +87,14 @@ function useLivePlayerDataQuery() {
     enabled: recommendationPolicyQuery.data?.shadowLogging.enabled === true &&
       connection?.draftPosition != null &&
       fantasyProsQuery.isSuccess && identityQuery.isSuccess,
+  });
+  // The season range is display only: its own request in every mode (demo, preview, live), never the shadow-gated
+  // one above, so the model never reaches live ordering.
+  const seasonRangeQuery = useQuery({
+    queryKey: ['season-ranges'],
+    queryFn: () => fetchPredictionData(),
+    staleTime: Infinity,
+    enabled: fantasyProsQuery.isSuccess && identityQuery.isSuccess,
   });
   const sportsbookQuery = useQuery({
     queryKey: ['sportsbook-snapshot'],
@@ -435,9 +447,26 @@ function useLivePlayerDataQuery() {
       : [],
   [coreSources, connection?.draftPosition, predictionsLoggable, effectiveRecommendationPolicy.shadowLogging.enabled, predictionQuery.data?.players]);
 
+  // Beside the players, not on them: ranges arriving later never change the core array the recommendations read.
+  const seasonRangeArtifact = seasonRangeQuery.data;
+  const seasonRangeById = useMemo(() => {
+    if (!seasonRangeArtifact || !seasonRangeArtifactReady(seasonRangeArtifact, {
+      season,
+      dependencies: [rankingsTimestamp, identityTimestamp, teamEnvironmentTimestamp],
+      now: Date.now(),
+      enforceMaxAge: !IS_DEMO,
+    })) return NO_SEASON_RANGES;
+    return usableSeasonRanges(players, seasonRangesById(players, seasonRangeArtifact.players, identityQuery.data?.players));
+  }, [seasonRangeArtifact, season, rankingsTimestamp, identityTimestamp, teamEnvironmentTimestamp, players, identityQuery.data?.players]);
+
+  const rankings = fantasyProsQuery.data?.rankings;
+  const expertRanksById = useMemo(() => joinExpertRanks(players, rankings ?? []), [players, rankings]);
+
   return {
     players,
     shadowPlayers,
+    seasonRangeById,
+    expertRanksById,
     sportsbookSnapshot: sportsbookReady ? sportsbookQuery.data : undefined,
     isLoading,
     isReadinessPending,

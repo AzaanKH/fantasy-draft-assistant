@@ -94,7 +94,7 @@ export function AssistantPage({
   const resetShown = useSharedSuggestionActions()?.resetShown;
   React.useEffect(() => resetShown, [resetShown]);
   const liveSync = useLiveDraftSync();
-  const { players } = usePlayerDataQuery();
+  const { players, seasonRangeById, expertRanksById } = usePlayerDataQuery();
   const { needs } = useTeamNeeds();
   const sessionMode = useDraftSessionMode();
   const config = useDraftState((state) => state.config);
@@ -187,11 +187,11 @@ export function AssistantPage({
   const availabilityById = decision.nextPickAvailabilityById;
   const bestPickId = decision.output.bestPick?.playerId;
   const assistantData = React.useMemo((): AssistantData => ({
-    players, playerById, available, draftedPlayerIds, draftedPickLabels, overall, byPosition: decision.byPosition, recommendationById,
+    players, playerById, seasonRangeById, expertRanksById, available, draftedPlayerIds, draftedPickLabels, overall, byPosition: decision.byPosition, recommendationById,
     availabilityById, alertsById, queuedSet, needs, bestPickId, finalPick, nextPickLabel, mode,
     rosterSize: rosteredPlayers.length, totalRounds: config.totalRounds, totalTeams: config.totalTeams, onQueue: togglePlayerQueued,
   }), [alertsById, available, availabilityById, bestPickId, config.totalRounds, config.totalTeams, decision.byPosition, draftedPickLabels,
-    draftedPlayerIds, finalPick, mode, needs, nextPickLabel, overall, playerById, players, queuedSet, recommendationById,
+    draftedPlayerIds, expertRanksById, finalPick, mode, needs, nextPickLabel, overall, playerById, players, queuedSet, recommendationById, seasonRangeById,
     rosteredPlayers.length, togglePlayerQueued]);
 
   const subject = useAssistantSubject({
@@ -303,6 +303,8 @@ export function AssistantPage({
         byPosition={decision.byPosition}
         availabilityById={availabilityById}
         playerById={playerById}
+        seasonRangeById={seasonRangeById}
+        expertRanksById={expertRanksById}
         needs={needs}
         roster={heroRoster}
         draft={{ mode, provider: liveSync.connection?.provider ?? null, nextPickLabel }}

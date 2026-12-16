@@ -49,6 +49,8 @@ export type { RecommendationContext, RecommendationSelection } from './calculati
 export {
   mergePlayerData,
   normalizePlayerName,
+  seasonRangesById,
+  type SeasonRange,
   type PlayerIdentityData,
   type SleeperADPPlayer,
 } from './calculations/player-value.js';

@@ -383,6 +383,46 @@ export function mergePlayerData(
   );
 }
 
+/**
+ * The model's league-scored season outcomes (predictions.json): low, median and high. Display only: live
+ * recommendations never read model predictions, so ranges sit beside the players instead of on them.
+ */
+export interface SeasonRange {
+  readonly floor: number;
+  readonly projection: number;
+  readonly ceiling: number;
+}
+
+/**
+ * Each player's model season range, keyed by player ID, for display beside the live records: the merge's own join (the
+ * Sleeper ID through the player's identity, then name and team, then a unique name and position). Only predictions
+ * with both a floor and a ceiling make a range.
+ */
+export function seasonRangesById(
+  players: readonly Player[],
+  predictions: readonly PlayerPrediction[],
+  identities: readonly PlayerIdentityData[] = []
+): ReadonlyMap<string, SeasonRange> {
+  const ranged = predictions.filter((item) => item.floorProjectedPoints !== undefined && item.ceilingProjectedPoints !== undefined);
+  const ranges = new Map<string, SeasonRange>();
+  if (ranged.length === 0) return ranges;
+  const sleeperIdByCanonicalId = new Map(identities.flatMap((identity) =>
+    identity.sleeperId ? [[identity.canonicalId, identity.sleeperId] as const] : []));
+  const byId = new Map(ranged.map((item) => [item.playerId, item]));
+  const byNameTeam = buildNameTeamMap(ranged);
+  const byNamePosition = buildUniqueNamePositionMap(ranged);
+  for (const player of players) {
+    const prediction = byId.get(sleeperIdByCanonicalId.get(player.id) ?? player.id) ?? resolvePlayerMatch(player, byNameTeam, byNamePosition);
+    if (prediction?.floorProjectedPoints === undefined || prediction.ceilingProjectedPoints === undefined) continue;
+    ranges.set(player.id, {
+      floor: prediction.floorProjectedPoints,
+      projection: prediction.customProjectedPoints ?? prediction.projectedPoints,
+      ceiling: prediction.ceilingProjectedPoints,
+    });
+  }
+  return ranges;
+}
+
 export function filterDrafted(
   players: Player[],
   draftedIds: ReadonlySet<string>,
