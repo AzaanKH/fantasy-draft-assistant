@@ -118,11 +118,12 @@ export function AssistantPage({
   const order = createSlotSequence({ type: config.draftType, teams: config.totalTeams, rounds: config.totalRounds });
   const nextPickLabel = pickWindow.nextPick === null ? null : order.label(pickWindow.nextPick);
   const mode = getAssistantDraftMode(sessionMode, liveSync.synchronizationState);
+  // Every other team's pick before my next one, keeper slots skipped: the rail's tiles and the Why now demand count.
+  const tiles = getPickTiles({ window: pickWindow, totalTeams: config.totalTeams, totalRounds: config.totalRounds, draftType: config.draftType, teamRosters, rosterRequirements: config.rosterRequirements, draftHistory });
   const rail = ((): BeforeYourPickData | null => {
     // Draft complete: nothing is left to plan for.
     if (currentPick > config.totalTeams * config.totalRounds) return null;
     const myTeamIndex = config.myPickPosition - 1;
-    const tiles = getPickTiles({ window: pickWindow, totalTeams: config.totalTeams, totalRounds: config.totalRounds, draftType: config.draftType, teamRosters, rosterRequirements: config.rosterRequirements, draftHistory });
     const names = teamNamesFrom(draftHistory);
     const justPicked = getJustPicked(draftHistory, currentPick).map((pick) => ({
       pickNumber: pick.pickNumber,
@@ -300,6 +301,7 @@ export function AssistantPage({
         needs={needs}
         roster={heroRoster}
         draft={{ mode, provider: liveSync.connection?.provider ?? null, nextPickLabel }}
+        pickTiles={tiles}
         previewName={rosterSubject?.playerName}
         onCompare={openCompare}
       />
