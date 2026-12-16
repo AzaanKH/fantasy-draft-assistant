@@ -17,6 +17,8 @@ import { useVirtualizer } from '@tanstack/react-virtual';
 import { Search } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import type { AssistantNavigationTarget } from '@/features/assistant/assistant-navigation';
+import { createSlotSequence } from '@fantasy-draft/shared/draft';
+import { getPickWindow } from '@/features/assistant/assistant-context';
 import { countAvailableByTier, tierKey } from '@/features/assistant/assistant-tiers';
 import { MetricHelp } from '@/features/help/MetricHelp';
 import { useDraftDecision } from '@/features/recommendations/DraftDecisionContext';
@@ -101,7 +103,7 @@ export function poolFooterMessage({ isLoading, failure, pickInFlight, mockWaitin
 
 const UNESTIMATED_AVAILABILITY: NextPickAvailability = { kind: 'unestimated' };
 
-/** Columns every pool shows, whatever the mode or width: Rank, Player, Proj, Value, Available next pick, Queue. */
+/** Columns every pool shows, whatever the mode or width: Rank, Player, Proj, Value, availability at the next pick, Queue. */
 const FIXED_POOL_COLUMN_COUNT = 6;
 
 export function DraftPlayerPool({ onOpenAssistant, onRevealRequest, heading, toolbarEnd }: {
@@ -124,6 +126,11 @@ export function DraftPlayerPool({ onOpenAssistant, onRevealRequest, heading, too
   const sessionMode = useDraftState((state) => state.sessionMode);
   const myRoster = useDraftView((view) => view.myRoster);
   const config = useDraftState((state) => state.config);
+  const currentPick = useDraftView((view) => view.currentPick);
+  // The availability column names the pick it estimates, as the Assistant's table does.
+  const nextPick = getPickWindow(currentPick, config.totalTeams, config.totalRounds, config.myPickPosition, config.draftType).nextPick;
+  const availabilityLabel = nextPick === null ? 'Next pick'
+    : `At ${createSlotSequence({ type: config.draftType, teams: config.totalTeams, rounds: config.totalRounds }).label(nextPick)}`;
   // The pool registers its own reporter below, for the rows actually in view.
   const pickLock = usePickLock();
   const { canDraft: canDraftNow, canDraftPlayer, draftPlayer, draftStatus, pickInFlight, origin: pickOrigin } = useDraftPlayerAction('external');
@@ -222,7 +229,7 @@ export function DraftPlayerPool({ onOpenAssistant, onRevealRequest, heading, too
   const activeDescendant = keyboard.activePlayerId !== null && virtualRows.some((item) => rows[item.index]?.player.id === keyboard.activePlayerId)
     ? keyboard.activeDescendantId
     : undefined;
-  // Rank, Player, Proj, Value, Available next pick and Queue, the optional columns, and Draft in a mock.
+  // Rank, Player, Proj, Value, availability and Queue, the optional columns, and Draft in a mock.
   const columnCount = (sessionMode === 'mock' ? 1 : 0) + FIXED_POOL_COLUMN_COUNT + OPTIONAL_POOL_COLUMNS.length;
 
   return (
@@ -293,7 +300,7 @@ export function DraftPlayerPool({ onOpenAssistant, onRevealRequest, heading, too
               <div role="columnheader" data-col="vsadp" className="draft-pool-extra draft-pool-number"><abbr title="Value versus ADP: ADP minus expert rank. Positive means the market drafts the player later than experts rank them." className="no-underline">vs ADP</abbr></div>
               <div role="columnheader" data-col="proj" className="draft-pool-number"><MetricHelp metric="projectedPoints" label="Proj" /></div>
               <div role="columnheader"><MetricHelp metric="vor" label="Value" /></div>
-              <div role="columnheader"><MetricHelp metric="returnProbability" label="Available next pick" /></div>
+              <div role="columnheader"><MetricHelp metric="returnProbability" label={availabilityLabel} /></div>
               <div role="columnheader">Queue</div>
             </div>
           </div>

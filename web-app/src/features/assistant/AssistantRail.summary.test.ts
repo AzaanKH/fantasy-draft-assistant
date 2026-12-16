@@ -1,53 +1,95 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { AssistantRailSummary, UpcomingPicks, describeUpcomingNeeds, groupUpcomingNeeds } from './AssistantRail';
-import { formatNextTurn } from './assistant-context';
+import { BeforeYourPickRail, PickStrip, UpcomingPicks, type BeforeYourPickData } from './AssistantRail';
+import { formatNextTurn, type PickTile } from './assistant-context';
 
-const team = (teamIndex: number, openStarters: readonly ('QB' | 'RB' | 'WR' | 'TE')[], teamName = `Team ${String(teamIndex + 1)}`) =>
-  ({ teamIndex, teamName, pickLabels: ['2.01'], openStarters });
-const ALL = ['QB', 'RB', 'WR', 'TE'] as const;
+const tile = (pick: number, teamName = `Team ${String(pick)}`, onClock = false): PickTile =>
+  ({ pick, label: `1.${String(pick).padStart(2, '0')}`, teamIndex: pick - 1, teamName, openSlots: [{ group: 'TE', count: 1 }, { group: 'WR', count: 2 }], onClock });
+const rail = (overrides: Partial<BeforeYourPickData> = {}): BeforeYourPickData => ({
+  preview: false,
+  tiles: [tile(6, 'Team 6', true), tile(7), tile(8)],
+  mine: { label: '1.09', picksAway: 3, openSlots: [{ group: 'QB', count: 1 }] },
+  justPicked: [
+    { pickNumber: 4, label: '1.04', teamName: 'Team 4', playerName: 'Puka Nacua', position: 'WR' },
+    { pickNumber: 5, label: '1.05', teamName: 'You', playerName: 'Christian McCaffrey', position: 'RB' },
+  ],
+  takeaway: '3 of 3 need a TE',
+  ...overrides,
+});
+const renderRail = (data: BeforeYourPickData | undefined): string =>
+  renderToStaticMarkup(createElement(BeforeYourPickRail, { rail: data, queueCount: 2, onRevealQueue: () => undefined }));
 
-describe('the laptop summary of who picks before you', () => {
-  it('names the next three teams compactly, then counts the rest', () => {
-    const summary = describeUpcomingNeeds([team(6, ['RB', 'WR']), team(7, ['QB']), team(8, []), team(9, ['TE'])]);
-    expect(summary.compact).toBe('T7 RB·WR · T8 QB · T9 set +1');
-    expect(summary.spoken).toBe('Team 7 needs RB, WR. Team 8 needs QB. Team 9 has its starters. 1 more team picks before you.');
+describe('the Before your pick rail', () => {
+  it('shows who just picked, a tile per pick through yours, and the takeaway with the % caveat', () => {
+    const html = renderRail(rail());
+    expect(html).toContain('data-just-picked');
+    expect(html).toContain('<b>Nacua</b>');
+    expect(html.match(/class="rec-pick"/g) ?? []).toHaveLength(4);
+    expect(html).toMatch(/class="rec-pick" data-clock=""[^>]*><b>1\.06<\/b>/);
+    expect(html).toMatch(/data-mine=""[^>]*><b>1\.09<\/b><span><span class="sr-only">Your pick, <\/span>In 3/);
+    expect(html).toContain('data-takeaway="" title="Context only; not used in the % estimates."><b>3 of 3</b> need a TE');
+    expect(html).not.toContain('rec-attention');
+    expect(html).toContain('Queue (2) &amp; roster');
   });
 
-  it('groups neighbours with the same needs, so the first round still names three teams', () => {
-    const summary = describeUpcomingNeeds([team(5, ALL), team(6, ALL), team(7, ALL), team(8, ['QB'])]);
-    expect(summary.compact).toBe('T6–8 all open +1');
-    expect(summary.spoken).toContain('Team 8 has every starter spot open. 1 more team picks before you.');
+  it('names the next five picks, then counts the rest before yours', () => {
+    const tiles = Array.from({ length: 9 }, (_, index) => tile(index + 1));
+    const html = renderRail(rail({ tiles }));
+    expect(html.match(/class="rec-pick"/g) ?? []).toHaveLength(6);
+    expect(html).toContain('+4<span class="sr-only"> more</span>');
   });
 
-  it('drops to two teams rather than cut the third off partway', () => {
-    const summary = describeUpcomingNeeds([team(9, ['QB', 'RB', 'WR']), team(10, ['QB', 'RB', 'TE']), team(11, ['RB', 'WR', 'TE']), team(0, ['QB'])]);
-    expect(summary.compact).toBe('T10 QB·RB·WR · T11 QB·RB·TE +2');
-    expect(summary.compact.length).toBeLessThanOrEqual(40);
+  it('hides an empty Just picked and says back to back when nobody picks between your turns', () => {
+    const html = renderRail(rail({ tiles: [], justPicked: [], takeaway: null }));
+    expect(html).not.toContain('data-just-picked');
+    expect(html).toContain('Back to back');
   });
 
-  it('shortens a provider team name and keeps it whole in the spoken text', () => {
-    const summary = describeUpcomingNeeds([team(2, ['WR'], 'The Gridiron Gang'), team(3, ['QB'])]);
-    expect(summary.compact).toBe('The Grid… WR · T4 QB');
-    expect(summary.spoken).toContain('The Gridiron Gang needs WR');
+  it('collapses to one short line in preview', () => {
+    const html = renderRail(rail({ preview: true, takeaway: null }));
+    expect(html).not.toContain('rec-picks');
+    expect(html).not.toContain('data-just-picked');
+    expect(html).toContain('Your first pick: 1.09');
+    expect(renderRail(rail({ preview: true }))).toContain('<b>3 of 3</b> need a TE');
   });
 
-  it('says the start of a draft in one plain sentence', () => {
-    const summary = describeUpcomingNeeds([team(1, ALL), team(2, ALL), team(3, ALL), team(4, ALL), team(5, ALL)]);
-    expect(summary.compact).toBe('all 5 teams need every position');
-    expect(summary.spoken).toBe('All 5 teams picking before you have every starter spot open.');
+  it('shows no timing text and no tiles after your final pick', () => {
+    const html = renderRail(rail({ mine: null, tiles: [], takeaway: null }));
+    expect(html).not.toContain('rec-picks');
+    expect(html).not.toMatch(/In \d|first pick|Back to back/);
+    expect(html).toContain('data-just-picked');
   });
 
-  it('shows the needs and the context note, and neither on the final pick or with nobody in between', () => {
-    const render = (nextPickLabel: string | null, teams: readonly ReturnType<typeof team>[]): string =>
-      renderToStaticMarkup(createElement(AssistantRailSummary, { nextPickLabel, queueCount: 2, upcomingTeams: teams }));
-    const shown = render('2.01', [team(6, ['RB'])]);
-    expect(shown).toContain('data-upcoming-needs');
-    expect(shown).toContain('data-upcoming-note');
-    expect(render(null, [team(6, ['RB'])])).not.toContain('data-upcoming-needs');
-    expect(render(null, [team(6, ['RB'])])).toContain('No later pick');
-    expect(render('2.01', [])).not.toContain('data-upcoming-note');
+  it('keeps its Queue button while loading', () => {
+    expect(renderRail(undefined)).toContain('disabled=""');
+  });
+});
+
+describe('the phone strip', () => {
+  it('collapses the middle picks but keeps you, and jumps to the rail', () => {
+    const tiles = Array.from({ length: 9 }, (_, index) => tile(index + 1));
+    const html = renderToStaticMarkup(createElement(PickStrip, { rail: rail({ tiles }) }));
+    expect(html).toContain('href="#before-your-pick"');
+    expect(html.match(/class="rec-pick"/g) ?? []).toHaveLength(4);
+    expect(html).toContain('+6');
+    expect(html).toContain('data-mine');
+    expect(html).toContain('<b>3 of 3</b> need a TE');
+  });
+
+  it('is not shown after your final pick', () => {
+    expect(renderToStaticMarkup(createElement(PickStrip, { rail: rail({ mine: null }) }))).toBe('');
+  });
+});
+
+describe('the dock lists every pick before yours', () => {
+  it('lists each pick in order with its open slots, then yours, under a projected order', () => {
+    const tiles = Array.from({ length: 9 }, (_, index) => tile(index + 1));
+    const html = renderToStaticMarkup(createElement(UpcomingPicks, { rail: rail({ tiles }), viewedPosition: 'TE' }));
+    expect(html.match(/<li>/g) ?? []).toHaveLength(10);
+    expect(html).toContain('Projected order');
+    expect(html).toContain('WR ×2');
+    expect(html).toContain('9 of 9</strong> still need a starting TE.');
   });
 });
 
@@ -57,28 +99,8 @@ describe('the next turn is stated once, in the bar at the top of the page', () =
     expect(formatNextTurn(1, '2.01')).toBe('Next turn in 1 pick (2.01)');
   });
 
-  it('is not repeated by the laptop strip or the wide rail', () => {
-    const strip = renderToStaticMarkup(createElement(AssistantRailSummary, { nextPickLabel: '2.12', queueCount: 0, upcomingTeams: [team(1, ALL)] }));
-    const rail = renderToStaticMarkup(createElement(UpcomingPicks, { teams: [team(1, ALL)], nextPickLabel: '2.12', viewedPosition: null }));
-    expect(strip).not.toContain('Next turn');
-    expect(rail).not.toContain('Next turn');
-    expect(strip).not.toContain('data-next-turn');
-    expect(rail).not.toContain('data-next-turn');
-  });
-});
-
-describe('the wide rail groups teams with the same needs', () => {
-  it('turns a run of identical teams into one row and keeps tags for specific needs', () => {
-    const groups = groupUpcomingNeeds([team(1, ALL), team(2, ALL), team(3, ['RB', 'WR']), team(4, ALL)]);
-    expect(groups.map((group) => `${group.label}:${String(group.teams)}:${group.openStarters.length === 4 ? 'all' : group.openStarters.join('')}`))
-      .toEqual(['Teams 2\u20133:2:all', 'Team 4:1:RBWR', 'Team 5:1:all']);
-    const rail = renderToStaticMarkup(createElement(UpcomingPicks, { teams: [team(1, ALL), team(2, ALL), team(3, ['RB'])], nextPickLabel: '2.12', viewedPosition: 'RB' }));
-    expect(rail).toContain('Every spot open');
-    expect(rail.match(/class="position-tag"/g) ?? []).toHaveLength(1);
-    expect(rail).toContain('3 of 3</strong> still need a starting RB.');
-  });
-
-  it('names a run that includes a provider team name by its first team', () => {
-    expect(groupUpcomingNeeds([team(1, ALL, 'The Gridiron Gang'), team(2, ALL)])[0]?.label).toBe('The Gridiron Gang +1');
+  it('is not repeated by the rail or the dock', () => {
+    expect(renderRail(rail())).not.toContain('Next turn');
+    expect(renderToStaticMarkup(createElement(UpcomingPicks, { rail: rail(), viewedPosition: null }))).not.toContain('Next turn');
   });
 });

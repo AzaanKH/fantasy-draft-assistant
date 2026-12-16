@@ -3,13 +3,16 @@ import { DEFAULT_ROSTER_REQUIREMENTS } from '@fantasy-draft/shared/league';
 import { describe, expect, it } from 'vitest';
 
 import {
-  countTeamsNeeding,
   getAlertSignals,
   getAssistantDraftMode,
   getSyncStatus,
+  getJustPicked,
+  getPickTiles,
   getPickWindow,
+  needTakeaway,
+  openStarterSlots,
   picksUntilTurn,
-  getUpcomingTeamPicks,
+  type PickTile,
 } from './assistant-context';
 
 const emptyRoster = (): Record<Position, string[]> => ({ QB: [], RB: [], WR: [], TE: [], K: [], DEF: [] });
@@ -39,27 +42,91 @@ describe('getPickWindow', () => {
   });
 });
 
-describe('getUpcomingTeamPicks', () => {
-  it('groups both picks of each turn-around team and lists open starters', () => {
+describe('getPickWindow skips keeper-reserved slots', () => {
+  it('moves the next pick past a keeper slot and leaves keeper slots out of the picks between', () => {
+    // 10-team snake, slot 5: pick 16 is slot 5's round-2 keeper, so the next real pick is 25.
+    expect(getPickWindow(12, 10, 15, 5, 'snake', new Set([14, 16]))).toEqual({
+      currentPick: 12,
+      onClock: false,
+      nextPick: 25,
+      picksBetween: [12, 13, 15, 17, 18, 19, 20, 21, 22, 23, 24],
+    });
+  });
+});
+
+describe('openStarterSlots', () => {
+  it('counts open slots the way the lineup seats players, FLEX included', () => {
+    expect(openStarterSlots(emptyRoster(), DEFAULT_ROSTER_REQUIREMENTS)).toEqual([
+      { group: 'QB', count: 1 }, { group: 'TE', count: 1 }, { group: 'RB', count: 2 }, { group: 'WR', count: 2 }, { group: 'FLEX', count: 2 },
+    ]);
+    // A third RB fills a FLEX slot, not an RB one; K and DEF are never listed.
+    const roster = { ...emptyRoster(), QB: ['q'], RB: ['a', 'b', 'c'], TE: ['t'] };
+    expect(openStarterSlots(roster, DEFAULT_ROSTER_REQUIREMENTS)).toEqual([{ group: 'WR', count: 2 }, { group: 'FLEX', count: 1 }]);
+  });
+});
+
+describe('getPickTiles', () => {
+  it('lists every pick before your turn in pick order, a turn-around team twice, with its open slots', () => {
     const teamRosters = Array.from({ length: 10 }, emptyRoster);
     teamRosters[3] = { ...emptyRoster(), RB: ['a', 'b'], QB: ['c'] };
-    const teams = getUpcomingTeamPicks({
-      picks: [17, 18, 19, 20, 21, 22, 23, 24],
+    const tiles = getPickTiles({
+      window: getPickWindow(17, 10, 15, 5, 'snake'),
       totalTeams: 10,
+      totalRounds: 15,
       draftType: 'snake',
       teamRosters,
       rosterRequirements: DEFAULT_ROSTER_REQUIREMENTS,
       draftHistory: [{ teamIndex: 3, teamName: 'Silver Surfers' }],
     });
+    expect(tiles.map((tile) => tile.label)).toEqual(['2.07', '2.08', '2.09', '2.10', '3.01', '3.02', '3.03', '3.04']);
+    expect(tiles[0]).toMatchObject({ teamName: 'Silver Surfers', onClock: true });
+    expect(tiles[7]?.teamName).toBe('Silver Surfers');
+    expect(tiles[0]?.openSlots).toEqual([{ group: 'TE', count: 1 }, { group: 'WR', count: 2 }, { group: 'FLEX', count: 2 }]);
+  });
 
-    expect(teams.map((team) => [team.teamName, team.pickLabels])).toEqual([
-      ['Silver Surfers', ['2.07', '3.04']],
-      ['Team 3', ['2.08', '3.03']],
-      ['Team 2', ['2.09', '3.02']],
-      ['Team 1', ['2.10', '3.01']],
-    ]);
-    expect(teams[0]?.openStarters).toEqual(['WR', 'TE']);
-    expect(countTeamsNeeding(teams, 'RB')).toBe(3);
+  it('has no tiles when you have no later pick', () => {
+    const tiles = getPickTiles({
+      window: getPickWindow(145, 10, 15, 5, 'snake'),
+      totalTeams: 10, totalRounds: 15, draftType: 'snake', teamRosters: [], rosterRequirements: DEFAULT_ROSTER_REQUIREMENTS, draftHistory: [],
+    });
+    expect(tiles).toEqual([]);
+  });
+});
+
+describe('needTakeaway', () => {
+  const tile = (teamIndex: number, groups: readonly Position[], pick = teamIndex): PickTile =>
+    ({ pick, label: `1.0${String(pick)}`, teamIndex, teamName: `Team ${String(teamIndex + 1)}`, openSlots: groups.map((group) => ({ group, count: 1 })), onClock: false });
+
+  it('names the position most teams before you share, counted by team', () => {
+    expect(needTakeaway([tile(1, ['QB', 'TE']), tile(2, ['RB', 'TE']), tile(3, ['TE']), tile(4, ['WR'])])).toBe('3 of 4 need a TE');
+    expect(needTakeaway([tile(1, ['RB']), tile(2, ['RB', 'WR']), tile(3, [])])).toBe('2 of 3 need an RB');
+  });
+
+  it('counts a turn-around team once', () => {
+    expect(needTakeaway([tile(9, ['TE'], 9), tile(9, ['TE'], 10), tile(8, ['QB'])])).toBeNull();
+  });
+
+  it('names tied positions together', () => {
+    expect(needTakeaway([tile(1, ['RB', 'TE']), tile(2, ['RB', 'TE']), tile(3, ['QB'])])).toBe('2 of 3 need RB or TE');
+  });
+
+  it('stays quiet when fewer than two teams share a need', () => {
+    expect(needTakeaway([tile(1, ['QB']), tile(2, ['RB'])])).toBeNull();
+    expect(needTakeaway([tile(1, ['QB', 'RB', 'WR', 'TE'])])).toBeNull();
+  });
+
+  it('says the start of a draft plainly, and nothing when every position ties short of every team', () => {
+    const all = ['QB', 'RB', 'WR', 'TE'] as const;
+    expect(needTakeaway([tile(1, all), tile(2, all), tile(3, all)])).toBe('All 3 need every position');
+    expect(needTakeaway([tile(1, all), tile(2, all), tile(3, [])])).toBeNull();
+  });
+});
+
+describe('getJustPicked', () => {
+  it('returns the two latest picks before the current one, oldest first, ignoring future keeper slots', () => {
+    const history = [{ pickNumber: 3 }, { pickNumber: 70 }, { pickNumber: 1 }, { pickNumber: 4 }, { pickNumber: 2 }];
+    expect(getJustPicked(history, 5).map((pick) => pick.pickNumber)).toEqual([3, 4]);
+    expect(getJustPicked([{ pickNumber: 70 }], 1)).toEqual([]);
   });
 });
 
