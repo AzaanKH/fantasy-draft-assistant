@@ -17,7 +17,7 @@
   --board-mine: var(--night-accent-subtle);
   --board-ink: var(--night-ink);
   --board-ink-muted: var(--night-ink-muted);
-  --board-on-clock: var(--night-warning);
+  --board-on-clock: var(--color-on-clock);
   --board-complete: var(--night-success);
   background: var(--color-background);
   color: var(--color-foreground);
@@ -98,7 +98,7 @@
 .board-player-photo { position: absolute; right: 0; bottom: -2px; width: 36px; height: 36px; }
 .board-player-photo > span { background: color-mix(in srgb, var(--color-foreground) 18%, transparent); color: var(--board-photo-ink); font-size: var(--text-2xs); }
 .board-filled-pick.is-provisional { box-shadow: inset 0 0 0 2px var(--color-foreground); }
-.board-provisional-label { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 16px; margin-top: 2px; background: var(--color-background); color: var(--board-on-clock); border-radius: var(--radius-xs); }
+.board-provisional-label { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 16px; margin-top: 2px; background: var(--color-background); color: var(--night-warning); border-radius: var(--radius-xs); }
 .is-provisional .board-player-name { -webkit-line-clamp: 1; }
 .board-name-short { display: none; }
 .is-compact .board-player-identity { padding-right: 17px; }

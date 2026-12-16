@@ -26,6 +26,7 @@
     --taste-accent-subtle: #0a3447;
     --taste-on-accent: #051827;
     --taste-clock: #fde047;
+    --taste-warning: #ff8a3d;
     --taste-good: #49e8cc;
     --taste-bad: #ff8a97;
     --taste-sans: "DM Sans", system-ui, sans-serif;
@@ -45,7 +46,8 @@ Source:   the app's own tokens (docs/design-system/tokens.json, web-app/src/desi
 Feels:    Sleeper's navy draft room with a calm analyst beside you: one loud call, every number backed by a plain sentence
 Rules:    - No pills, no accent stripes: radius 4/6/8/12 only, state is a tint plus a word (lint: agent/no-pill-shape, no-accent-stripe)
           - Barlow Condensed 700 only for the call and figures (call 56/52, stat 28/28); all other text DM Sans 400–700, 13–17px
-          - One cyan #03fffa fill per view, on the call's action; rows use outline buttons; yellow #fde047 only when you are on the clock
+          - One cyan #03fffa fill per view, on the call's action; rows use outline buttons; yellow #fde047 only when you are on the clock;
+            caution (take now, injury, tier cliff) is orange #ff8a3d (lint: agent/clock-color-scope)
           - Availability is always "% available at your next pick", drawn on one 0–100 track with the 50% mark; never "gone by"
           - Feedback 150ms, content 180ms, ease cubic-bezier(.22,1,.36,1); content moves ≤4px; keyboard moves never animate
 Swaps:    none: DM Sans and Barlow Condensed are the app's OFL faces, loaded from web-app/src/assets/fonts
@@ -64,7 +66,7 @@ Avoid:    repeating the #1 pick in three places, jargon in labels ("anchor", "le
   </style>
   <div class="wrap">
     <div class="strip">
-      <div style="flex:44;background:#05091e"></div><div style="flex:28;background:#141b38"></div><div style="flex:8;background:#1c2643"></div><div style="flex:5;background:#0b1027"></div><div style="flex:5;background:#a5b3cb"></div><div style="flex:3;background:#03fffa"></div><div style="flex:2;background:#0a3447"></div><div style="flex:1.5;background:#fde047"></div><div style="flex:1;background:#ff80ad"></div><div style="flex:1;background:#49e8cc"></div><div style="flex:1;background:#4ad0ee"></div><div style="flex:1;background:#ffaf16"></div><div style="flex:1;background:#b5a3ff"></div><div style="flex:1;background:#fff"></div>
+      <div style="flex:44;background:#05091e"></div><div style="flex:28;background:#141b38"></div><div style="flex:8;background:#1c2643"></div><div style="flex:5;background:#0b1027"></div><div style="flex:5;background:#a5b3cb"></div><div style="flex:3;background:#03fffa"></div><div style="flex:2;background:#0a3447"></div><div style="flex:1.5;background:#fde047"></div><div style="flex:1.5;background:#ff8a3d"></div><div style="flex:1;background:#ff80ad"></div><div style="flex:1;background:#49e8cc"></div><div style="flex:1;background:#4ad0ee"></div><div style="flex:1;background:#ffaf16"></div><div style="flex:1;background:#b5a3ff"></div><div style="flex:1;background:#fff"></div>
     </div>
     <div class="keys">
       <div><i style="background:#05091e"></i>#05091E<div class="role">background</div></div>
@@ -75,7 +77,8 @@ Avoid:    repeating the #1 pick in three places, jargon in labels ("anchor", "le
       <div><i style="background:#a5b3cb"></i>#A5B3CB<div class="role">muted text · 7.97:1</div></div>
       <div><i style="background:#03fffa"></i>#03FFFA<div class="role">primary · one per view</div></div>
       <div><i style="background:#0a3447"></i>#0A3447<div class="role">primary subtle · selected</div></div>
-      <div><i style="background:#fde047"></i>#FDE047<div class="role">on the clock only</div></div>
+      <div><i style="background:#fde047"></i>#FDE047<div class="role">clock · on the clock only</div></div>
+      <div><i style="background:#ff8a3d"></i>#FF8A3D<div class="role">warning · take now, injury, cliff</div></div>
       <div><i style="background:#49e8cc"></i>#49E8CC<div class="role">good · value, can wait</div></div>
       <div><i style="background:#ff8a97"></i>#FF8A97<div class="role">bad · at risk, injury</div></div>
       <div><i style="background:#051827"></i>#051827<div class="role">ink on any fill</div></div>
@@ -243,11 +246,11 @@ Avoid:    repeating the #1 pick in three places, jargon in labels ("anchor", "le
     .l { width: 72px; font-size: 11px; color: var(--taste-ink-subtle); }
     .pos { font: 700 12px/1 var(--taste-sans); color: var(--taste-on-accent); border-radius: 4px; padding: 5px 6px; }
     .tier { font: 600 12px/1 var(--taste-sans); border-radius: 4px; padding: 5px 7px; background: var(--taste-raised); color: var(--taste-ink); }
-    .tier b { color: var(--taste-clock); font-weight: 700; }
+    .tier b { color: var(--taste-warning); font-weight: 700; }
     .v { font: 600 12px/1 var(--taste-sans); border-radius: 4px; padding: 6px 8px; }
     .wait { background: rgba(73,232,204,.14); color: #49e8cc; }
     .likely { background: rgba(165,179,203,.14); color: #c9d3e3; }
-    .risk { background: rgba(253,224,71,.14); color: #fde047; }
+    .risk { background: rgba(255,138,61,.14); color: #ff8a3d; }
     .gone { background: rgba(255,138,151,.14); color: #ff8a97; }
     .reach { background: rgba(181,163,255,.14); color: #c8bbff; }
   </style>
@@ -297,7 +300,7 @@ Avoid:    repeating the #1 pick in three places, jargon in labels ("anchor", "le
     .track { position: relative; height: 6px; border-radius: 3px; background: var(--taste-inset); }
     .track i { position: absolute; inset: 0 auto 0 0; border-radius: 3px; }
     .track::after { content: ""; position: absolute; left: 50%; top: -3px; bottom: -3px; width: 1px; background: var(--taste-ink-subtle); }
-    .hi { background: var(--taste-good); } .mid { background: var(--taste-clock); } .lo { background: var(--taste-bad); }
+    .hi { background: var(--taste-good); } .mid { background: var(--taste-warning); } .lo { background: var(--taste-bad); }
   </style>
   <div class="card">
     <h3>Will he be there?</h3>
@@ -346,7 +349,7 @@ Avoid:    repeating the #1 pick in three places, jargon in labels ("anchor", "le
     td { padding: 7px 0; border-top: 1px solid var(--taste-line); text-align: center; }
     .need { display: inline-block; width: 30px; border-radius: 4px; padding: 4px 0; font-weight: 700; font-size: 11px; color: var(--taste-on-accent); }
     .ok { color: var(--taste-ink-subtle); }
-    .sum { margin-top: 12px; font-size: 14px; } .sum b { color: var(--taste-clock); }
+    .sum { margin-top: 12px; font-size: 14px; } .sum b { color: var(--taste-ink); }
   </style>
   <div class="card">
     <h3>Before your pick</h3>
@@ -369,7 +372,7 @@ Avoid:    repeating the #1 pick in three places, jargon in labels ("anchor", "le
     h3 { margin: 0 0 12px; font: 700 18px/24px var(--taste-sans); }
     .f { display: grid; grid-template-columns: 96px 1fr; gap: 12px; padding: 10px 0; border-top: 1px solid var(--taste-line); font-size: 14px; line-height: 20px; }
     .f span { color: var(--taste-ink-soft); font-size: 13px; }
-    .f b { font-weight: 600; } .good { color: var(--taste-good); } .warn { color: var(--taste-clock); }
+    .f b { font-weight: 600; } .good { color: var(--taste-good); } .warn { color: var(--taste-warning); }
     details { border-top: 1px solid var(--taste-line); padding-top: 10px; font-size: 14px; }
     summary { cursor: pointer; font-weight: 600; list-style: none; border-radius: 4px; }
     summary::after { content: " ↓"; color: var(--taste-ink-soft); }

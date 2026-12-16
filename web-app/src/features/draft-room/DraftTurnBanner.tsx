@@ -47,7 +47,7 @@ function useTurnAnnouncement(status: TurnStatus): string {
 const ICONS = { 'on-clock': Clock, keeper: Lock, 'my-picks-done': CircleCheck, complete: CircleCheck, waiting: null } as const;
 
 /**
- * The loudest element on screen when it is your pick: the board's on-clock warning fill, the pick label,
+ * The loudest element on screen when it is your pick: the board's on-clock fill, the pick label,
  * and the board's turn-start ring. Waiting stays visible but calm. `compact` fits the side panel's status row.
  */
 export function DraftTurnBanner({ variant = 'header', showPick = true, className }: {

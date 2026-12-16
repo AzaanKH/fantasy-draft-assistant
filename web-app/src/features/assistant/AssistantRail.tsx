@@ -245,7 +245,7 @@ function PickTiles({ rail, shown }: { readonly rail: BeforeYourPickData; readonl
 /** The takeaway, or a short line in its place: back to back with no team between, or the first pick in preview. */
 function RailLine({ rail }: { readonly rail: BeforeYourPickData }): React.ReactElement | null {
   if (rail.takeaway) {
-    // "3 of 4" in bold, in normal ink: yellow means only "on the clock".
+    // "3 of 4" in bold, in normal ink: the rail stays calm, and yellow means only "on the clock".
     const [, share = '', need = rail.takeaway] = /^(.+?) (need .*)$/.exec(rail.takeaway) ?? [];
     return <span className="rec-bp-take" data-takeaway="" title={UPCOMING_NEEDS_NOTE}><b>{share}</b> {need}</span>;
   }
