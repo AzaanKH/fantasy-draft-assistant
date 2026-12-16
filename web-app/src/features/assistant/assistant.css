@@ -13,7 +13,7 @@
      depends only on the window, never on the subject. The browser gate asserts the exact value. */
   --rec-analysis-max: 680px;
   --rec-side-available: calc(100dvh - var(--draft-header-height, 0px) - 32px);
-  --rec-side-summary-height: 48px; --rec-side-gap: 12px;
+  --rec-side-summary-height: 70px; --rec-side-gap: 12px;
   --rec-analysis-height: var(--rec-analysis-max);
   /* Pinned only with room to read: the pinned box must hold its header (identity, verdict and tabs, about 19rem beside
      the cards and 24rem in the narrower drawer) and a readable answer below it. Shorter, or with text so large that
@@ -89,7 +89,6 @@
 /* One shrinkable track, so no child's one-line minimum (a large font size) widens the cards and list past it. */
 .rec-main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-content: start; min-width: 0; container: rec-main / inline-size; }
 .rec-side { display: grid; gap: 16px; align-content: start; align-items: start; min-width: 0; }
-.rec-side-summary { display: none; }
 /* A 1px probe marks analysis in the page flow, including the stacked phone layout. A pinned panel sets it to 0. */
 .rec-pin-probe { position: absolute; width: 1px; height: 0; visibility: hidden; pointer-events: none; }
 .rec-tiers-analysis > .rec-pin-probe { width: clamp(0px, var(--rec-pin-room) * -1000, 1px); }
@@ -120,18 +119,9 @@
   .rec-side[data-in-flow] { position: static; }
   .rec-side[data-in-flow] > .rec-analysis { height: auto; }
   .rec-side[data-in-flow] > .rec-analysis > .rec-answer, .rec-tiers-analysis[data-in-flow] .rec-analysis > .rec-answer { flex: none; min-height: 0; overflow-y: visible; }
-  /* Three short lines: the next turn and queue beside the Queue & roster button; who picks before you and what they
-     need; and a note that this is roster context, not an input to the % estimate. Every line fits whole (the needs
-     line names a third team only when it fits), so nothing is cut off or hidden behind a hover. */
-  .rec-side-summary { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: 18px 16px; align-content: center; column-gap: 8px; height: var(--rec-side-summary-height); padding: 0 6px 0 12px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-card); font-size: var(--text-xs); }
-  .rec-side-summary:not([data-has-needs]) { grid-template-rows: 18px; }
-  .rec-side-summary-line { position: relative; grid-column: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.125rem; }
-  /* The needs take the strip's whole first line; the note shares the second with the button. */
-  .rec-side-summary-needs { grid-column: 1 / -1; grid-row: 1; color: var(--color-foreground); }
-  .rec-side-summary-note { grid-row: 2; line-height: 1rem; }
-  .rec-side-summary-placeholder { display: inline-block; width: 220px; height: 12px; border-radius: var(--radius-xs); background: var(--color-surface-raised); vertical-align: middle; }
-  .rec-side-summary .rec-text-button { grid-column: 2; grid-row: 1 / -1; align-self: center; display: inline-flex; align-items: center; gap: 2px; min-height: 28px; }
-  .rec-side-summary[data-has-needs] .rec-text-button { grid-row: 2; min-height: 20px; margin-block: -2px; }
+  /* Before your pick holds a fixed height, so the analysis below is sized around it; the phone strip is not needed. */
+  .rec-bp { height: var(--rec-side-summary-height); }
+  .rec-workspace .rec-strip { display: none; }
   .rec-layout > .rec-rail { grid-column: 1; scroll-margin-top: calc(var(--draft-header-height, 0px) + 16px); }
   .rec-dock-queue { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
@@ -296,9 +286,20 @@
 .rec-queue-actions { display: flex; }
 .rec-queue-actions .rec-icon-button { width: 30px; min-height: 40px; border: 0; }
 @media (pointer: coarse) { .rec-queue-actions .rec-icon-button { width: 44px; min-height: 44px; } }
-.rec-upcoming li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 10px; min-height: 36px; border-top: 1px solid var(--color-border); font-size: var(--text-sm); }
+.rec-upcoming li { display: grid; grid-template-columns: auto minmax(6em, 1fr) auto; align-items: center; gap: 10px; min-height: 36px; border-top: 1px solid var(--color-border); font-size: var(--text-sm); }
 .rec-upcoming-team { overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
-.rec-need-tags { display: inline-flex; gap: 4px; }
+.rec-need-tags { display: inline-flex; flex-wrap: wrap; justify-content: end; gap: 4px; }
+/* Before your pick: Just picked, the picks until yours, and the takeaway. Its phone strip jumps to it. */
+.rec-bp, .rec-strip { display: flex; gap: 2px 4px; min-width: 0; padding: 4px 6px 4px 12px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-card); font-size: var(--text-xs); line-height: 1rem; white-space: nowrap; }
+.rec-bp { flex-direction: column; justify-content: center; scroll-margin-top: calc(var(--draft-header-height, 0px) + 16px); }
+.rec-bp-line, .rec-picks { display: flex; align-items: center; gap: 6px; overflow: hidden; }
+.rec-bp-line .rec-text-button { display: inline-flex; align-items: center; min-height: 20px; margin: -2px 0 -2px auto; }
+.rec-picks { gap: 4px; }
+.rec-pick { display: grid; flex: none; padding: 0 6px; border-radius: var(--radius-sm); background: var(--color-surface-raised); font-size: var(--text-2xs); line-height: .8125rem; text-align: center; }
+.rec-pick[data-clock] { background: var(--night-warning); color: var(--night-ink); }
+.rec-pick[data-mine] { background: var(--color-primary-subtle); box-shadow: inset 0 0 0 1px var(--color-primary); color: var(--color-primary); }
+.rec-strip { align-items: center; overflow: hidden; color: inherit; }
+.rec-bp-take { padding: 0 6px; border-radius: var(--radius-sm); background: var(--color-surface-raised); }
 .rec-upcoming + .rec-rail-note { margin-top: 10px; }
 .rec-roster li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; min-height: 36px; border-top: 1px solid var(--color-border); font-size: var(--text-sm); }
 

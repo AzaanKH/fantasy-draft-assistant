@@ -116,3 +116,24 @@ it('keeps one working Queue and Draft action on the recommended row', () => {
   expect(store.getState().draftHistory.map((pick) => pick.playerId)).toEqual([rankedFit.playerId]);
   expect(badges()).toHaveLength(0);
 });
+
+it('gives only the recommended row the primary Draft button; every other row is outline', () => {
+  render();
+  const drafts = [...container.querySelectorAll<HTMLButtonElement>('[data-player-row] button[aria-label^="Draft "]')];
+  expect(drafts.length).toBeGreaterThan(1);
+  const primary = drafts.filter((button) => button.dataset.variant === 'default');
+  expect(primary).toHaveLength(1);
+  expect(primary[0]?.closest('[data-player-row]')?.querySelector('button[aria-label^="Recommended player"]')).not.toBeNull();
+  expect(drafts.filter((button) => button !== primary[0]).every((button) => button.dataset.variant === 'outline')).toBe(true);
+});
+
+it('labels the availability column with the next pick it estimates', () => {
+  render();
+  const header = () => [...container.querySelectorAll('[role="columnheader"]')].map((cell) => cell.textContent);
+  // 4-team snake from the 1st slot: on the clock at 1.01, so the estimate is for 2.04.
+  expect(header()).toContain('At 2.04');
+  expect(header().join('|')).not.toContain('Available next pick');
+  act(() => { store.getState().markPlayerDrafted(rankedFit.playerId, rankedFit.playerName, rankedFit.position, 0, 'My Team'); });
+  // Waiting at 1.02, the next pick is 2.04 still.
+  expect(header()).toContain('At 2.04');
+});
