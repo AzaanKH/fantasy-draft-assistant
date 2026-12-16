@@ -4,7 +4,7 @@ import type { PositionNeed, Recommendation } from '@fantasy-draft/shared/draft';
 import type { DraftProvider } from '@fantasy-draft/shared/sync';
 import { ChevronDown, ChevronUp, X } from 'lucide-react';
 import * as React from 'react';
-import { type AssistantDraftMode, type UpcomingTeamPicks, NEED_POSITIONS, countTeamsNeeding } from './assistant-context';
+import { type AssistantDraftMode, type OpenSlot, type PickTile, countTeamsNeeding, teamsBefore } from './assistant-context';
 import { survivalPercent } from '@fantasy-draft/shared/draft';
 
 /** Ordered, local, draft-specific queue. Each player shows the chance of reaching the next pick. */
@@ -85,89 +85,67 @@ export function AssistantQueue({
   );
 }
 
-/** Teams picking before the manager's next turn, with their open starter positions. Context, not a prediction.
- *
- * Neighbours with the same needs share a row, and position tags appear only where a team's needs are specific, so a
- * tag is a signal: at the start of a draft this is one line, not a column of identical tags.
+/** Open starter slots as position tags; "Starters set" when none is open. */
+function NeedTags({ slots }: { readonly slots: readonly OpenSlot[] }): React.ReactElement {
+  return (
+    <span className="rec-need-tags">
+      {slots.length === 0 ? <span className="rec-muted">Starters set</span>
+        : slots.map((slot) => <PositionTag key={slot.group} position={slot.group} count={slot.count} />)}
+    </span>
+  );
+}
+
+/** "RB ×2, FLEX", for titles and screen readers. */
+function spokenSlots(slots: readonly OpenSlot[]): string {
+  return slots.length === 0 ? 'starters set' : `needs ${slots.map((slot) => `${slot.group}${slot.count > 1 ? ` \u00d7${String(slot.count)}` : ''}`).join(', ')}`;
+}
+
+/**
+ * Every pick before the manager's next turn, in pick order, with each team's open starter slots, then their own. The
+ * order is projected from the draft format: traded picks are not known until they are made.
  */
 export function UpcomingPicks({
-  teams,
-  nextPickLabel,
+  rail,
   viewedPosition,
 }: {
-  readonly teams: readonly UpcomingTeamPicks[];
-  readonly nextPickLabel: string | null;
+  readonly rail: BeforeYourPickData;
   readonly viewedPosition: Position | null;
 }): React.ReactElement | null {
-  if (teams.length === 0) return null;
-  const needing = viewedPosition ? countTeamsNeeding(teams, viewedPosition) : 0;
-  const groups = groupUpcomingNeeds(teams);
+  const { tiles, mine } = rail;
+  if (tiles.length === 0 || mine === null) return null;
+  const teams = teamsBefore(tiles).size;
+  const needing = viewedPosition ? countTeamsNeeding(tiles, viewedPosition) : 0;
 
   return (
     <section className="rec-rail-section" aria-labelledby="rec-upcoming-heading">
       <div className="rec-section-heading">
         <h2 id="rec-upcoming-heading">Before your next pick</h2>
-        <span className="rec-muted">{String(teams.length)} {teams.length === 1 ? 'team' : 'teams'}</span>
+        <span className="rec-muted">Projected order</span>
       </div>
       {viewedPosition ? (
         <p className="rec-upcoming-demand">
           {needing > 0
-            ? <><strong>{String(needing)} of {String(teams.length)}</strong> still need a starting {viewedPosition}.</>
+            ? <><strong>{String(needing)} of {String(teams)}</strong> still need a starting {viewedPosition}.</>
             : <>None of them needs a starting {viewedPosition}.</>}
         </p>
       ) : null}
-      <ul className="rec-upcoming">
-        {groups.map((group) => (
-          <li key={group.key}>
-            <span className="rec-upcoming-team">{group.label}</span>
-            <span className="rec-muted">{String(group.picks)} {group.picks === 1 ? 'pick' : 'picks'}</span>
-            <span className="rec-need-tags" aria-label={group.openStarters.length > 0 ? `Open starters: ${group.openStarters.join(', ')}` : 'Starters filled'}>
-              {group.openStarters.length === 0 ? <span className="rec-muted">Starters set</span>
-                : group.openStarters.length === NEED_POSITIONS.length ? <span className="rec-muted">Every spot open</span>
-                  : group.openStarters.map((position) => <PositionTag key={position} position={position} />)}
-            </span>
+      <ol className="rec-upcoming">
+        {tiles.map((tile) => (
+          <li key={tile.pick}>
+            <span className="rec-pick" data-clock={tile.onClock ? '' : undefined}>{tile.label}</span>
+            <span className="rec-upcoming-team" title={tile.teamName}>{tile.teamName}</span>
+            <NeedTags slots={tile.openSlots} />
           </li>
         ))}
-      </ul>
-      <p className="rec-muted rec-rail-help" title={`Roster context from recorded picks. It does not change the chance a player is still there at ${nextPickLabel ?? 'your next pick'}.`}>{UPCOMING_NEEDS_NOTE}</p>
+        <li>
+          <span className="rec-pick" data-mine="">{mine.label}</span>
+          <span className="rec-upcoming-team">You</span>
+          <NeedTags slots={mine.openSlots} />
+        </li>
+      </ol>
+      <p className="rec-muted rec-rail-help">{UPCOMING_NEEDS_NOTE}</p>
     </section>
   );
-}
-
-/** Consecutive teams with the same open starters, as one row: eleven identical rows say no more than one. */
-export interface UpcomingNeedGroup {
-  readonly key: string;
-  /** "Team 7", "Teams 2–12" for a run of default names, or "Team 7 +2" when a run includes a provider's own names. */
-  readonly label: string;
-  readonly teams: number;
-  readonly picks: number;
-  readonly openStarters: readonly Position[];
-}
-
-export function groupUpcomingNeeds(teams: readonly UpcomingTeamPicks[]): readonly UpcomingNeedGroup[] {
-  const runs: UpcomingTeamPicks[][] = [];
-  for (const team of teams) {
-    const run = runs.at(-1);
-    if (run?.[0] && run[0].openStarters.join() === team.openStarters.join()) run.push(team);
-    else runs.push([team]);
-  }
-  return runs.flatMap((run) => {
-    const [first] = run;
-    const last = run.at(-1);
-    if (!first || !last) return [];
-    const firstSlot = /^Team (\d+)$/.exec(first.teamName)?.[1];
-    const lastSlot = /^Team (\d+)$/.exec(last.teamName)?.[1];
-    const label = run.length === 1 ? first.teamName
-      : firstSlot && lastSlot && run.every((team) => /^Team \d+$/.test(team.teamName)) ? `Teams ${firstSlot}\u2013${lastSlot}`
-        : `${first.teamName} +${String(run.length - 1)}`;
-    return [{
-      key: String(first.teamIndex),
-      label,
-      teams: run.length,
-      picks: run.reduce((sum, team) => sum + team.pickLabels.length, 0),
-      openStarters: first.openStarters,
-    }];
-  });
 }
 
 /** Starter slots by position, from the same team needs used by the recommendation policy. */
@@ -208,124 +186,126 @@ export function AssistantRoster({
   );
 }
 
-/** At most this many teams are named in the laptop summary; the full list is in the dock's Queue & roster. */
-const SUMMARY_TEAMS = 3;
-/**
- * Characters the compact needs line may use beside the "Queue & roster" button (about 265px of 11px text in the
- * 400px analysis column, the same width at every desktop size). A third team is named only when it fits, so the line
- * never ends partway through a team; the browser gate asserts nothing is clipped.
- */
-const SUMMARY_NEEDS_CHARS = 40;
-/** Custom team names are shortened to this many characters on the compact line; the full name is in its title. */
-const SUMMARY_NAME_CHARS = 9;
+/** Custom team names are shortened to this many characters on a tile; the full name is in its title. */
+const TILE_NAME_CHARS = 7;
 
 /** "T7" for a default "Team 7" name; a provider's own name is kept, shortened. */
-function shortTeamName(team: Pick<UpcomingTeamPicks, 'teamName'>): string {
-  const slot = /^Team (\d+)$/.exec(team.teamName)?.[1];
+function shortTeamName(teamName: string): string {
+  const slot = /^Team (\d+)$/.exec(teamName)?.[1];
   if (slot) return `T${slot}`;
-  return team.teamName.length > SUMMARY_NAME_CHARS ? `${team.teamName.slice(0, SUMMARY_NAME_CHARS - 1).trimEnd()}…` : team.teamName;
+  return teamName.length > TILE_NAME_CHARS ? `${teamName.slice(0, TILE_NAME_CHARS - 1).trimEnd()}\u2026` : teamName;
 }
 
-/** "RB·WR", "all open" when every starter is open, or "set" when none is. */
-function compactNeeds(team: Pick<UpcomingTeamPicks, 'openStarters'>): string {
-  if (team.openStarters.length === 0) return 'set';
-  if (team.openStarters.length === NEED_POSITIONS.length) return 'all open';
-  return team.openStarters.join('·');
+/** The surname a tight line can hold: "Nacua" for "Puka Nacua". */
+function surname(playerName: string): string {
+  return playerName.trim().split(/\s+/).slice(1).join(' ') || playerName;
 }
 
-/** "Team 7 needs RB and WR", for titles and screen readers. */
-function spokenNeeds(team: Pick<UpcomingTeamPicks, 'teamName' | 'openStarters'>): string {
-  if (team.openStarters.length === 0) return `${team.teamName} has its starters`;
-  if (team.openStarters.length === NEED_POSITIONS.length) return `${team.teamName} has every starter spot open`;
-  return `${team.teamName} needs ${team.openStarters.join(', ')}`;
-}
-
-export interface UpcomingNeedsSummary {
-  /** "T7 RB·WR · T8 QB · T9 all open +19": what the strip shows. */
-  readonly compact: string;
-  /** The same teams in words, plus how many more pick before you. */
-  readonly spoken: string;
-}
-
-/**
- * The next two or three teams to pick and what they still need, in a form that fits the summary strip whole. Teams in
- * a row with the same needs share one entry ("T6–T8 all open"), so the start of a draft still names three teams.
- */
-export function describeUpcomingNeeds(teams: readonly UpcomingTeamPicks[]): UpcomingNeedsSummary {
-  // The start of a draft: one plain sentence, not "T2–4 all open +8".
-  if (teams.length > SUMMARY_TEAMS && teams.every((team) => team.openStarters.length === NEED_POSITIONS.length)) {
-    return {
-      compact: `all ${String(teams.length)} teams need every position`,
-      spoken: `All ${String(teams.length)} teams picking before you have every starter spot open.`,
-    };
-  }
-  const named = teams.slice(0, SUMMARY_TEAMS);
-  const groups: { first: UpcomingTeamPicks; last: UpcomingTeamPicks; count: number; needs: string }[] = [];
-  for (const team of named) {
-    const needs = compactNeeds(team);
-    const previous = groups.at(-1);
-    const slot = /^Team (\d+)$/.exec(team.teamName)?.[1];
-    const previousSlot = previous ? /^Team (\d+)$/.exec(previous.last.teamName)?.[1] : undefined;
-    if (previous && previous.needs === needs && slot && previousSlot && Number(slot) === Number(previousSlot) + 1) {
-      previous.last = team;
-      previous.count += 1;
-    } else {
-      groups.push({ first: team, last: team, count: 1, needs });
-    }
-  }
-  const entry = (group: (typeof groups)[number]): string => `${shortTeamName(group.first)}${group.count > 1 ? `\u2013${shortTeamName(group.last).slice(1)}` : ''} ${group.needs}`;
-  const line = (groupCount: number): { readonly text: string; readonly teams: number } => {
-    const shown = groups.slice(0, groupCount).reduce((sum, group) => sum + group.count, 0);
-    const rest = teams.length - shown;
-    return { text: groups.slice(0, groupCount).map(entry).join(' · ') + (rest > 0 ? ` +${String(rest)}` : ''), teams: shown };
-  };
-  let groupCount = groups.length;
-  while (groupCount > 1 && line(groupCount).text.length > SUMMARY_NEEDS_CHARS && line(groupCount - 1).teams >= Math.min(2, teams.length)) groupCount -= 1;
-  const { text, teams: shown } = line(groupCount);
-  const rest = teams.length - shown;
-  return {
-    compact: text,
-    spoken: `${teams.slice(0, shown).map(spokenNeeds).join('. ')}.${rest > 0 ? ` ${String(rest)} more ${rest === 1 ? 'team picks' : 'teams pick'} before you.` : ''}`,
-  };
-}
-
-/** The strip's own reminder that opponents' needs are roster context, not part of the availability estimate. */
+/** The opponents' needs are roster context: they never feed the % estimates. */
 export const UPCOMING_NEEDS_NOTE = 'Context only; not used in the % estimates.';
 
+/** What the rail and the phone strip show; built once by the page from the shared pick window. */
+export interface BeforeYourPickData {
+  /** Before any pick is made (or outside a draft): one short line. */
+  readonly preview: boolean;
+  /** Other teams' picks before the manager's next turn, in pick order. */
+  readonly tiles: readonly PickTile[];
+  /** The manager's next pick; null when they have no later pick. */
+  readonly mine: { readonly label: string; readonly picksAway: number; readonly openSlots: readonly OpenSlot[] } | null;
+  readonly justPicked: readonly { readonly pickNumber: number; readonly label: string; readonly teamName: string; readonly playerName: string; readonly position: Position }[];
+  readonly takeaway: string | null;
+}
+
+/** Picks the rail names before "+N"; the phone strip keeps fewer so "You" always fits. */
+const RAIL_TILES = 5;
+const STRIP_TILES = 3;
+
+function PickTiles({ rail, shown }: { readonly rail: BeforeYourPickData; readonly shown: number }): React.ReactElement | null {
+  const { tiles, mine } = rail;
+  if (rail.preview || mine === null) return null;
+  const rest = tiles.length - shown;
+  return (
+    <ol className="rec-picks" aria-label="Projected order" title="Projected order">
+      {tiles.slice(0, shown).map((tile) => (
+        <li key={tile.pick} className="rec-pick" data-clock={tile.onClock ? '' : undefined} title={`${tile.teamName} ${spokenSlots(tile.openSlots)}`}>
+          <b>{tile.label}</b>
+          <span aria-hidden="true">{shortTeamName(tile.teamName)}</span>
+          <span className="sr-only">{tile.onClock ? `${tile.teamName}, on the clock,` : tile.teamName} {spokenSlots(tile.openSlots)}</span>
+        </li>
+      ))}
+      {rest > 0 ? <li className="rec-muted">+{String(rest)}<span className="sr-only"> more</span></li> : null}
+      <li className="rec-pick" data-mine="" title={`Your pick ${spokenSlots(mine.openSlots)}`}>
+        <b>{mine.label}</b>
+        <span><span className="sr-only">Your pick, </span>In {String(mine.picksAway)}</span>
+      </li>
+    </ol>
+  );
+}
+
+/** The takeaway, or a short line in its place: back to back with no team between, or the first pick in preview. */
+function RailLine({ rail }: { readonly rail: BeforeYourPickData }): React.ReactElement | null {
+  if (rail.takeaway) {
+    // "3 of 4" in bold, in normal ink: yellow means only "on the clock".
+    const [, share = '', need = rail.takeaway] = /^(.+?) (need .*)$/.exec(rail.takeaway) ?? [];
+    return <span className="rec-bp-take" data-takeaway="" title={UPCOMING_NEEDS_NOTE}><b>{share}</b> {need}</span>;
+  }
+  if (rail.mine === null) return null;
+  if (rail.preview) return <span>Your first pick: {rail.mine.label}</span>;
+  return rail.tiles.length === 0 ? <span>Back to back</span> : null;
+}
+
 /**
- * The two lines above the analysis, while the queue and roster sit in the dock below the cards: who picks before you
- * and what they still need, then a note that this is context and not an input to the % estimate. The next turn itself is in the bar at the top of the page, and is not repeated here; the queue count
- * rides on the button that opens the queue in the dock. Its height is fixed so the analysis can be sized around it.
+ * "Before your pick", at the top of the analysis column: who just picked (what happened while the manager was in the
+ * provider's tab), the next picks until theirs, and the shared need among those teams. Every pick, with each team's
+ * open slots, is in the dock's Queue & roster. Its height is fixed so the analysis can be sized around it.
  */
-export function AssistantRailSummary({ nextPickLabel, queueCount, upcomingTeams = [], onRevealQueue }: {
-  /** Undefined while loading; null when the manager has no later pick. */
-  readonly nextPickLabel: string | null | undefined;
+export function BeforeYourPickRail({ rail, queueCount, onRevealQueue }: {
+  /** Undefined while loading. */
+  readonly rail: BeforeYourPickData | undefined;
   readonly queueCount: number | undefined;
-  /** Teams picking before the manager's next turn, in pick order. */
-  readonly upcomingTeams?: readonly UpcomingTeamPicks[];
   /** Switches the dock below the list to the queue and brings it on screen. Omitted while loading. */
   readonly onRevealQueue?: () => void;
 }): React.ReactElement {
-  const loading = nextPickLabel === undefined;
-  const needs = nextPickLabel && upcomingTeams.length > 0 ? describeUpcomingNeeds(upcomingTeams) : null;
+  const just = rail && !rail.preview ? rail.justPicked : [];
   return (
-    <div className="rec-side-summary" data-rail-summary="" data-has-needs={needs ? '' : undefined}>
-      {loading ? (
-        <span className="rec-side-summary-line" aria-hidden="true"><span className="rec-side-summary-placeholder" /></span>
-      ) : needs ? (
-        <>
-          <span className="rec-side-summary-line rec-side-summary-needs" data-upcoming-needs="" title={needs.spoken}>
-            <span aria-hidden="true"><span className="rec-muted">Before you: </span>{needs.compact}</span>
-            <span className="sr-only">Before your pick: {needs.spoken}</span>
-          </span>
-          <span className="rec-side-summary-line rec-side-summary-note rec-muted" data-upcoming-note="">{UPCOMING_NEEDS_NOTE}</span>
-        </>
-      ) : (
-        <span className="rec-side-summary-line rec-muted">{nextPickLabel === null ? 'No later pick' : 'Nobody picks between your turns.'}</span>
-      )}
-      <button type="button" className="rec-text-button" disabled={loading || !onRevealQueue} onClick={onRevealQueue}>
-        Queue{loading ? '' : ` (${String(queueCount ?? 0)})`} &amp; roster <ChevronDown aria-hidden="true" className="size-3.5" />
-      </button>
-    </div>
+    <section id="before-your-pick" className="rec-bp" tabIndex={-1} aria-labelledby="rec-bp-heading" data-rail-summary="">
+      <h2 id="rec-bp-heading" className="sr-only">Before your pick</h2>
+      {just.length > 0 ? (
+        <p className="rec-bp-line" data-just-picked="">
+          <span className="rec-muted">Just picked</span>
+          {just.map((pick) => (
+            <span key={pick.pickNumber} title={`${pick.label} ${pick.teamName}: ${pick.playerName}`}>
+              {pick.label} {shortTeamName(pick.teamName)} <b>{surname(pick.playerName)}</b> <PositionTag position={pick.position} />
+            </span>
+          ))}
+        </p>
+      ) : null}
+      {rail ? <PickTiles rail={rail} shown={RAIL_TILES} /> : null}
+      <p className="rec-bp-line">
+        {rail ? <RailLine rail={rail} /> : null}
+        <button type="button" className="rec-text-button" disabled={!rail || !onRevealQueue} onClick={onRevealQueue}>
+          Queue{rail ? ` (${String(queueCount ?? 0)})` : ''} &amp; roster <ChevronDown aria-hidden="true" className="size-3.5" />
+        </button>
+      </p>
+    </section>
+  );
+}
+
+/**
+ * Phones, where the rail sits below the list: one line under the top bar with the picks through yours and the
+ * takeaway. It jumps to the rail.
+ */
+export function PickStrip({ rail }: { readonly rail: BeforeYourPickData }): React.ReactElement | null {
+  if (rail.mine === null) return null;
+  return (
+    <a href="#before-your-pick" className="rec-strip" data-pick-strip="" onClick={(event) => {
+      event.preventDefault();
+      const target = document.getElementById('before-your-pick');
+      target?.scrollIntoView({ block: 'start' });
+      target?.focus({ preventScroll: true });
+    }}>
+      <PickTiles rail={rail} shown={STRIP_TILES} />
+      <RailLine rail={rail} />
+    </a>
   );
 }

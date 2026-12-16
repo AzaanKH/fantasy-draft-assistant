@@ -500,6 +500,35 @@ describe('Assistant main action by draft mode', () => {
     expect(second.querySelector('.suggestion-select')?.getAttribute('aria-pressed')).toBe('true');
   });
 
+  it('adds the next option with its own key on "Show another option", and drops the extras on a new lens', () => {
+    renderPage('live');
+    const cards = (): Element | null => container.querySelector('ol[aria-label="Other options, best first"]');
+    const inPool = (id: string): boolean => container.querySelector(`.rec-pool-list [data-pool-player="${id}"]`) !== null;
+    expect(inPool('wr-5')).toBe(true);
+    click(button('Show another option'));
+    expect(cards()?.getAttribute('aria-keyshortcuts')).toBe('2 3 4 5');
+    expect(cards()?.querySelector('[data-suggestion-player="wr-5"] .suggestion-key')?.textContent).toBe('Shortcut key 5');
+    // One count for the hint, the pool and the screen reader: Receiver 5 is a card now, not a pool row.
+    expect(container.querySelector('.suggestion-shortcut-hint')?.textContent).toBe('Press 1–5');
+    expect(inPool('wr-5')).toBe(false);
+    expect(container.querySelector('[data-suggestion-added]')?.textContent).toBe('Added Receiver 5, key 5.');
+    const lens = draftStore.getState().decisionLens;
+    act(() => { draftStore.getState().setDecisionLens(lens === 'best-player' ? 'ranked-fit' : 'best-player'); });
+    expect(cards()?.getAttribute('aria-keyshortcuts')).toBe('2 3 4');
+    expect(inPool('wr-5')).toBe(true);
+    act(() => { draftStore.getState().setDecisionLens(lens); });
+  });
+
+  it('hides "Show another option" when the lens has no one left, and moves focus to the list', () => {
+    // The fixture's lens ranks eight players, so the fifth press adds #8, the last.
+    renderPage('live');
+    for (let index = 0; index < 4; index += 1) click(button('Show another option'));
+    const cards = container.querySelector<HTMLElement>('ol[aria-label="Other options, best first"]');
+    expect(cards?.getAttribute('aria-keyshortcuts')).toBe('2 3 4 5 6 7 8');
+    expect([...container.querySelectorAll('button')].some((item) => item.textContent.includes('Show another option'))).toBe(false);
+    expect(document.activeElement).toBe(cards);
+  });
+
   it('gives each card a named selection button that carries the selection, beside independent Draft and Queue', () => {
     renderPage('mock');
     const select = labelled('View analysis for Receiver 3');

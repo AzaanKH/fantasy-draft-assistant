@@ -85,7 +85,7 @@ export const LATER_ROUND = 11;
 export const SUGGESTION_CARDS = 3;
 /**
  * The analysis's intended height (assistant.css --rec-analysis-height): at most 680px, otherwise what the window
- * leaves below the sticky header (16px above, 16px below), minus the one-line summary and its 12px gap. The tier
+ * leaves below the sticky header (16px above, 16px below), minus the Before your pick rail and its 12px gap. The tier
  * drawer adds its 36px close row to the same bound. There is no floor: a 440px one once pushed the pinned box past
  * the window's bottom in short windows (1100x700 at 200% text), where focus scrolling can't reach it, so a focused
  * control at its bottom stayed partly off screen. Reading room in that window is asserted on the answer itself
@@ -93,8 +93,8 @@ export const SUGGESTION_CARDS = 3;
  * and a readable answer (assistant.css --rec-pin-min) flows it in the page instead (SHORT_WINDOWS).
  */
 export const ANALYSIS_MAX_HEIGHT = 680;
-/** The summary above the analysis: next turn and queue, who picks before you, and the roster-context note. */
-export const RAIL_SUMMARY_HEIGHT = 48;
+/** "Before your pick" above the analysis (assistant.css --rec-side-summary-height): Just picked, the picks until yours, the takeaway and Queue & roster. */
+export const RAIL_SUMMARY_HEIGHT = 70;
 export const SIDE_GAP = 12;
 export const TIER_CLOSE_HEIGHT = 36;
 /** Every chip on a card, verdict included: the verdict and at most one more. */

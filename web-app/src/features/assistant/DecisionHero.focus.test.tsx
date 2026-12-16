@@ -62,6 +62,7 @@ function heroProps(leader: Player): ComponentProps<typeof DecisionHero> {
     needs: [],
     roster: { players: [], requirements: DEFAULT_ROSTER_REQUIREMENTS },
     draft: { mode: 'mock', provider: null, nextPickLabel: '2.12' },
+    pickTiles: [],
     onCompare: () => undefined,
   };
 }

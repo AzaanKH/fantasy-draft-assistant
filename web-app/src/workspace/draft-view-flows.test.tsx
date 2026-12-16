@@ -44,11 +44,12 @@ function render(showDialog = false) {
       showDialog ? createElement(ProvisionalPickDialog, { open: true, onOpenChange: vi.fn(), initialPlayerId: firstPlayer().id }) : null)) })); });
 }
 function status() { return container.querySelector('.board-current-pick')?.textContent; }
+function onClockCell() { return container.querySelector('.board-slot.is-on-clock')?.textContent; }
 function poolCount() { return Number(container.querySelector('.draft-pool-scroll[role="grid"][aria-rowcount]')?.getAttribute('aria-rowcount')) - 1; }
 function firstPlayer() { const player = players[0]; if (!player) throw new Error('Missing fixture'); return player; }
 it('renders the manager on the clock and complete browse pool beyond recommendations', () => {
   store.getState().togglePlayerShortlisted(firstPlayer().id);
-  render(); expect(status()).toContain('Your turn'); expect(poolCount()).toBe(players.length);
+  render(); expect(status()).toBe('Pick 1.01'); expect(onClockCell()).toContain('Your turn'); expect(poolCount()).toBe(players.length);
   const button = container.querySelector<HTMLButtonElement>('.draft-queue-row .draft-pill-action');
   expect(button?.disabled).toBe(false);
   act(() => { button?.click(); });
@@ -86,7 +87,7 @@ it('renders a disabled manager Draft button at a position maximum, with the benc
   store.getState().markPlayerDrafted('taken', 'Taken', position, 0, 'My Team');
   store.getState().branchFromPick(20);
   store.getState().togglePlayerShortlisted(candidate.id);
-  render(); expect(status()).toContain('Your turn');
+  render(); expect(onClockCell()).toContain('Your turn');
   const button = container.querySelector<HTMLButtonElement>('.draft-queue-row .draft-pill-action');
   expect(button?.disabled).toBe(true); expect(button?.title).toContain(`${position} limit reached`);
   act(() => { button?.click(); }); expect(store.getState().draftHistory).toHaveLength(1);

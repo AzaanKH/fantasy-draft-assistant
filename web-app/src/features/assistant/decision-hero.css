@@ -67,6 +67,10 @@
    its button instead of running past the card's clipped edge. */
 .call-actions .rec-action, .call-secondary { height: auto; white-space: normal; text-wrap: balance; }
 
+/* The "Why now" sentence, between the call and its facts. */
+.call-now { padding: 10px var(--call-pad); border-top: 1px solid var(--color-border); color: var(--color-muted-foreground); }
+.call-now b { color: var(--color-foreground); font-weight: 600; }
+
 /* The season range and the experts' ranks: one 30px line under the call (the skeleton's height). On a narrow screen
    the parts wrap; every value stays text. */
 .call-range { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; min-height: 30px; padding: 4px var(--call-pad); border-top: 1px solid var(--color-border); color: var(--color-muted-foreground); font-size: var(--text-sm); }
