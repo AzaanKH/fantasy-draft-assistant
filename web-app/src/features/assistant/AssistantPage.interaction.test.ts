@@ -883,6 +883,8 @@ describe('Assistant decision hero', () => {
       expect(container.querySelector('.suggestion-list')).toBeNull();
       expect(document.activeElement?.id).toBe('cmp-heading');
       expect(compareCards().map((card) => card.querySelector('h3')?.textContent)).toEqual(['Receiver 1', 'Receiver 2', 'Receiver 3', 'Receiver 4']);
+      // Best available starts right after the four cards, so no player drops off the page.
+      expect(container.querySelector('.rec-pool-list [data-pool-player]')?.getAttribute('data-pool-player')).toBe('wr-5');
       // Every card has the same rows in the same order.
       const rows = compareCards().map((card) => [...card.querySelectorAll('dt')].map((term) => term.textContent).join('|'));
       expect(new Set(rows.map((row) => row.replace(/^At \S+/, 'At'))).size).toBe(1);

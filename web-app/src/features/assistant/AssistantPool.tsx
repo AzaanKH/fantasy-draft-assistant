@@ -61,6 +61,11 @@ export interface AssistantPoolProps {
   /** The rows the analysis describes, and what the highlight says. */
   readonly selection: { readonly highlightedPlayerIds: ReadonlySet<string>; readonly label: 'Viewing' | 'Comparing' };
   readonly collapsedCount: number;
+  /**
+   * Players above the list in place of the option list (Compare top 4), so the list starts right after them. Omitted,
+   * it starts after the option list.
+   */
+  readonly playersAbove?: number;
   readonly onSelect: (playerId: string) => void;
 }
 
@@ -71,7 +76,7 @@ export interface AssistantPoolProps {
  * from AssistantDataContext.
  */
 export function AssistantPool({
-  search, positionFilter, onPositionFilterChange, sort, onSortChange, selection, collapsedCount, onSelect,
+  search, positionFilter, onPositionFilterChange, sort, onSortChange, selection, collapsedCount, playersAbove, onSelect,
 }: AssistantPoolProps): React.ReactElement | null {
   const { query, deferredQuery, ref: searchRef } = search;
   const { highlightedPlayerIds, label: selectionLabel } = selection;
@@ -95,7 +100,7 @@ export function AssistantPool({
 
   // The cards already show the top four; the list starts after them unless it is searched, filtered or re-sorted.
   const skipsCardPlayers = position === null && sort === 'recommendation' && !deferredQuery;
-  const listed = skipsCardPlayers ? entries.slice(SUGGESTION_COUNT) : entries;
+  const listed = skipsCardPlayers ? entries.slice(playersAbove ?? SUGGESTION_COUNT) : entries;
   const shown = showAll ? listed : listed.slice(0, collapsedCount * 2);
   const hiddenCount = listed.length - shown.length;
 

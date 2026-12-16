@@ -25,7 +25,7 @@ import { collectRecommendations } from './assistant-pool';
 import { PositionTiersView } from './PositionTiersView';
 import { AssistantDataProvider, type AssistantData } from './AssistantDataContext';
 import { DecisionHero } from './DecisionHero';
-import { CompareTopCards } from './CompareTopCards';
+import { COMPARE_CARD_COUNT, CompareTopCards } from './CompareTopCards';
 import { useTierDrawer } from './useTierDrawer';
 import { AnalysisPinProbe } from './AnalysisPinProbe';
 import { useAssistantSubject } from './useAssistantSubject';
@@ -343,6 +343,7 @@ export function AssistantPage({
             onSortChange={setPoolSort}
             selection={{ highlightedPlayerIds: subject.highlightedPlayerIds, label: subject.selectionLabel }}
             collapsedCount={collapsedPlayerCount}
+            playersAbove={comparing ? COMPARE_CARD_COUNT : undefined}
             onSelect={handleSelectPlayer}
           />
         </>)}
