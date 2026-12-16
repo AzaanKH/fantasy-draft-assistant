@@ -5,7 +5,7 @@ import { SUGGESTION_COUNT } from './SuggestionActionsContext';
 import { useSuggestionShortcutScope, type SuggestionShortcutScope } from './suggestion-shortcut-preference';
 
 const SCOPE_OPTIONS: readonly { readonly id: SuggestionShortcutScope; readonly label: string; readonly detail: string }[] = [
-  { id: 'anywhere', label: 'On the clock, anywhere', detail: 'While you are on the clock, 1 to 4 work from anywhere on the page.' },
+  { id: 'anywhere', label: 'On the clock, anywhere', detail: 'While you are on the clock, the number keys work from anywhere on the page.' },
   { id: 'focused', label: 'Only when the list is focused', detail: 'Keys act only after you move focus to the suggestion list, so screen-reader and switch navigation keys never draft a player.' },
 ];
 
@@ -36,7 +36,7 @@ export function SuggestionShortcutHint({ className, count = SUGGESTION_COUNT, ca
       <PopoverContent align="end" className="w-72 text-xs">
         <fieldset>
           <legend className="text-sm font-semibold">Number-key shortcuts</legend>
-          <p className="mt-1 text-muted-foreground">{callFirst ? "Key 1 takes the call's action, and 2 to 4 take that option's" : "Keys 1 to 4 take that card's action"}: Draft, Record pick or Queue.</p>
+          <p className="mt-1 text-muted-foreground">{callFirst && count > 1 ? `Key 1 takes the call's action, and 2 to ${String(count)} take that option's` : count <= 1 ? "Key 1 takes that card's action" : `Keys ${spoken} take that card's action`}: Draft, Record pick or Queue.</p>
           <div className="mt-3 space-y-2">
             {SCOPE_OPTIONS.map((option) => (
               <label key={option.id} className="flex cursor-pointer items-start gap-2">

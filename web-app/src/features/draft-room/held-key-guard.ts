@@ -1,7 +1,7 @@
 import { isEditableTarget } from './pool-keyboard';
 
-/** Keys that act on a control (Enter, Space) or draft and queue (Q, 1-4): holding one must act exactly once. */
-const ACTION_KEYS = new Set(['Enter', ' ', 'q', 'Q', '1', '2', '3', '4']);
+/** Keys that act on a control (Enter, Space) or draft and queue (Q, 1-9): holding one must act exactly once. */
+const ACTION_KEYS = new Set(['Enter', ' ', 'q', 'Q', '1', '2', '3', '4', '5', '6', '7', '8', '9']);
 
 /**
  * Stops the key repeats of a held action key before any control sees them: a native button repeats its click while

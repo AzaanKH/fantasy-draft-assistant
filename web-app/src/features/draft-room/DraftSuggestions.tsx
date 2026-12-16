@@ -1,7 +1,9 @@
 import * as React from 'react';
+import { Plus } from 'lucide-react';
 import type { Player } from '@fantasy-draft/shared/league';
 import { POSITIONS } from '@fantasy-draft/shared/league';
 import { LoadingStatus, SkeletonBlock, SkeletonText } from '@/components/skeletons';
+import { Button } from '@/components/ui/button';
 import type { AssistantNavigationTarget } from '@/features/assistant/assistant-navigation';
 import { getPositionRun } from '@/features/assistant/assistant-context';
 import { useDraftDecision } from '@/features/recommendations/DraftDecisionContext';
@@ -16,10 +18,10 @@ import { selectCardSignals } from './suggestion-signals';
 import { getGapsToTop } from './suggestion-separation';
 import { SuggestionRow } from './SuggestionRow';
 import { SuggestionTile } from './SuggestionTile';
-import { SUGGESTION_COUNT, useSharedSuggestionActions, WithSuggestionActions } from './SuggestionActionsContext';
+import { MAX_SUGGESTION_COUNT, SUGGESTION_COUNT, useSharedSuggestionActions, WithSuggestionActions } from './SuggestionActionsContext';
 import { usePickFailureReporter, usePickLock } from '@/workspace/pick-in-flight';
 
-export { SUGGESTION_COUNT } from './SuggestionActionsContext';
+export { SUGGESTION_COUNT, useShownSuggestionCount } from './SuggestionActionsContext';
 
 /** Container-sized, so the cards stay readable in the narrow split-layout sidebar and spread out when the dock is wide. */
 const SUGGESTION_GRID = 'grid gap-3 @xl:grid-cols-2 @5xl:grid-cols-4';
@@ -121,7 +123,14 @@ function SuggestionList({
   const draftHistory = useDraftState((state) => state.draftHistory);
   const shared = useSharedSuggestionActions();
   if (!shared) throw new Error('SuggestionList renders inside WithSuggestionActions');
-  const { suggestions, playerById, playersLoading, queuedSet, actionById, draft, togglePlayerQueued, actOnSuggestion, setRecordPlayerId } = shared;
+  const { playerById, playersLoading, queuedSet, actionById, draft, togglePlayerQueued, actOnSuggestion, setRecordPlayerId, showAnother } = shared;
+  // Only the Assistant shows "Show another option"'s extra rows; the dock keeps its four.
+  const suggestions = React.useMemo(
+    () => variant === 'assistant' ? shared.suggestions : shared.suggestions.slice(0, SUGGESTION_COUNT),
+    [shared.suggestions, variant]
+  );
+  // The row a press of "Show another option" added, said once to screen readers.
+  const [added, setAdded] = React.useState('');
   const suggestionIds = React.useMemo(() => suggestions.map((recommendation) => recommendation.playerId), [suggestions]);
   const listRef = React.useRef<HTMLOListElement>(null);
   const [mounted, setMounted] = React.useState(false);
@@ -177,6 +186,15 @@ function SuggestionList({
     if (onExplain) onExplain(playerId);
     else onOpenAssistant?.({ lens: 'why', selectedPlayerId: playerId });
   }, [onExplain, onOpenAssistant]);
+  const next = overall.recommendations[suggestions.length];
+  const canShowAnother = variant === 'assistant' && next !== undefined && suggestions.length < MAX_SUGGESTION_COUNT;
+  const onShowAnother = (): void => {
+    if (!next || !showAnother()) return;
+    const key = suggestions.length + 1;
+    setAdded(`Added ${next.playerName}, key ${String(key)}.`);
+    // The button leaves with the last row it can add, so focus goes to the list rather than the page.
+    if (key >= MAX_SUGGESTION_COUNT || !overall.recommendations[key]) listRef.current?.focus();
+  };
   const listClass = variant === 'assistant' ? 'suggestion-list' : SUGGESTION_GRID;
   const SuggestionCard = variant === 'assistant' ? SuggestionRow : SuggestionTile;
   const ruleId = React.useId();
@@ -229,6 +247,12 @@ function SuggestionList({
           </li>
         ))}
       </ol>
+      {canShowAnother ? (
+        <Button variant="outline" className="mt-2 w-full" onClick={onShowAnother}>
+          <Plus aria-hidden="true" /> Show another option
+        </Button>
+      ) : null}
+      {variant === 'assistant' ? <p role="status" className="sr-only" data-suggestion-added="">{added}</p> : null}
       {/* The verdict rule, once for the list instead of on every card. After the list, so a parent's spacing never shifts it. */}
       <p id={ruleId} className="sr-only">{VERDICT_RULE}</p>
     </>

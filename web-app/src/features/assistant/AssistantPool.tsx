@@ -5,7 +5,7 @@ import { MAX_PLAYER_NAME_LENGTH } from '@fantasy-draft/shared/units';
 import { ChevronDown, ChevronUp, Search, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Select } from '@/components/ui/select';
-import { SUGGESTION_COUNT } from '@/features/draft-room/DraftSuggestions';
+import { useShownSuggestionCount } from '@/features/draft-room/DraftSuggestions';
 import { ProvisionalPickDialog } from '@/features/draft-room/ProvisionalPickDialog';
 import { useSharedSuggestionActions } from '@/features/draft-room/SuggestionActionsContext';
 import { isEditableTarget, moveActiveIndex } from '@/features/draft-room/pool-keyboard';
@@ -96,9 +96,11 @@ export function AssistantPool({
     return sortPoolEntries(recommendations.map((recommendation) => toPoolEntry(recommendation, playerById, overall.rankByPlayerId)), sort);
   }, [available, deferredQuery, overall.rankByPlayerId, playerById, poolDecision, position, recommendationById, sort]);
 
-  // The cards already show the top four; the list starts after them unless it is searched, filtered or re-sorted.
+  // The cards already show the top four (or more, after "Show another option"); the list starts after them unless it
+  // is searched, filtered or re-sorted.
+  const cardCount = useShownSuggestionCount(overall.recommendations.length);
   const skipsCardPlayers = position === null && sort === 'recommendation' && !deferredQuery;
-  const listed = skipsCardPlayers ? entries.slice(SUGGESTION_COUNT) : entries;
+  const listed = skipsCardPlayers ? entries.slice(cardCount) : entries;
   const shown = showAll ? listed : listed.slice(0, collapsedCount * 2);
   const hiddenCount = listed.length - shown.length;
 

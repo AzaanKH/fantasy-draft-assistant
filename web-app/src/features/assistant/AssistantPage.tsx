@@ -8,7 +8,8 @@ import { type AssistantLens } from '@/features/assistant/assistant-navigation';
 import { DraftReadinessBlockedNotice } from '@/features/draft-room/DraftReadinessBlockedNotice';
 import { useLiveDraftSync } from '@/features/draft-room/LiveDraftSyncProvider';
 import { ProviderIdentityBlockedNotice } from '@/features/draft-room/ProviderIdentityBlockedNotice';
-import { DraftSuggestions, SUGGESTION_COUNT } from '@/features/draft-room/DraftSuggestions';
+import { DraftSuggestions } from '@/features/draft-room/DraftSuggestions';
+import { useSharedSuggestionActions, useShownSuggestionCount } from '@/features/draft-room/SuggestionActionsContext';
 import { useDraftDecision } from '@/features/recommendations/DraftDecisionContext';
 import { usePlayerDataQuery } from '@/hooks/usePlayerData';
 import { useQueueActions } from '@/hooks/useQueueActions';
@@ -18,7 +19,7 @@ import * as React from 'react';
 import { flushSync } from 'react-dom';
 import { AssistantContextBar } from './AssistantContextBar';
 import { AssistantDockFrame, AssistantSkeleton, AssistantViewTabs, LeadHeading, SuggestionsLayout } from './AssistantLayout';
-import { AssistantQueue, AssistantRailSummary, AssistantRoster, UpcomingPicks } from './AssistantRail';
+import { AssistantQueue, AssistantRoster, BeforeYourPickRail, PickStrip, UpcomingPicks, type BeforeYourPickData } from './AssistantRail';
 import { AssistantAnalysisPanel } from './AssistantAnalysisPanel';
 import { AssistantPool, AssistantSearch, type PositionFilter } from './AssistantPool';
 import { collectRecommendations } from './assistant-pool';
@@ -33,8 +34,13 @@ import { RosterNeeds } from './RosterNeeds';
 import {
   getAlertSignals,
   getAssistantDraftMode,
+  getJustPicked,
+  getPickTiles,
   getPickWindow,
-  getUpcomingTeamPicks,
+  needTakeaway,
+  openStarterSlots,
+  picksUntilTurn,
+  teamNamesFrom,
 } from './assistant-context';
 import { useCollapsedPlayerCount } from './useAssistantLayout';
 
@@ -83,6 +89,10 @@ export function AssistantPage({
   const [dock, setDock] = useAssistantDock(initialLens === 'roster');
   const collapsedPlayerCount = useCollapsedPlayerCount();
   const decision = useDraftDecision();
+  const cardCount = useShownSuggestionCount(decision.overall.recommendations.length);
+  // "Show another option" is the Assistant's own: leaving the page takes the list back to four.
+  const resetShown = useSharedSuggestionActions()?.resetShown;
+  React.useEffect(() => resetShown, [resetShown]);
   const liveSync = useLiveDraftSync();
   const { players, seasonRangeById, expertRanksById } = usePlayerDataQuery();
   const { needs } = useTeamNeeds();
@@ -107,18 +117,38 @@ export function AssistantPage({
     [decision.byPosition, overall]
   );
 
-  const pickWindow = getPickWindow(currentPick, config.totalTeams, config.totalRounds, config.myPickPosition, config.draftType);
+  const keeperPickNumbers = useDraftView((view) => view.keeperPickNumbers);
+  const pickWindow = getPickWindow(currentPick, config.totalTeams, config.totalRounds, config.myPickPosition, config.draftType, keeperPickNumbers);
   const finalPick = pickWindow.nextPick === null;
-  const nextPickLabel = pickWindow.nextPick === null ? null : createSlotSequence({ type: config.draftType, teams: config.totalTeams, rounds: config.totalRounds }).label(pickWindow.nextPick);
-  const upcomingTeams = getUpcomingTeamPicks({
-    picks: pickWindow.picksBetween,
-    totalTeams: config.totalTeams,
-    draftType: config.draftType,
-    teamRosters,
-    rosterRequirements: config.rosterRequirements,
-    draftHistory,
-  });
+  const order = createSlotSequence({ type: config.draftType, teams: config.totalTeams, rounds: config.totalRounds });
+  const nextPickLabel = pickWindow.nextPick === null ? null : order.label(pickWindow.nextPick);
   const mode = getAssistantDraftMode(sessionMode, liveSync.synchronizationState);
+  // Every other team's pick before my next one, keeper slots skipped: the rail's tiles and the Why now demand count.
+  const tiles = getPickTiles({ window: pickWindow, totalTeams: config.totalTeams, totalRounds: config.totalRounds, draftType: config.draftType, teamRosters, rosterRequirements: config.rosterRequirements, draftHistory });
+  const rail = ((): BeforeYourPickData | null => {
+    // Draft complete: nothing is left to plan for.
+    if (currentPick > config.totalTeams * config.totalRounds) return null;
+    const myTeamIndex = config.myPickPosition - 1;
+    const names = teamNamesFrom(draftHistory);
+    const justPicked = getJustPicked(draftHistory, currentPick).map((pick) => ({
+      pickNumber: pick.pickNumber,
+      label: order.label(pick.pickNumber),
+      teamName: pick.teamIndex === myTeamIndex ? 'You' : names.get(pick.teamIndex) ?? `Team ${String(pick.teamIndex + 1)}`,
+      playerName: pick.playerName,
+      position: pick.position,
+    }));
+    return {
+      preview: mode === 'preview' || justPicked.length === 0,
+      tiles,
+      mine: pickWindow.nextPick === null ? null : {
+        label: order.label(pickWindow.nextPick),
+        picksAway: picksUntilTurn(pickWindow) ?? 0,
+        openSlots: openStarterSlots(teamRosters[myTeamIndex], config.rosterRequirements),
+      },
+      justPicked,
+      takeaway: pickWindow.nextPick === null ? null : needTakeaway(tiles),
+    };
+  })();
   const sync = {
     mode,
     provider: liveSync.connection?.provider ?? null,
@@ -264,6 +294,7 @@ export function AssistantPage({
   return (
     <AssistantDataProvider value={assistantData}>
     <main className="assistant-workspace rec-workspace" data-suggestion-keys="">
+      {view === 'suggestions' && rail ? <PickStrip rail={rail} /> : null}
       <DecisionHero
         view={overall}
         output={decision.output}
@@ -277,6 +308,8 @@ export function AssistantPage({
         needs={needs}
         roster={heroRoster}
         draft={{ mode, provider: liveSync.connection?.provider ?? null, nextPickLabel }}
+        cardCount={cardCount}
+        pickTiles={tiles}
         previewName={rosterSubject?.playerName}
         onCompare={openCompare}
       />
@@ -311,7 +344,7 @@ export function AssistantPage({
       ) : (
       <SuggestionsLayout
         main={(<>
-          <LeadHeading cardsShown={!deferredSearch} cardCount={Math.min(overall.recommendations.length, SUGGESTION_COUNT)}
+          <LeadHeading cardsShown={!deferredSearch} cardCount={cardCount}
             search={<AssistantSearch ref={searchRef} value={searchQuery} onChange={setSearchQuery} onArrowDown={focusFirstResult} />} />
 
           {/* A search replaces the four cards with its matches, directly under the search box; clearing it brings them back. */}
@@ -335,14 +368,7 @@ export function AssistantPage({
           />
         </>)}
         analysis={analysisSection}
-        summary={(
-          <AssistantRailSummary
-            nextPickLabel={nextPickLabel}
-            queueCount={queuedPlayerIds.length}
-            upcomingTeams={upcomingTeams}
-            onRevealQueue={revealQueue}
-          />
-        )}
+        summary={rail ? <BeforeYourPickRail rail={rail} queueCount={queuedPlayerIds.length} onRevealQueue={revealQueue} /> : null}
         dock={(
           <AssistantDockFrame dock={dock} onDockChange={setDock}>
             {dock === 'roster' ? (
@@ -364,11 +390,7 @@ export function AssistantPage({
                   onRemove={removePlayerFromQueue}
                   onSelect={handleSelectPlayer}
                 />
-                <UpcomingPicks
-                  teams={upcomingTeams}
-                  nextPickLabel={nextPickLabel}
-                  viewedPosition={subject.viewedPosition}
-                />
+                {rail ? <UpcomingPicks rail={rail} viewedPosition={subject.viewedPosition} /> : null}
                 <AssistantRoster
                   needs={needs}
                   rosterNames={rosterNames}

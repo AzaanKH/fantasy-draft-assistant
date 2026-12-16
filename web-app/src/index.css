@@ -195,21 +195,6 @@ textarea {
   background: color-mix(in oklab, var(--color-primary) 32%, transparent);
 }
 
-@keyframes draft-pick-highlight {
-  from { opacity: 0.22; }
-  to { opacity: 0; }
-}
-
-.draft-pick-confirmed::after {
-  position: absolute;
-  inset: 0;
-  background: white;
-  border-radius: inherit;
-  content: "";
-  pointer-events: none;
-  animation: draft-pick-highlight 200ms var(--motion-ease-out) both;
-}
-
 /* Reduced motion drops movement (translate, scale, rotate, layout) but keeps the fades and color changes that show what changed. */
 @media (prefers-reduced-motion: reduce) {
   *,

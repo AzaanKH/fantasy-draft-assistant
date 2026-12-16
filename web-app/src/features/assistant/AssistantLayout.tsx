@@ -11,7 +11,7 @@ import { SuggestionShortcutHint } from '@/features/draft-room/SuggestionShortcut
 import { formatNextTurn, getPickWindow, picksUntilTurn } from './assistant-context';
 import type { AssistantLens } from './assistant-navigation';
 import { useAssistantDock, type AssistantDock } from './assistant-dock-preference';
-import { AssistantRailSummary } from './AssistantRail';
+import { BeforeYourPickRail } from './AssistantRail';
 import { AnalysisPinProbe } from './AnalysisPinProbe';
 import './assistant.css';
 import './decision-hero.css';
@@ -227,8 +227,9 @@ export function HeroTopRow({
 }): React.ReactElement {
   const config = useDraftState((state) => state.config);
   const currentPick = useDraftView((view) => view.currentPick);
+  const keeperPickNumbers = useDraftView((view) => view.keeperPickNumbers);
   const order = createSlotSequence({ type: config.draftType, teams: config.totalTeams, rounds: config.totalRounds });
-  const pickWindow = getPickWindow(currentPick, config.totalTeams, config.totalRounds, config.myPickPosition, config.draftType);
+  const pickWindow = getPickWindow(currentPick, config.totalTeams, config.totalRounds, config.myPickPosition, config.draftType, keeperPickNumbers);
   const currentLabel = currentPick <= config.totalTeams * config.totalRounds ? order.label(currentPick) : null;
   const nextLabel = pickWindow.nextPick === null ? null : order.label(pickWindow.nextPick);
   const nextTurn = formatNextTurn(picksUntilTurn(pickWindow), nextLabel);
@@ -371,7 +372,7 @@ export function AssistantSkeleton({
           </>
         )}
         analysis={<AssistantAnalysisPlaceholder tab={toAnalysisTab(analysisTab)} />}
-        summary={<AssistantRailSummary nextPickLabel={undefined} queueCount={undefined} />}
+        summary={<BeforeYourPickRail rail={undefined} queueCount={undefined} />}
         dock={(
           <AssistantDockFrame dock={dock}>
             {dock === 'roster' ? <RosterNeedsPlaceholder /> : (
