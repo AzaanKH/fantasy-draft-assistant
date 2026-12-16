@@ -239,7 +239,17 @@
 /* Best-available rows, one line each: rank, player, chance at the next pick, Draft (or Record), Queue. */
 .rec-candidate-head, .rec-candidate { display: grid; grid-template-columns: 34px minmax(0, 1fr) 64px 76px 36px; align-items: center; gap: 8px; }
 .rec-candidate-head { padding: 0 6px 4px; color: var(--color-muted-foreground); font-size: var(--text-xs); }
-.rec-candidate-head > span:nth-child(3) { text-align: right; }
+.rec-candidate-head > span:nth-child(4) { text-align: right; }
+/* The range column needs 130px; narrower windows keep the four core columns. */
+.rec-range { display: none; }
+@media (min-width: 900px) {
+  .rec-candidate-head, .rec-candidate { grid-template-columns: 34px minmax(0, 1fr) 130px 64px 76px 36px; }
+  .rec-range { display: block; }
+}
+.rec-candidate[data-gone] { color: var(--color-muted-foreground); }
+.rec-pool-band { padding: 10px 6px 4px; font: 700 var(--text-base)/1 var(--font-display); text-transform: uppercase; }
+.rec-pool-band small, .rec-pool-cut { margin-left: 8px; color: var(--color-muted-foreground); font: 500 var(--text-xs) var(--font-sans); text-transform: none; }
+.rec-pool-cut { margin: 0; padding: 2px; border-top: 1px dashed; text-align: center; }
 .rec-candidate { min-height: var(--rec-row-min-height); padding: 4px 6px; border-top: 1px solid var(--color-border); border-radius: var(--radius-sm); }
 .rec-candidate-action { display: flex; justify-content: stretch; }
 .rec-candidate-action > button { width: 100%; }

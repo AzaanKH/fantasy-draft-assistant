@@ -14,9 +14,12 @@ import { useAssistantData } from './AssistantDataContext';
 import { useDraftPlayerAction } from '@/hooks/useDraftPlayerAction';
 import { getNextPickAvailability, type NextPickAvailability } from '@/lib/next-pick-availability';
 import { useIdsInViewport } from '@/lib/use-in-viewport';
+import { rangeScale } from '@/lib/season-range';
 import { usePickFailureReporter, usePickLock } from '@/workspace/pick-in-flight';
 import { getPositionRecommendations } from './assistant-position-rankings';
-import { searchAvailablePlayers, sortPoolEntries, toPoolEntry, type PoolEntry } from './assistant-pool';
+import {
+  isLikelyGone, likelyGoneDivider, poolTierBands, searchAvailablePlayers, sortPoolEntries, toPoolEntry, type PoolEntry,
+} from './assistant-pool';
 import { AssistantRecommendationRow, CandidateRowHeader, type PoolRowAction } from './AssistantRecommendationRow';
 
 export type PositionFilter = 'ALL' | Position;
@@ -77,7 +80,7 @@ export function AssistantPool({
   const { highlightedPlayerIds, label: selectionLabel } = selection;
   const {
     overall, byPosition, recommendationById, playerById, available, availabilityById, finalPick, needs,
-    rosterSize, totalRounds, mode, nextPickLabel, onQueue,
+    rosterSize, totalRounds, mode, nextPickLabel, onQueue, seasonRangeById,
   } = useAssistantData();
   const [showAll, setShowAll] = React.useState(false);
   const listRef = React.useRef<HTMLDivElement>(null);
@@ -101,11 +104,21 @@ export function AssistantPool({
   const shown = showAll ? listed : listed.slice(0, collapsedCount * 2);
   const hiddenCount = listed.length - shown.length;
 
-  // One availability object per player, so a row's props only change when its own figure does.
-  const rowAvailability = React.useMemo(() => new Map(shown.map((entry): [string, NextPickAvailability] => [
+  // One availability object per player, so a row's props only change when its own figure does. Every listed row,
+  // shown or not, so the "likely gone" line is only drawn where the whole list backs it.
+  const rowAvailability = React.useMemo(() => new Map(listed.map((entry): [string, NextPickAvailability] => [
     entry.playerId,
     finalPick ? NO_NEXT_PICK : entry.recommendation?.diagnostics ? getNextPickAvailability(entry.recommendation.diagnostics) : availabilityById.get(entry.playerId) ?? UNESTIMATED,
-  ])), [availabilityById, finalPick, shown]);
+  ])), [availabilityById, finalPick, listed]);
+  const divider = React.useMemo(() => likelyGoneDivider([...rowAvailability.values()]), [rowAvailability]);
+  // Tiers are per position: bands only when the list is one position's, never across a search.
+  const bands = React.useMemo(() => position && !deferredQuery ? poolTierBands(listed, available, position) : null, [available, deferredQuery, listed, position]);
+  // One scale for the visible rows, so their bars compare.
+  const rowRange = React.useMemo(() => {
+    const ranges = shown.flatMap((entry) => { const range = seasonRangeById.get(entry.playerId); return range ? [[entry.playerId, range] as const] : []; });
+    const scale = rangeScale(ranges.map(([, range]) => range));
+    return new Map(scale ? ranges.map(([id, range]) => [id, { range, scale }] as const) : []);
+  }, [seasonRangeById, shown]);
 
   const shownIds = React.useMemo(() => shown.map((entry) => entry.playerId), [shown]);
   const draft = useDraftPlayerAction('external');
@@ -185,20 +198,33 @@ export function AssistantPool({
       {shown.length > 0 ? (
         <div ref={listRef} className="rec-pool-list" onKeyDown={onListKeyDown}>
           <CandidateRowHeader nextPickLabel={finalPick ? null : nextPickLabel} />
-          {shown.map((entry) => (
-            <AssistantRecommendationRow
-              key={entry.playerId}
-              entry={entry}
-              availability={rowAvailability.get(entry.playerId) ?? UNESTIMATED}
-              isSelected={highlightedPlayerIds.has(entry.playerId)}
-              selectionLabel={selectionLabel}
-              action={rowAction(entry)}
-              status={draftStatus?.playerId === entry.playerId ? draftStatus : undefined}
-              pickInFlight={pickInFlight}
-              onSelect={onSelect}
-              onAction={onAction}
-            />
-          ))}
+          {shown.map((entry, index) => {
+            const band = bands?.get(entry.playerId);
+            const availability = rowAvailability.get(entry.playerId) ?? UNESTIMATED;
+            return (
+              <React.Fragment key={entry.playerId}>
+                {index === divider ? <div className="rec-pool-cut"><span aria-hidden="true">↑ </span>Likely gone before {nextPickLabel ?? 'your pick'}</div> : null}
+                {band ? (
+                  <h3 className="rec-pool-band">
+                    Tier {String(band.tier)}<small>{String(band.left)} left{band.drop ? ` · next tier is ${String(band.drop)} pts lower` : ''}</small>
+                  </h3>
+                ) : null}
+                <AssistantRecommendationRow
+                  entry={entry}
+                  availability={availability}
+                  gone={isLikelyGone(availability)}
+                  range={rowRange.get(entry.playerId)}
+                  isSelected={highlightedPlayerIds.has(entry.playerId)}
+                  selectionLabel={selectionLabel}
+                  action={rowAction(entry)}
+                  status={draftStatus?.playerId === entry.playerId ? draftStatus : undefined}
+                  pickInFlight={pickInFlight}
+                  onSelect={onSelect}
+                  onAction={onAction}
+                />
+              </React.Fragment>
+            );
+          })}
         </div>
       ) : (
         <div role="status" className="rec-empty">

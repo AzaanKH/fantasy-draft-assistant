@@ -1,5 +1,7 @@
-import { DECISION_LENS_LABELS } from '@fantasy-draft/shared/draft';
+import { DECISION_LENS_LABELS, type SeasonRange } from '@fantasy-draft/shared/draft';
 import { PositionTag } from '@/components/PositionTag';
+import { RangeBar } from '@/components/RangeBar';
+import type { RangeScale } from '@/lib/season-range';
 import { Button } from '@/components/ui/button';
 import { describeMissingAvailability, formatAvailabilityPercent, type NextPickAvailability } from '@/lib/next-pick-availability';
 import { Check, Plus } from 'lucide-react';
@@ -25,6 +27,7 @@ export function CandidateRowHeader({ nextPickLabel }: { readonly nextPickLabel: 
     <div className="rec-candidate-head" aria-hidden="true">
       <span title="Overall rank for this pick">Rank</span>
       <span>Player</span>
+      <span className="rec-range">Range</span>
       <span title={nextPickLabel ? `Chance he's still there at ${nextPickLabel}` : 'No later pick'}>{nextPickLabel ? `At ${nextPickLabel}` : 'Next pick'}</span>
       <span />
       <span />
@@ -40,6 +43,8 @@ export function CandidateRowHeader({ nextPickLabel }: { readonly nextPickLabel: 
 export const AssistantRecommendationRow = React.memo(function AssistantRecommendationRow({
   entry,
   availability,
+  gone = false,
+  range,
   isSelected,
   selectionLabel = 'Viewing',
   action,
@@ -50,6 +55,10 @@ export const AssistantRecommendationRow = React.memo(function AssistantRecommend
 }: {
   readonly entry: PoolEntry;
   readonly availability: NextPickAvailability;
+  /** Likely gone before the next pick: the row is dimmed. */
+  readonly gone?: boolean;
+  /** The season range on the list's shared scale; the cell stays empty without one (K, DEF, no usable bounds). */
+  readonly range?: { readonly range: SeasonRange; readonly scale: RangeScale } | undefined;
   readonly isSelected: boolean;
   readonly selectionLabel?: 'Viewing' | 'Comparing';
   readonly action: PoolRowAction;
@@ -74,7 +83,7 @@ export const AssistantRecommendationRow = React.memo(function AssistantRecommend
   const errorId = `pool-${entry.playerId}-error`;
   return (
     <div data-player-row="" data-pool-player={entry.playerId}>
-      <div className={isSelected ? 'rec-candidate rec-candidate-selected' : 'rec-candidate'}>
+      <div className={isSelected ? 'rec-candidate rec-candidate-selected' : 'rec-candidate'} data-gone={gone || undefined}>
         <span className="rec-candidate-rank" title={rankLabel}>
           <span aria-hidden="true">{entry.modelRank === undefined ? '—' : String(entry.modelRank)}</span>
           <span className="sr-only">{rankLabel}</span>
@@ -100,6 +109,7 @@ export const AssistantRecommendationRow = React.memo(function AssistantRecommend
             {alert ? <span className="rec-alert">{alert}</span> : null}
           </span>
         </button>
+        <span className="rec-range">{range ? <RangeBar range={range.range} scale={range.scale} mini /> : null}</span>
         <span className="rec-candidate-value" title={missing ?? undefined}>
           {missing ? <span className="rec-unknown rec-unknown-label">{missing}</span> : formatAvailabilityPercent(availability)}
         </span>

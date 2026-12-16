@@ -1,5 +1,7 @@
 import type { Player, Position } from '@fantasy-draft/shared/league';
-import type { DraftDecisionView, PoolSort, Recommendation } from '@fantasy-draft/shared/draft';
+import { LIKELY_GONE_BELOW, type DraftDecisionView, type PoolSort, type Recommendation } from '@fantasy-draft/shared/draft';
+import type { NextPickAvailability } from '@/lib/next-pick-availability';
+import { tierDropPoints } from './assistant-tiers';
 
 /**
  * One row of the Assistant's player list. Every available player can be a row, not only the ones the model ranks:
@@ -72,7 +74,13 @@ function compareEntries(first: PoolEntry, second: PoolEntry): number {
   return byCatalog !== 0 ? byCatalog : first.playerName.localeCompare(second.playerName);
 }
 
-function tierOf(entry: PoolEntry): number {
+/** What a row's tier is read from: the model's diagnostics, else the catalog. */
+export interface TierSource {
+  readonly recommendation: Pick<Recommendation, 'diagnostics'> | undefined;
+  readonly player: Pick<Player, 'tier'> | undefined;
+}
+
+export function tierOf(entry: TierSource): number {
   return entry.recommendation?.diagnostics?.tier ?? entry.player?.tier ?? Number.POSITIVE_INFINITY;
 }
 
@@ -119,4 +127,54 @@ export function searchAvailablePlayers({
       };
     })
     .sort(compareEntries);
+}
+
+/** A tier band in a one-position list: the tier, its available players, and the points lost to the next tier left. */
+export interface PoolTierBand {
+  readonly tier: number;
+  readonly left: number;
+  /** Projected points from this tier's weakest player to the next tier's best; null when none is left or it is flat. */
+  readonly drop: number | null;
+}
+
+/**
+ * The bands for a list of one position, keyed by the first row of each: a band starts wherever a row's tier differs
+ * from the row above. Tiers are per position, so only a one-position list has bands. Counts and drops use every
+ * available player at the position, not just the rows listed.
+ */
+export function poolTierBands(
+  entries: readonly (TierSource & Pick<PoolEntry, 'playerId'>)[],
+  available: readonly Pick<Player, 'position' | 'tier' | 'projectedPoints'>[],
+  position: Position
+): ReadonlyMap<string, PoolTierBand> {
+  const pool = available.filter((player) => player.position === position && player.tier > 0);
+  const inTier = (tier: number): typeof pool => pool.filter((player) => player.tier === tier);
+  const bands = new Map<string, PoolTierBand>();
+  let previous: number | null = null;
+  for (const entry of entries) {
+    const tier = tierOf(entry);
+    if (tier !== previous && Number.isFinite(tier)) {
+      const next = pool.reduce<number | null>((best, player) => player.tier > tier && (best === null || player.tier < best) ? player.tier : best, null);
+      const drop = next === null ? null : tierDropPoints(inTier(tier), inTier(next));
+      bands.set(entry.playerId, { tier, left: inTier(tier).length, drop: drop ? drop : null });
+    }
+    previous = tier;
+  }
+  return bands;
+}
+
+/** The take-or-wait verdict's "likely gone": an estimate under LIKELY_GONE_BELOW. */
+export function isLikelyGone(availability: NextPickAvailability): boolean {
+  return availability.kind === 'estimate' && availability.probability < LIKELY_GONE_BELOW;
+}
+
+/**
+ * Where a "likely gone" line is literally true: the first row after a leading run of likely-gone rows, when every row
+ * from there on is estimated and not likely gone. Null when no row or every row is gone, a row has no estimate, or the
+ * gone rows are mixed in, so the list never draws a line it cannot back.
+ */
+export function likelyGoneDivider(availabilities: readonly NextPickAvailability[]): number | null {
+  const split = availabilities.findIndex((availability) => !isLikelyGone(availability));
+  if (split <= 0) return null;
+  return availabilities.slice(split).every((availability) => availability.kind === 'estimate' && !isLikelyGone(availability)) ? split : null;
 }
