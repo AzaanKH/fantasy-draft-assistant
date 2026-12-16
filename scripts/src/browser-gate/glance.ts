@@ -17,7 +17,7 @@ interface HeroFacts {
 
 interface GlanceFacts {
   readonly missing: readonly string[];
-  /** Teams whose needs the summary strip names. */
+  /** Other teams' picks the Before your pick rail shows before yours. */
   readonly teams: number;
 }
 
@@ -130,22 +130,19 @@ export async function checkAssistantGlance(browser: Browser, viewport: { readonl
         need('fallback name', analysis?.querySelector('[data-fallback] strong'), /\w/);
         need('fallback points', analysis?.querySelector('[data-fallback] .rec-muted'), /^[+−-]?\d+ pts/);
         need('roster fit', analysis?.querySelector('[data-roster-fit]'), /\w/);
-        // Who picks before you is in the strip, whole, with the roster-context note.
-        const needs = document.querySelector('[data-upcoming-needs]');
-        let teams = 0;
-        if (needs) {
-          const compact = needs.querySelector('[aria-hidden="true"]');
-          // The line itself is the clipping box: it must hold its whole text.
-          need('opponent needs', needs, /^Before you: (T\d|all \d+ teams)/);
-          need('roster-context note', document.querySelector('[data-upcoming-note]'), /not used in the % estimates/);
-          // "T6–8 all open" names three teams; "T7 RB·WR · T8 QB" two.
-          // The start of a draft says it in one sentence: "all 11 teams need every position".
-          const everyone = /all (\d+) teams/.exec(compact?.textContent ?? '')?.[1];
-          teams = everyone ? Number(everyone) : [...(compact?.textContent ?? '').matchAll(/T(\d+)(?:–(\d+))?/g)].reduce((sum, match) => sum + (match[2] ? Number(match[2]) - Number(match[1]) + 1 : 1), 0);
+        // Before your pick: the picks until yours, then your own with its distance, and the takeaway, whose title keeps
+        // the roster-context caveat (opponents' needs never feed the % estimates).
+        const rail = document.querySelector('[data-rail-summary]');
+        const teams = rail?.querySelectorAll('.rec-picks > .rec-pick:not([data-mine])').length ?? 0;
+        need('your pick tile', rail?.querySelector('.rec-pick[data-mine]'), /^\d+\.\d+(Your pick, )?In \d+$/);
+        const takeaway = rail?.querySelector('[data-takeaway]');
+        if (takeaway) {
+          need('takeaway', takeaway, /^(\d+ of \d+ need|All \d+ need)/);
+          if (!/not used in the % estimates/.test(takeaway.getAttribute('title') ?? '')) missing.push('takeaway lost its roster-context caveat');
         }
         return { missing, teams };
       }, SUGGESTION_CARDS);
-      assert(facts.teams >= 2, `${label}: the strip names the needs of ${String(facts.teams)} team(s); it must show at least 2`);
+      assert(facts.teams >= 2, `${label}: the rail shows ${String(facts.teams)} pick(s) before yours; it must show at least 2`);
       assert(facts.missing.length === 0, `${label}: not all visible together without scrolling: ${facts.missing.join('; ')}`);
       // "Next turn in N picks (R.PP)": the same count everywhere it is shown.
       const counts = new Set(hero.nextTurns.map((text) => /^Next turn in (\d+) picks? \(\d+\.\d+\)$/.exec(text)?.[1] ?? `unparsed "${text}"`));

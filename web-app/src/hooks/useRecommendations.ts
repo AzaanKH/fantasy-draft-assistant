@@ -79,6 +79,7 @@ export function useRecommendations(limit: number = 5, enabled: boolean = true): 
     (state) => state.mockSurvivalProbabilities
   );
   const isMyTurn = useDraftView((view) => view.isMyTurn);
+  const keeperPickNumbers = useDraftView((view) => view.keeperPickNumbers);
   const rosterSize = useMemo(
     () => POSITIONS.map(position => myRoster[position]).reduce(
       (total, playerIds) => total + playerIds.length,
@@ -112,6 +113,7 @@ export function useRecommendations(limit: number = 5, enabled: boolean = true): 
       totalTeams: config.totalTeams,
       totalRounds: config.totalRounds,
       draftType: config.draftType,
+      occupiedPickNumbers: keeperPickNumbers,
     });
     const availableIds = new Set(available.map(player => player.id));
     const leagueAdjusted = leagueAdjustedPool.filter(player => availableIds.has(player.id));
@@ -126,7 +128,7 @@ export function useRecommendations(limit: number = 5, enabled: boolean = true): 
             survivalModelSource: 'league-history' as const,
           };
     });
-  }, [enabled, players, available, timingEvidence.model, currentPick, config.myPickPosition, config.totalTeams, config.totalRounds, config.draftType, mockSurvivalProbabilities, sessionMode]);
+  }, [enabled, players, available, timingEvidence.model, currentPick, config.myPickPosition, config.totalTeams, config.totalRounds, config.draftType, keeperPickNumbers, mockSurvivalProbabilities, sessionMode]);
 
   const nextPickAvailabilityById = useMemo(
     () => new Map(availablePlayers.map((player) => [player.id, getNextPickAvailability(player)])),
