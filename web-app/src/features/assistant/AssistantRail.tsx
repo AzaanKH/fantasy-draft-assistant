@@ -133,7 +133,7 @@ export function UpcomingPicks({
         {tiles.map((tile) => (
           <li key={tile.pick}>
             <span className="rec-pick" data-clock={tile.onClock ? '' : undefined}>{tile.label}</span>
-            <span className="rec-upcoming-team">{tile.teamName}</span>
+            <span className="rec-upcoming-team" title={tile.teamName}>{tile.teamName}</span>
             <NeedTags slots={tile.openSlots} />
           </li>
         ))}
