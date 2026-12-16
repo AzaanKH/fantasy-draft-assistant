@@ -255,7 +255,7 @@ button,input,select {
   --position-def-ink: color-mix(in oklab, var(--color-position-def) 45%, var(--color-position-ink));
 }
 .draft-workspace .draft-pill-action { min-width: 56px; padding-inline: 8px; border-radius: var(--radius-sm); font-weight: 700; }
-@media (hover: hover) and (pointer: fine) { .draft-workspace .draft-pill-action:hover:not(:disabled) { background: var(--color-primary-hover); } }
+@media (hover: hover) and (pointer: fine) { .draft-workspace .draft-pill-action[data-variant=default]:hover:not(:disabled) { background: var(--color-primary-hover); } }
 .draft-workspace .draft-pill-action:disabled { opacity: .42; }
 
 .draft-dock { overflow: hidden; border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface); }
@@ -555,7 +555,7 @@ button,input,select {
 
 /* Turn banner. On the clock it takes the board's on-clock cell fill (night warning on night ink) in either
    theme and is the loudest element in the header; waiting is calm but readable. The ::after ring is the
-   board's turn-start pulse (useTurnStartPulse), animated with transform and opacity only. */
+   turn-start pulse (useTurnStartPulse), animated with transform and opacity only. */
 .draft-turn-banner { position: relative; display: inline-flex; min-width: 0; flex-shrink: 0; align-items: center; gap: 8px; height: 36px; padding: 0 12px; border-radius: var(--radius-sm); background: var(--color-surface-raised); color: var(--color-foreground); font-variant-numeric: tabular-nums; white-space: nowrap; transition: background-color var(--motion-duration-content) ease, color var(--motion-duration-content) ease; }
 .draft-turn-banner::after { position: absolute; inset: 0; border-radius: inherit; box-shadow: 0 0 0 2px color-mix(in srgb, var(--night-warning) 60%, transparent); opacity: 0; pointer-events: none; content: ""; }
 .draft-turn-banner-icon { width: 18px; height: 18px; flex-shrink: 0; }

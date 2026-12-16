@@ -34,7 +34,7 @@ afterEach(() => { act(() => { root.unmount(); }); container.remove(); vi.restore
 
 function availabilityCell(playerName: string): HTMLElement | undefined {
   const row = [...container.querySelectorAll<HTMLElement>('[data-player-row]')].find((candidate) => candidate.textContent.includes(playerName));
-  // Rank, Player, Proj..., Value, Available next pick, Queue: the availability cell is second from the end.
+  // Rank, Player, Proj..., Value, availability (At X.XX), Queue: the availability cell is second from the end.
   const cells = row ? [...row.querySelectorAll<HTMLElement>('[role="gridcell"]')] : [];
   return cells[cells.length - 2];
 }
