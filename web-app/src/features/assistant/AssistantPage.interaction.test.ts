@@ -936,6 +936,26 @@ describe('Assistant decision hero', () => {
     }
   });
 
+  it('starts Best available right after the four compare cards, even after "Show another option" added two', () => {
+    act(() => { draftStore.setState({ decisionLens: 'best-pick' }); });
+    try {
+      renderPage('mock');
+      const poolIds = (): (string | null)[] => [...container.querySelectorAll('.rec-pool-list [data-pool-player]')].map((row) => row.getAttribute('data-pool-player'));
+      click(button('Show another option'));
+      click(button('Show another option'));
+      // Six cards: the list starts after Receiver 6.
+      expect(poolIds()[0]).toBe('wr-7');
+      click(button('Compare top 4'));
+      expect(compareCards().map((card) => card.querySelector('h3')?.textContent)).toEqual(['Receiver 1', 'Receiver 2', 'Receiver 3', 'Receiver 4']);
+      // Compare shows four, not the six option cards: Receivers 5 and 6 head the list instead of dropping off the page.
+      expect(poolIds().slice(0, 3)).toEqual(['wr-5', 'wr-6', 'wr-7']);
+      click(button('Close'));
+      expect(poolIds()[0]).toBe('wr-7');
+    } finally {
+      act(() => { draftStore.setState({ decisionLens: 'ranked-fit' }); });
+    }
+  });
+
   it('drafts in Sleeper, not in the compare cards: every card Queues, as the call does', () => {
     act(() => { draftStore.setState({ decisionLens: 'best-pick' }); });
     try {
