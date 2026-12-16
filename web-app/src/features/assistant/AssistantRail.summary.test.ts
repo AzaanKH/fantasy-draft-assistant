@@ -28,8 +28,8 @@ describe('the Before your pick rail', () => {
     expect(html.match(/class="rec-pick"/g) ?? []).toHaveLength(4);
     expect(html).toMatch(/class="rec-pick" data-clock=""[^>]*><b>1\.06<\/b>/);
     expect(html).toMatch(/data-mine=""[^>]*><b>1\.09<\/b><span><span class="sr-only">Your pick, <\/span>In 3/);
-    expect(html).toContain('title="Context only; not used in the % estimates."');
-    expect(html).toContain('3 of 3 need a TE');
+    expect(html).toContain('data-takeaway="" title="Context only; not used in the % estimates."><b>3 of 3</b> need a TE');
+    expect(html).not.toContain('rec-attention');
     expect(html).toContain('Queue (2) &amp; roster');
   });
 
@@ -51,7 +51,7 @@ describe('the Before your pick rail', () => {
     expect(html).not.toContain('rec-picks');
     expect(html).not.toContain('data-just-picked');
     expect(html).toContain('Your first pick: 1.09');
-    expect(renderRail(rail({ preview: true }))).toContain('3 of 3 need a TE');
+    expect(renderRail(rail({ preview: true }))).toContain('<b>3 of 3</b> need a TE');
   });
 
   it('shows no timing text and no tiles after your final pick', () => {
@@ -74,7 +74,7 @@ describe('the phone strip', () => {
     expect(html.match(/class="rec-pick"/g) ?? []).toHaveLength(4);
     expect(html).toContain('+6');
     expect(html).toContain('data-mine');
-    expect(html).toContain('3 of 3 need a TE');
+    expect(html).toContain('<b>3 of 3</b> need a TE');
   });
 
   it('is not shown after your final pick', () => {
