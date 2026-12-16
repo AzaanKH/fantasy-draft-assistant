@@ -1,14 +1,16 @@
-import { DECISION_LENS_LABELS, type DecisionLens, type DraftDecisionOutput, type DraftDecisionView, type PositionNeed } from '@fantasy-draft/shared/draft';
+import { DECISION_LENS_LABELS, type DecisionLens, type DraftDecisionOutput, type DraftDecisionView, type PositionNeed, type SeasonRange } from '@fantasy-draft/shared/draft';
 import type { Player, Position, RosterRequirements } from '@fantasy-draft/shared/league';
 import type { DraftProvider } from '@fantasy-draft/shared/sync';
 import { ArrowLeftRight, GitCompareArrows } from 'lucide-react';
 import * as React from 'react';
 import { FADE_KEYFRAMES, MOTION_MS, useChangeAnimation, usePrefersReducedMotion } from '@/components/motion';
 import { PlayerHeadshot } from '@/components/PlayerHeadshot';
+import { RangeBar } from '@/components/RangeBar';
 import { DraftIcon } from '@/components/DraftIcon';
 import { Button } from '@/components/ui/button';
 import { SUGGESTION_COUNT } from '@/features/draft-room/DraftSuggestions';
 import { getNextPickAvailability, type NextPickAvailability } from '@/lib/next-pick-availability';
+import { expertRankText, positionRangeScale, type ExpertRanks, type RangeScale } from '@/lib/season-range';
 import type { AssistantDraftMode } from './assistant-context';
 import { HeroTopRow } from './AssistantLayout';
 import { getDisagreeingLens, getHeroReason, getHeroStats, getSkipRow, getSkipRowLabel, shortPlayerName } from './decision-hero';
@@ -34,6 +36,8 @@ export function DecisionHero({
   byPosition,
   availabilityById,
   playerById,
+  seasonRangeById,
+  expertRanksById,
   needs,
   roster,
   draft,
@@ -50,6 +54,9 @@ export function DecisionHero({
   readonly byPosition: Readonly<Record<Position, DraftDecisionView>>;
   readonly availabilityById: ReadonlyMap<string, NextPickAvailability>;
   readonly playerById: ReadonlyMap<string, Player>;
+  /** The model's usable season ranges (usePlayerData), drawn on the call's position scale. */
+  readonly seasonRangeById: ReadonlyMap<string, SeasonRange>;
+  readonly expertRanksById: ReadonlyMap<string, ExpertRanks>;
   /** The team's needs by position: a roster-fit reason must name a slot the pick can fill. */
   readonly needs: readonly PositionNeed[];
   /** My drafted players and the league's lineup: the call's starter gain, and the names its short labels must not echo. */
@@ -61,6 +68,12 @@ export function DecisionHero({
   readonly onCompare: (playerId: string, origin: HTMLElement) => void;
 }): React.ReactElement {
   const hero = view.preferred;
+  const heroId = hero?.playerId;
+  const heroPosition = hero?.position;
+  const scale = React.useMemo(
+    () => heroId && heroPosition ? positionRangeScale({ id: heroId, position: heroPosition }, seasonRangeById, playerById) : null,
+    [heroId, heroPosition, playerById, seasonRangeById]
+  );
   const sectionRef = React.useRef<HTMLElement>(null);
   const swapRef = React.useRef<HTMLDivElement>(null);
   const reducedMotion = usePrefersReducedMotion();
@@ -85,6 +98,9 @@ export function DecisionHero({
             byPosition={byPosition}
             availabilityById={availabilityById}
             player={playerById.get(hero.playerId)}
+            range={seasonRangeById.get(hero.playerId)}
+            experts={expertRanksById.get(hero.playerId)}
+            scale={scale}
             need={needs.find((item) => item.position === hero.position)}
             roster={roster}
             draft={draft}
@@ -97,7 +113,7 @@ export function DecisionHero({
   );
 }
 
-function HeroCall({ view, output, lens, onLensChange, byPosition, availabilityById, player, need, roster, draft, previewName, onCompare }: {
+function HeroCall({ view, output, lens, onLensChange, byPosition, availabilityById, player, range, experts, scale, need, roster, draft, previewName, onCompare }: {
   readonly view: DraftDecisionView;
   readonly output: HeroOutput;
   readonly lens: DecisionLens;
@@ -105,6 +121,9 @@ function HeroCall({ view, output, lens, onLensChange, byPosition, availabilityBy
   readonly byPosition: Readonly<Record<Position, DraftDecisionView>>;
   readonly availabilityById: ReadonlyMap<string, NextPickAvailability>;
   readonly player: Player | undefined;
+  readonly range: SeasonRange | undefined;
+  readonly experts: ExpertRanks | undefined;
+  readonly scale: RangeScale | null;
   readonly need: PositionNeed | undefined;
   readonly roster: { readonly players: readonly Player[]; readonly requirements: RosterRequirements };
   readonly draft: { readonly mode: AssistantDraftMode; readonly provider: DraftProvider | null; readonly nextPickLabel: string | null };
@@ -165,6 +184,8 @@ function HeroCall({ view, output, lens, onLensChange, byPosition, availabilityBy
           )}
         </div>
       </div>
+      {/* Under the call, after its "Why now" line: the season range and the experts' ranks. */}
+      <SeasonRangeRow range={range} scale={scale} experts={expertRankText(experts)} />
       {stats.length > 0 || skip ? (
         <div className="call-foot">
           {stats.length > 0 ? (
@@ -198,5 +219,23 @@ function HeroCall({ view, output, lens, onLensChange, byPosition, availabilityBy
         </div>
       ) : null}
     </>
+  );
+}
+
+/** One row under the call: the model's season range on the position's scale, and the experts' average and span. */
+function SeasonRangeRow({ range, scale, experts }: {
+  readonly range: SeasonRange | undefined;
+  readonly scale: RangeScale | null;
+  readonly experts: ReturnType<typeof expertRankText>;
+}): React.ReactElement | null {
+  const bar = range && scale ? <RangeBar range={range} scale={scale} /> : null;
+  if (!bar && !experts) return null;
+  return (
+    <div className="call-range">
+      {bar ? <><span>Season range</span>{bar}</> : null}
+      {experts ? (
+        <p><strong>Experts avg {experts.average}</strong>{experts.span ? <> · {experts.span}</> : null}</p>
+      ) : null}
+    </div>
   );
 }

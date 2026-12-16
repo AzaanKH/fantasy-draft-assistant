@@ -108,7 +108,7 @@ vi.mock('@/features/draft-room/LiveDraftSyncProvider', () => ({
     viewState: { lastSyncAgeMs: 1000 },
   }),
 }));
-vi.mock('@/hooks/usePlayerData', () => ({ usePlayerDataQuery: () => ({ players }) }));
+vi.mock('@/hooks/usePlayerData', () => ({ usePlayerDataQuery: () => ({ players, seasonRangeById: new Map(), expertRanksById: new Map() }) }));
 vi.mock('@/hooks/useTeamNeeds', () => ({ useTeamNeeds: () => ({ needs }) }));
 vi.mock('@/hooks/useDraftPlayerAction', () => ({
   useDraftPlayerAction: () => ({ canDraft: mocks.canDraft, canDraftPlayer: () => mocks.canDraft, isMyTurn: true, draftPlayer: mocks.draftPlayer, pickInFlight: mocks.pickInFlight }),

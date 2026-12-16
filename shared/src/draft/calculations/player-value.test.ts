@@ -7,6 +7,7 @@ import { clampName, MAX_PLAYER_NAME_LENGTH } from '../../limits.js';
 import {
   filterDrafted,
   mergePlayerData,
+  seasonRangesById,
   type SleeperADPPlayer,
 } from './player-value.js';
 
@@ -397,6 +398,27 @@ describe('mergePlayerData', () => {
     expect(players[0]?.marketAdp).toBe(42.5);
     expect(players[0]?.marketRank).toBe(42.5);
     expect(players[0]?.valueScore).toBe(22.5);
+  });
+});
+
+describe('seasonRangesById', () => {
+  const prediction = { playerId: '123', name: 'Test Player', position: 'WR' as const, team: 'DET' as const, projectedPoints: 270, source: 'model' as const };
+  const [player] = mergePlayerData([createEcrPlayer({ fantasyProsId: 'fp-1' })], [], [], [createSleeperPlayer()], teamEnvironment,
+    { identities: [{ canonicalId: 'canon-1', fantasyProsId: 'fp-1', sleeperId: '123', name: 'Test Player', position: 'WR', team: 'DET', aliases: [] }] });
+
+  it('joins the model range through the identity\'s Sleeper ID, with the league-scored projection as the median', () => {
+    expect(player?.id).toBe('canon-1');
+    const ranges = seasonRangesById(player ? [player] : [],
+      [{ ...prediction, customProjectedPoints: 284, floorProjectedPoints: 259, ceilingProjectedPoints: 313 }],
+      [{ canonicalId: 'canon-1', sleeperId: '123', name: 'Test Player', position: 'WR', team: 'DET', aliases: [] }]);
+    expect(ranges.get('canon-1')).toEqual({ floor: 259, projection: 284, ceiling: 313 });
+  });
+
+  it('falls back to name and team, and skips a prediction without both ends', () => {
+    const players = player ? [player] : [];
+    const byName = seasonRangesById(players, [{ ...prediction, playerId: 'other', floorProjectedPoints: 200, ceilingProjectedPoints: 300 }]);
+    expect(byName.get('canon-1')).toEqual({ floor: 200, projection: 270, ceiling: 300 });
+    expect(seasonRangesById(players, [{ ...prediction, floorProjectedPoints: 200 }]).size).toBe(0);
   });
 });
 

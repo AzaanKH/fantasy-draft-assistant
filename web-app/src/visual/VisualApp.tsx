@@ -219,6 +219,9 @@ const VISUAL_DATA_FRESHNESS = [
 export const VISUAL_PLAYER_DATA: PlayerDataQueryResult = {
   players: [...VISUAL_PLAYERS],
   shadowPlayers: [],
+  seasonRangeById: new Map(VISUAL_PLAYERS.map((player, index) => [player.id,
+    { floor: player.projectedPoints - 28 - index * 2, projection: player.projectedPoints, ceiling: player.projectedPoints + 34 + index }])),
+  expertRanksById: new Map(VISUAL_PLAYERS.map((player, index) => [player.id, { best: 38 + index, worst: 61 + index * 2, average: 47.4 + index }])),
   sportsbookSnapshot: undefined,
   isLoading: false,
   isReadinessPending: false,

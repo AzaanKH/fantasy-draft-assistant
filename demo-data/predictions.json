@@ -1,6 +1,7 @@
 {
   "generatedAt": "2026-10-08T06:59:14.067Z",
   "modelVersion": "position-ridge-v4-nested-selection-2021-2025-fantasypros-free",
+  "season": 2026,
   "sources": {
     "nflverse": [
       "historical NFL player stats",

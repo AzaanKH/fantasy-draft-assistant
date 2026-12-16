@@ -1,6 +1,7 @@
 import * as React from 'react';
 import type { Player, Position } from '@fantasy-draft/shared/league';
-import type { DraftDecisionView, PositionNeed, Recommendation } from '@fantasy-draft/shared/draft';
+import type { DraftDecisionView, PositionNeed, Recommendation, SeasonRange } from '@fantasy-draft/shared/draft';
+import type { ExpertRanks } from '@/lib/season-range';
 import type { NextPickAvailability } from '@/lib/next-pick-availability';
 import type { AssistantDraftMode } from './assistant-context';
 
@@ -13,6 +14,10 @@ export interface AssistantData {
   /** Every catalog player, drafted or not (tiers can show drafted players). */
   readonly players: readonly Player[];
   readonly playerById: ReadonlyMap<string, Player>;
+  /** The model's usable season ranges by player (no K, DEF or placeholder bounds); draw them with RangeBar. */
+  readonly seasonRangeById: ReadonlyMap<string, SeasonRange>;
+  /** The experts' best, worst and average rank by player; show them with expertRankText. */
+  readonly expertRanksById: ReadonlyMap<string, ExpertRanks>;
   /** Every available player: the draft room pool's catalog. */
   readonly available: readonly Player[];
   readonly draftedPlayerIds: ReadonlySet<string>;

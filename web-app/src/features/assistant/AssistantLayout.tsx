@@ -266,6 +266,7 @@ function DecisionHeroPlaceholder({ lens }: { readonly lens: DecisionLens }): Rea
           <SkeletonBlock className="h-10 w-full" />
         </div>
       </div>
+      <div className="call-range" aria-hidden="true"><SkeletonText className="w-80" /></div>
       <div className="call-foot" aria-hidden="true">
         <div className="call-stats">
           {Array.from({ length: 3 }, (_, index) => (

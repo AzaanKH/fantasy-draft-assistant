@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, type ComponentProps } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_ROSTER_REQUIREMENTS, POSITIONS, type Player, type Position } from '@fantasy-draft/shared/league';
 import type { DraftDecisionView, Recommendation } from '@fantasy-draft/shared/draft';
 import { asProbability, asRank, asVor } from '@fantasy-draft/shared/units';
@@ -57,6 +57,8 @@ function heroProps(leader: Player): ComponentProps<typeof DecisionHero> {
     byPosition: Object.fromEntries(POSITIONS.map((position) => [position, position === 'WR' ? view : empty])) as Record<Position, DraftDecisionView>,
     availabilityById: new Map(),
     playerById,
+    seasonRangeById: new Map(),
+    expertRanksById: new Map(),
     needs: [],
     roster: { players: [], requirements: DEFAULT_ROSTER_REQUIREMENTS },
     draft: { mode: 'mock', provider: null, nextPickLabel: '2.12' },
@@ -151,4 +153,30 @@ it('never takes focus back from where the user moved it while waiting for the tu
   } finally {
     elsewhere.remove();
   }
+});
+
+describe('season range row', () => {
+  const leader = players[0] as Player;
+  type Props = ComponentProps<typeof DecisionHero>;
+  function renderRow(seasonRangeById: Props['seasonRangeById'], experts?: { best: number; worst: number; average: number }): HTMLElement | null {
+    const expertRanksById = new Map(experts ? [[leader.id, experts]] : []);
+    act(() => { root.render(<DecisionHero {...heroProps(leader)} seasonRangeById={seasonRangeById} expertRanksById={expertRanksById} />); });
+    return container.querySelector('.call-range');
+  }
+
+  it('writes the range and the experts\' average and span as text, with no agreement tag', () => {
+    const row = renderRow(new Map([[leader.id, { floor: 259, projection: 284, ceiling: 313 }]]), { best: 11, worst: 57, average: 16.4 });
+    expect(row?.textContent).toBe('Season rangeFloor 259Proj 284Ceiling 313Experts avg #16 · #11–#57');
+    expect(row?.textContent).not.toMatch(/Agree|Split/);
+    // The bar repeats the text, so only the values are read out.
+    expect(row?.querySelector('.range-track')?.getAttribute('aria-hidden')).toBe('true');
+  });
+
+  it('keeps the experts alone without a range, and drops a span whose ends are equal', () => {
+    expect(renderRow(new Map(), { best: 31, worst: 31, average: 31 })?.textContent).toBe('Experts avg #31');
+  });
+
+  it('hides the row with neither half', () => {
+    expect(renderRow(new Map())).toBeNull();
+  });
 });

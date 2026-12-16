@@ -7,6 +7,8 @@ export function createAssistantTestData(overrides: Partial<AssistantData> & Pick
   const nextPickLabel = overrides.nextPickLabel === undefined ? '2.08' : overrides.nextPickLabel;
   return {
     playerById: new Map(overrides.players.map((player) => [player.id, player])),
+    seasonRangeById: new Map(),
+    expertRanksById: new Map(),
     available: overrides.players,
     draftedPlayerIds: new Set<string>(),
     draftedPickLabels: new Map(),
