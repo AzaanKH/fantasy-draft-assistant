@@ -10,6 +10,7 @@ import {
   getPickWindow,
   picksUntilTurn,
   getUpcomingTeamPicks,
+  withoutKeeperPicks,
 } from './assistant-context';
 
 const emptyRoster = (): Record<Position, string[]> => ({ QB: [], RB: [], WR: [], TE: [], K: [], DEF: [] });
@@ -60,6 +61,14 @@ describe('getUpcomingTeamPicks', () => {
     ]);
     expect(teams[0]?.openStarters).toEqual(['WR', 'TE']);
     expect(countTeamsNeeding(teams, 'RB')).toBe(3);
+  });
+});
+
+describe('withoutKeeperPicks', () => {
+  it('drops future keeper slots, which their teams never pick from', () => {
+    // Snake, 12 teams: the third team's round-2 slot is pick 22 (2.10).
+    expect(withoutKeeperPicks([20, 21, 22, 23], [{ teamIndex: 2, round: 2 }], 12, 'snake')).toEqual([20, 21, 23]);
+    expect(withoutKeeperPicks([20, 21], [], 12, 'snake')).toEqual([20, 21]);
   });
 });
 

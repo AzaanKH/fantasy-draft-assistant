@@ -8,12 +8,14 @@ import { PlayerHeadshot } from '@/components/PlayerHeadshot';
 import { DraftIcon } from '@/components/DraftIcon';
 import { Button } from '@/components/ui/button';
 import { SUGGESTION_COUNT } from '@/features/draft-room/DraftSuggestions';
+import { getRecommendationVerdict } from '@/features/draft-room/suggestion-reasons';
 import { getNextPickAvailability, type NextPickAvailability } from '@/lib/next-pick-availability';
-import type { AssistantDraftMode } from './assistant-context';
+import { countTeamsNeeding, type AssistantDraftMode, type UpcomingTeamPicks } from './assistant-context';
 import { HeroTopRow } from './AssistantLayout';
 import { getDisagreeingLens, getHeroReason, getHeroStats, getSkipRow, getSkipRowLabel, shortPlayerName } from './decision-hero';
 import { previewCandidate, startsInLineup, visiblePlayerNames } from './roster-needs';
 import { ViewedPlayerAction } from './ViewedPlayerAction';
+import { getWhyNow, WHY_NOW_CAVEAT } from './why-now';
 import './decision-hero.css';
 
 type HeroOutput = Pick<DraftDecisionOutput, 'rankedFit' | 'bestPick' | 'bestPlayer' | 'decisionDivergenceFactor'>;
@@ -37,6 +39,7 @@ export function DecisionHero({
   needs,
   roster,
   draft,
+  teamsBefore,
   previewName,
   onCompare,
 }: {
@@ -55,6 +58,8 @@ export function DecisionHero({
   /** My drafted players and the league's lineup: the call's starter gain, and the names its short labels must not echo. */
   readonly roster: { readonly players: readonly Player[]; readonly requirements: RosterRequirements };
   readonly draft: { readonly mode: AssistantDraftMode; readonly provider: DraftProvider | null; readonly nextPickLabel: string | null };
+  /** The teams picking before my next pick (keeper slots left out): the "Why now" sentence's demand fact. */
+  readonly teamsBefore: readonly UpcomingTeamPicks[];
   /** The player Roster needs previews: on screen too, so the call's short name must not echo his. */
   readonly previewName?: string;
   /** Opens Compare on the call, when every lens agrees. */
@@ -88,6 +93,7 @@ export function DecisionHero({
             need={needs.find((item) => item.position === hero.position)}
             roster={roster}
             draft={draft}
+            teamsBefore={teamsBefore}
             previewName={previewName}
             onCompare={onCompare}
           />
@@ -97,7 +103,7 @@ export function DecisionHero({
   );
 }
 
-function HeroCall({ view, output, lens, onLensChange, byPosition, availabilityById, player, need, roster, draft, previewName, onCompare }: {
+function HeroCall({ view, output, lens, onLensChange, byPosition, availabilityById, player, need, roster, draft, teamsBefore, previewName, onCompare }: {
   readonly view: DraftDecisionView;
   readonly output: HeroOutput;
   readonly lens: DecisionLens;
@@ -108,6 +114,7 @@ function HeroCall({ view, output, lens, onLensChange, byPosition, availabilityBy
   readonly need: PositionNeed | undefined;
   readonly roster: { readonly players: readonly Player[]; readonly requirements: RosterRequirements };
   readonly draft: { readonly mode: AssistantDraftMode; readonly provider: DraftProvider | null; readonly nextPickLabel: string | null };
+  readonly teamsBefore: readonly UpcomingTeamPicks[];
   readonly previewName: string | undefined;
   readonly onCompare: (playerId: string, origin: HTMLElement) => void;
 }): React.ReactElement | null {
@@ -126,6 +133,16 @@ function HeroCall({ view, output, lens, onLensChange, byPosition, availabilityBy
   const skip = getSkipRow({ hero, ranked: view.recommendations, byPosition: positionOrder, availabilityById });
   const skipAt = availability.kind === 'estimate' ? availability.pickLabel ?? draft.nextPickLabel : draft.nextPickLabel;
   const other = getDisagreeingLens(output, lens);
+  const tierSupply = hero.decisionFactors?.tierSupply;
+  // Nothing urgent to argue when the verdict beside it says "Can wait"; the tier only when no stat or reason states it.
+  const whyNow = getRecommendationVerdict(hero)?.kind === 'can-wait' ? null : getWhyNow({
+    position: hero.position,
+    nextPickLabel: draft.nextPickLabel,
+    teams: teamsBefore.length > 0 ? { total: teamsBefore.length, needing: countTeamsNeeding(teamsBefore, hero.position) } : undefined,
+    tier: tierSupply && !stats.some((stat) => stat.key === 'tier') && !reason.includes('Tier')
+      ? { tier: tierSupply.currentTier, remaining: tierSupply.remainingInTier }
+      : undefined,
+  });
   // Names on screen beside the call: the cards, Roster needs' candidates and preview, the other lens's pick, the skip
   // row and my roster.
   const onScreen = [
@@ -165,6 +182,7 @@ function HeroCall({ view, output, lens, onLensChange, byPosition, availabilityBy
           )}
         </div>
       </div>
+      {whyNow ? <p className="call-now" title={WHY_NOW_CAVEAT}><b>Why now:</b> {whyNow}</p> : null}
       {stats.length > 0 || skip ? (
         <div className="call-foot">
           {stats.length > 0 ? (

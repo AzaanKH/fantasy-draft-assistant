@@ -1,5 +1,5 @@
 import { OFFENSIVE_POSITIONS, type Player, type Position } from '@fantasy-draft/shared/league';
-import { createSlotSequence, type DraftPick } from '@fantasy-draft/shared/draft';
+import { createSlotSequence, getKeeperPickNumber, type DraftPick, type KeeperSupplyEntry } from '@fantasy-draft/shared/draft';
 import { type DraftProvider, type DraftType } from '@fantasy-draft/shared/sync';
 import { type RosterRequirements } from '@fantasy-draft/shared/league';
 import { formatDraftSyncAge, type DraftSynchronizationState } from '@/lib/draft-sync-state';
@@ -75,6 +75,18 @@ export function formatNextTurn(count: number | null, nextPickLabel: string | nul
 
 function getOpenStarters(roster: TeamRoster | undefined, requirements: RosterRequirements): Position[] {
   return NEED_POSITIONS.filter((position) => (roster?.[position].length ?? 0) < requirements[position].starters);
+}
+
+/** The picks a team will actually make: a future keeper slot is already filled. Swap for the shared keeper-aware horizon. */
+export function withoutKeeperPicks(
+  picks: readonly number[],
+  keepers: readonly Pick<KeeperSupplyEntry, 'teamIndex' | 'round'>[],
+  totalTeams: number,
+  draftType: DraftType
+): readonly number[] {
+  if (keepers.length === 0) return picks;
+  const reserved = new Set(keepers.map((keeper) => getKeeperPickNumber(keeper, totalTeams, draftType)));
+  return picks.filter((pick) => !reserved.has(pick));
 }
 
 /** Groups the picks before the manager's next turn by team, with each team's open starter positions. */

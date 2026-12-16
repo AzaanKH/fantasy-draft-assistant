@@ -35,6 +35,7 @@ import {
   getAssistantDraftMode,
   getPickWindow,
   getUpcomingTeamPicks,
+  withoutKeeperPicks,
 } from './assistant-context';
 import { useCollapsedPlayerCount } from './useAssistantLayout';
 
@@ -90,6 +91,7 @@ export function AssistantPage({
   const config = useDraftState((state) => state.config);
   const currentPick = useDraftView((view) => view.currentPick);
   const draftHistory = useDraftState((state) => state.draftHistory);
+  const preloadedKeepers = useDraftState((state) => state.preloadedKeepers);
   const teamRosters = useDraftView((view) => view.teamRosters);
   const draftedPlayerIds = useDraftView((view) => view.draftedPlayerIds);
   const available = useDraftView((view) => view.available);
@@ -111,7 +113,7 @@ export function AssistantPage({
   const finalPick = pickWindow.nextPick === null;
   const nextPickLabel = pickWindow.nextPick === null ? null : createSlotSequence({ type: config.draftType, teams: config.totalTeams, rounds: config.totalRounds }).label(pickWindow.nextPick);
   const upcomingTeams = getUpcomingTeamPicks({
-    picks: pickWindow.picksBetween,
+    picks: withoutKeeperPicks(pickWindow.picksBetween, preloadedKeepers, config.totalTeams, config.draftType),
     totalTeams: config.totalTeams,
     draftType: config.draftType,
     teamRosters,
@@ -275,6 +277,7 @@ export function AssistantPage({
         needs={needs}
         roster={heroRoster}
         draft={{ mode, provider: liveSync.connection?.provider ?? null, nextPickLabel }}
+        teamsBefore={upcomingTeams}
         previewName={rosterSubject?.playerName}
         onCompare={openCompare}
       />
