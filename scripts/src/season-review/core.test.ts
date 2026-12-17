@@ -287,7 +287,10 @@ describe('season review entry decisions', () => {
   it('fails when Sleeper rolls its week or season type while the report reads', () => {
     const state = decodeSleeperState({ week: 12, leg: 12, season: '2026', season_type: 'regular' });
     expect(stateChangeProblem(state, { ...state })).toBeNull();
-    expect(stateChangeProblem(state, { ...state, week: 13 })).toContain('week 12 to 2026 regular week 13');
+    expect(stateChangeProblem(state, { ...state, week: 13, leg: 13 })).toContain('week 12 (leg 12) to 2026 regular week 13 (leg 13)');
+    // A roll that moves only the leg names both legs, not the same week twice.
+    expect(stateChangeProblem(state, { ...state, leg: 13 })).toContain('week 12 (leg 12) to 2026 regular week 12 (leg 13)');
+    expect(stateChangeProblem({ ...state, leg: null }, { ...state, week: 13, leg: null })).toContain('week 12 to 2026 regular week 13 while');
     expect(stateChangeProblem(state, { ...state, season_type: 'post' })).toContain('Rerun');
     // Equivalent numeric spellings of one week decode to the same state, so they are no change.
     expect(stateChangeProblem(state, decodeSleeperState({ week: '12', leg: '12', season: 2026, season_type: 'regular' }))).toBeNull();

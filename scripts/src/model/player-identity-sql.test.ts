@@ -127,4 +127,18 @@ describe('playerSeasonIdentitySql', () => {
       '(FantasyPros fp-2) are different players'
     );
   });
+
+  it('names every conflicting identity when three or more Sleeper IDs share a GSIS ID', async () => {
+    // fp-4 is an alias of s-1 and 'NA' is no Sleeper ID, so neither adds an entry.
+    await expect(rankingsFor(`
+      (2025, 'fp-3', 'g-1', 's-3', 'WR', 20.0::double),
+      (2025, 'fp-1', 'g-1', 's-1', 'WR', 14.0),
+      (2025, 'fp-4', 'g-1', 's-1', 'WR', 15.0),
+      (2025, 'fp-2', 'g-1', 's-2', 'WR', 9.0),
+      (2025, 'fp-5', 'g-1', 'NA', 'WR', 30.0)
+    `)).rejects.toThrow(
+      'Conflicting DynastyProcess rankings for GSIS ID g-1 in 2025 (WR): Sleeper IDs s-1 (FantasyPros fp-1), s-2 ' +
+      '(FantasyPros fp-2) and s-3 (FantasyPros fp-3) are different players'
+    );
+  });
 });

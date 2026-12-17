@@ -208,3 +208,22 @@ it.skipIf(process.platform === 'win32')('gives the full SIGTERM grace when a slo
   expect(service.exit?.signal).toBeNull();
   expect(service.exit?.code).toBe(0);
 });
+
+it.skipIf(process.platform === 'win32')('gives the full SIGTERM grace when the first process-table read is slow but succeeds', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'ps-slow-ok-'));
+  temporary.push(dir);
+  const marker = join(dir, 'enumerated');
+  // The first enumeration takes 400 ms and then succeeds; later ones are fast.
+  await writeFile(join(dir, 'ps'), `#!/bin/sh\nif [ ! -e '${marker}' ]; then : > '${marker}'; sleep 0.4; fi\nexec /bin/ps "$@"\n`, { mode: 0o755 });
+  let ready!: () => void;
+  const started = new Promise<void>(resolve => { ready = resolve; });
+  const service = Processes.service(process.execPath, ['-e', "process.on('SIGTERM', () => { setTimeout(() => { process.exit(0); }, 300); }); console.log('ready'); setInterval(() => {}, 1000);"],
+    { timeoutMs: 10_000, termGraceMs: 500, killGraceMs: 1000, onStdout: () => { ready(); } });
+  await started;
+  const path = process.env['PATH'];
+  process.env['PATH'] = `${dir}:${path ?? ''}`;
+  try { await service.stop(); } finally { process.env['PATH'] = path; }
+  // The child needs 300 ms after SIGTERM; a grace measured from before the slow read would leave it only 100 ms.
+  expect(service.exit?.signal).toBeNull();
+  expect(service.exit?.code).toBe(0);
+});

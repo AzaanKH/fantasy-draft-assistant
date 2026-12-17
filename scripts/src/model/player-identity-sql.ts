@@ -32,44 +32,57 @@ export function playerSeasonIdentitySql(playerSeasons: string, identities: strin
  * tie-break only picks among aliases of one player: matches that agree on a Sleeper ID, or where one side has none
  * ('NA' is the source's missing value and matches nothing). Matches that carry two different real Sleeper IDs are two
  * players sharing a GSIS ID, and picking the better ECR would attach one player's ranking to the other, so the query
- * fails naming both identities instead. The `player_*` columns key the match to its player-season.
+ * fails naming every conflicting identity instead. The `player_*` columns key the match to its player-season.
  */
 export function playerSeasonRankingSql(playerSeasons: string, identities: string, rankings: string): string {
-  const match = 'partition by player_seasons.season, player_seasons.gsis_id, player_seasons.position';
-  const realSleeperId = "nullif(rankings.sleeper_player_id, 'NA')";
+  const match = 'partition by player_season, player_gsis_id, player_position';
+  const realSleeperId = "nullif(sleeper_player_id, 'NA')";
+  // Every distinct real Sleeper ID among the matches with its lowest FantasyPros ID, sorted so the message is stable.
+  // string_agg, not list(): DuckDB 1.5.3 fails internally on a windowed list() once this query is joined.
+  const conflictingIds = `string_agg(_sleeper_entry, ', ') over (${match} order by _sleeper_entry
+    rows between unbounded preceding and unbounded following)`;
   return `
-    select * exclude (_min_sleeper_id, _max_sleeper_id, _min_fantasypros_id, _max_fantasypros_id, _match_rank)
+    select * exclude (_min_sleeper_id, _max_sleeper_id, _conflicting_ids, _sleeper_entry, _match_rank)
     from (
       select
-        player_seasons.season as player_season,
-        player_seasons.gsis_id as player_gsis_id,
-        player_seasons.position as player_position,
-        rankings.*,
+        *,
         min(${realSleeperId}) over (${match}) as _min_sleeper_id,
         max(${realSleeperId}) over (${match}) as _max_sleeper_id,
-        arg_min(rankings.fantasypros_id, ${realSleeperId}) over (${match}) as _min_fantasypros_id,
-        arg_max(rankings.fantasypros_id, ${realSleeperId}) over (${match}) as _max_fantasypros_id,
+        ${conflictingIds} as _conflicting_ids,
         row_number() over (
           ${match}
-          order by rankings.predraft_ecr asc nulls last, rankings.fantasypros_id nulls last
+          order by predraft_ecr asc nulls last, fantasypros_id nulls last
         ) as _match_rank
-      from ${playerSeasons} player_seasons
-      left join (${playerSeasonIdentitySql(playerSeasons, identities)}) ids
-        on ids.gsis_id = player_seasons.gsis_id
-        and ids.player_season = player_seasons.season
-      join ${rankings} rankings
-        on (
-          player_seasons.gsis_id = rankings.gsis_id
-          or (coalesce(ids.sleeper_player_id, 'NA') <> 'NA' and ids.sleeper_player_id = rankings.sleeper_player_id)
-        )
-        and player_seasons.season = rankings.season
-        and player_seasons.position = rankings.position
+      from (
+        select
+          player_seasons.season as player_season,
+          player_seasons.gsis_id as player_gsis_id,
+          player_seasons.position as player_position,
+          rankings.*,
+          case when row_number() over (
+            partition by player_seasons.season, player_seasons.gsis_id, player_seasons.position,
+              nullif(rankings.sleeper_player_id, 'NA')
+            order by rankings.fantasypros_id nulls last
+          ) = 1 then nullif(rankings.sleeper_player_id, 'NA') || ' (FantasyPros ' || rankings.fantasypros_id || ')'
+          end as _sleeper_entry
+        from ${playerSeasons} player_seasons
+        left join (${playerSeasonIdentitySql(playerSeasons, identities)}) ids
+          on ids.gsis_id = player_seasons.gsis_id
+          and ids.player_season = player_seasons.season
+        join ${rankings} rankings
+          on (
+            player_seasons.gsis_id = rankings.gsis_id
+            or (coalesce(ids.sleeper_player_id, 'NA') <> 'NA' and ids.sleeper_player_id = rankings.sleeper_player_id)
+          )
+          and player_seasons.season = rankings.season
+          and player_seasons.position = rankings.position
+      )
     )
     where case
       when _min_sleeper_id <> _max_sleeper_id then error(
         'Conflicting DynastyProcess rankings for GSIS ID ' || player_gsis_id || ' in ' || player_season::varchar ||
-        ' (' || player_position || '): Sleeper IDs ' || _min_sleeper_id || ' (FantasyPros ' || _min_fantasypros_id ||
-        ') and ' || _max_sleeper_id || ' (FantasyPros ' || _max_fantasypros_id || ') are different players'
+        ' (' || player_position || '): Sleeper IDs ' || regexp_replace(_conflicting_ids, ', ([^,]+)$', ' and \\1') ||
+        ' are different players'
       )
       else _match_rank = 1
     end`;
