@@ -153,7 +153,8 @@ async function stopOwnedGroups(pid: number, termGraceMs: number, killGraceMs: nu
     for (const row of rows) if (owned.has(row.pid) && row.pid === row.group) { groups.add(row.group); discovered.add(row.group); }
     const live = new Set(rows.filter(row => groups.has(row.group) && !row.status.startsWith('Z')).map(row => row.group));
     for (const group of groups) {
-      if (!live.has(group)) { groups.delete(group); sent.delete(group); continue; }
+      // A group confirmed empty also leaves the fallback set, so a later failed read never signals a reused group ID.
+      if (!live.has(group)) { groups.delete(group); sent.delete(group); discovered.delete(group); continue; }
       if (sent.get(group) === signal) continue;
       signalGroup(group, signal);
       if (signal === 'SIGTERM') termSent.at ??= Date.now();
@@ -162,8 +163,10 @@ async function stopOwnedGroups(pid: number, termGraceMs: number, killGraceMs: nu
     return live.size > 0;
   };
   for (const [signal, grace] of [['SIGTERM', termGraceMs], ['SIGKILL', killGraceMs]] as const) {
-    const deadline = Date.now() + grace;
+    // Each grace starts once its signal is sent, after the first process-table read, so a slow read doesn't shorten it.
+    let deadline: number | undefined;
     while (await signalOwned(signal)) {
+      deadline ??= Date.now() + grace;
       if (Date.now() >= deadline) break;
       await pause(20);
     }

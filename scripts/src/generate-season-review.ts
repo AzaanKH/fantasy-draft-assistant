@@ -214,8 +214,12 @@ type ScoredWeekMarkers = Pick<ReturnType<typeof decodeSleeperLeague>['settings']
 export function stateChangeProblem(before: SleeperState, after: SleeperState): string | null {
   const same = (key: 'week' | 'leg' | 'season' | 'season_type') => (before[key] ?? null) === (after[key] ?? null);
   if (same('week') && same('leg') && same('season') && same('season_type')) return null;
-  return `Sleeper moved from ${String(before.season)} ${before.season_type} week ${String(before.week)} to ${String(after.season)} ${after.season_type} week ${String(after.week)} while the report was reading league data, so standings and roster totals may come from different weeks. Rerun the report.`;
+  return `Sleeper moved from ${describeState(before)} to ${describeState(after)} while the report was reading league data, so standings and roster totals may come from different weeks. Rerun the report.`;
 }
+
+/** Names the leg too, so a roll that moves only the leg still reads as a change. */
+const describeState = (state: SleeperState): string =>
+  `${String(state.season)} ${state.season_type} week ${String(state.week)}${state.leg == null ? '' : ` (leg ${String(state.leg)})`}`;
 
 const SCORED_WEEK_MARKERS = ['last_scored_leg', 'leg'] as const;
 
