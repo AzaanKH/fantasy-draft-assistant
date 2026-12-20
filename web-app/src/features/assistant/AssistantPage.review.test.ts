@@ -12,7 +12,7 @@ import { VISUAL_PLAYERS } from '@/visual/VisualApp';
 import { WorkspaceTestProvider } from '@/workspace/workspace-test-helpers';
 import { AssistantPage } from './AssistantPage';
 
-const mocks = vi.hoisted(() => ({ synchronizationState: 'disconnected' }));
+const mocks = vi.hoisted(() => ({ synchronizationState: 'disconnected', zeroKickers: false }));
 
 function player(id: string, position: Position, pick: number): Player {
   const base = VISUAL_PLAYERS[0];
@@ -43,7 +43,7 @@ vi.mock('@/features/recommendations/DraftDecisionContext', () => ({
 vi.mock('@/features/draft-room/LiveDraftSyncProvider', () => ({
   useLiveDraftSync: () => ({ connection: null, synchronizationState: mocks.synchronizationState, lastConfirmedPickNumber: 0, viewState: { lastSyncAgeMs: null } }),
 }));
-vi.mock('@/hooks/usePlayerData', () => ({ usePlayerDataQuery: () => ({ players, seasonRangeById: new Map(), expertRanksById: new Map() }) }));
+vi.mock('@/hooks/usePlayerData', () => ({ usePlayerDataQuery: () => ({ players: mocks.zeroKickers ? players.map((item) => (item.position === 'K' ? { ...item, projectedPoints: 0 } : item)) : players, seasonRangeById: new Map(), expertRanksById: new Map() }) }));
 vi.mock('@/hooks/useTeamNeeds', () => ({ useTeamNeeds: () => ({ needs: [] }) }));
 vi.mock('@/hooks/useQueueActions', () => ({ useQueueActions: () => ({ togglePlayerQueued: vi.fn(), removePlayerFromQueue: vi.fn() }) }));
 
@@ -59,6 +59,7 @@ beforeEach(() => {
     addEventListener: vi.fn(), removeEventListener: vi.fn(), addListener: vi.fn(), removeListener: vi.fn(), dispatchEvent: vi.fn(),
   }));
   mocks.synchronizationState = 'disconnected';
+  mocks.zeroKickers = false;
   container = document.createElement('div');
   document.body.append(container);
   root = createRoot(container);
@@ -221,6 +222,20 @@ describe('AssistantPage after the draft', () => {
     expect([...compare.querySelectorAll('thead th')].map((cell) => cell.textContent)).toEqual(['Slot', 'You', name]);
     expect(container.querySelectorAll('table[aria-label="Projected starter points by team and position"] tbody tr')).toHaveLength(10);
     expect(container.querySelector('table[aria-label="Projected starter points by team and position"] tr[data-mine] th')?.textContent).toBe('You');
+  });
+
+  it('keeps a position every team ties on as a No projection column in slot order', () => {
+    mocks.zeroKickers = true;
+    render(140);
+    click($('#review-tab-league'));
+    const table = $('table[aria-label="Projected starter points by team and position"]');
+    const headers = [...table.querySelectorAll('thead th')].map((cell) => cell.textContent);
+    expect(headers.at(-2)).toBe('K');
+    expect(headers.at(-1)).toBe('Total');
+    const index = headers.indexOf('K');
+    const cells = [...table.querySelectorAll('tbody tr')].map((row) => row.children[index]?.textContent);
+    expect(cells).toHaveLength(10);
+    expect(cells.every((text) => text === 'No projection—')).toBe(true);
   });
 
   it('never shows two differently ranked teams with the same standing total', () => {

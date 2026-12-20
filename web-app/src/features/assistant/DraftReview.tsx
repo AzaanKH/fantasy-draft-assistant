@@ -370,7 +370,6 @@ function League({ review }: Props): React.ReactElement {
   const [selected, setSelected] = React.useState<number | null>(review.league.find((team) => !team.isMine)?.teamIndex ?? null);
   const other = review.league.find((team) => team.teamIndex === selected && !team.isMine) ?? null;
   const span = Math.max(1, ...review.league.map((team) => Math.abs(team.vsMedian)));
-  const graded = review.groups.filter((group) => group.rank !== null);
   const totals = new Map(standingPoints(review.league).map((label, index) => [review.league[index]?.teamIndex, label]));
   const total = (team: LeagueRow<Player>): string => totals.get(team.teamIndex) ?? points(team.points);
   return (
@@ -407,12 +406,16 @@ function League({ review }: Props): React.ReactElement {
       <h3>All teams by position</h3>
       <div className="roster-table-scroll">
         <table className="roster-table" aria-label="Projected starter points by team and position">
-          <thead><tr><th scope="col">Team</th>{graded.map((group) => <th key={group.group} scope="col">{group.group}</th>)}<th scope="col">Total</th></tr></thead>
+          <thead><tr><th scope="col">Team</th>{review.groups.map((group) => <th key={group.group} scope="col">{group.group}</th>)}<th scope="col">Total</th></tr></thead>
           <tbody>
             {review.league.map((team) => (
               <tr key={team.teamIndex} data-mine={team.isMine || undefined}>
                 <th scope="row">{team.name}</th>
-                {graded.map((group) => <td key={group.group}>{points(group.teamPoints[team.teamIndex] ?? 0)}</td>)}
+                {review.groups.map((group) => (
+                  <td key={group.group}>
+                    {group.rank === null ? <><span className="sr-only">No projection</span><span aria-hidden="true">—</span></> : points(group.teamPoints[team.teamIndex] ?? 0)}
+                  </td>
+                ))}
                 <td>{total(team)}</td>
               </tr>
             ))}
