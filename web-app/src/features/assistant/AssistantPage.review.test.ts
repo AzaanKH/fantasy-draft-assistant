@@ -169,7 +169,9 @@ describe('AssistantPage after the draft', () => {
     row.focus();
     click(row);
     expect(document.activeElement).toBe(row);
-    expect(scroll).not.toHaveBeenCalled();
+    // Only ever nudged into view past the sticky header, never scrolled to the top.
+    expect(scroll.mock.contexts).toEqual([row]);
+    expect(scroll).toHaveBeenCalledWith({ block: 'nearest' });
     const inline = row.nextElementSibling;
     expect(inline?.classList.contains('review-detail-inline')).toBe(true);
     expect(inline?.textContent).toContain(`Pick ${row.firstElementChild?.textContent ?? 'missing'}`);
@@ -177,6 +179,27 @@ describe('AssistantPage after the draft', () => {
     expect(container.querySelectorAll('.review-detail-inline')).toHaveLength(1);
     click($('.review-dot'));
     expect(container.querySelectorAll('.review-detail-inline')).toHaveLength(0);
+  });
+
+  it('keeps focus on each row selected in turn and shows one copy of the detail per layout', () => {
+    render(140);
+    click($('#review-tab-picks'));
+    const rows = [...container.querySelectorAll<HTMLButtonElement>('section[aria-label="All your picks"] .review-row')];
+    const aside = $('aside[aria-label="Pick detail"]');
+    for (const row of [rows[11], rows[12], rows[0], rows[1]]) {
+      if (!row) throw new Error('Missing pick row');
+      const scroll = vi.fn();
+      Element.prototype.scrollIntoView = scroll;
+      row.focus();
+      click(row);
+      expect(document.activeElement).toBe(row);
+      expect(scroll.mock.contexts).toEqual([row]);
+      expect(container.querySelectorAll('.review-detail-inline')).toHaveLength(1);
+      // Narrow layouts hide the side copy while a row shows its own; wide layouts hide the inline one.
+      expect(aside.dataset.inline).toBe('true');
+    }
+    click($('.review-dot'));
+    expect(aside.dataset.inline).toBeUndefined();
   });
 
   it('shows a pick’s detail when a list row or a timeline dot is selected, keyboard included', () => {

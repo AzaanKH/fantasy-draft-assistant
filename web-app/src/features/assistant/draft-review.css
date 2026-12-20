@@ -9,7 +9,7 @@
 .review [data-tone=bad] { color: var(--color-danger); }
 .review [data-tone=reach] { color: var(--tier-1); }
 .rec-tabs.review-tabs { display: flex; padding-inline: var(--call-pad); }
-.review-panel { display: grid; gap: 12px; padding: var(--call-pad); font-size: var(--text-sm); line-height: 1.25rem; }
+.review-panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: var(--call-pad); font-size: var(--text-sm); line-height: 1.25rem; }
 .review-panel h3 { font-size: var(--text-base); font-weight: 700; }
 .review-note, .review-eyebrow, .review-detail dt, .review-head, .review-strip[data-flat] > :last-child { color: var(--color-muted-foreground); }
 .review-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: 16px 32px; }
@@ -41,11 +41,13 @@
 .review-byes td[data-out] { border-radius: var(--radius-xs); background: var(--color-muted); font-weight: 700; }
 .review-byes td[data-out=clash] { background: color-mix(in srgb, var(--color-danger) 18%, var(--color-card)); color: var(--color-danger); }
 /* Picks and League: chart and detail side by side, lists below; one column on phones with the detail after the chart. */
+/* Below the breakpoint a list selection shows its detail under the row instead, so the side copy hides. */
+@media (max-width: 899.98px) { .review-picks > [data-inline] { display: none; } }
 .review-picks, .review-league { display: grid; gap: 16px 32px; align-items: start; }
 @media (min-width: 900px) {
   .review-picks { grid-template-columns: minmax(0, 1fr) minmax(16rem, 22rem); }
   .review-picks > .review-detail { grid-row: span 2; position: sticky; top: calc(var(--draft-header-height, 0px) + 12px); }
-  .review-detail-inline { display: none; }
+  .review-picks .review-detail-inline { display: none; }
   .review-league { grid-template-columns: 1fr 1fr; }
 }
 .review-tl { position: relative; height: 13rem; margin: 8px 0 2.25rem 2.75em; }

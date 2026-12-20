@@ -226,6 +226,10 @@ function Picks({ review }: Props): React.ReactElement {
   const pick = review.picks.find((item) => item.pickNumber === selected) ?? null;
   const detail = pick ? <PickDetail pick={pick} /> : null;
   const fromTimeline = (pickNumber: number): void => { setSelected(pickNumber); setFrom(null); };
+  // Opening a row's detail closes the one above it, shifting rows up: keep the focused row clear of the sticky header.
+  React.useLayoutEffect(() => {
+    if (document.activeElement?.classList.contains('review-row')) document.activeElement.scrollIntoView({ block: 'nearest' });
+  }, [selected]);
   const list = (title: string, rows: readonly (AdpGap<Player> | PickReview<Player>)[], note?: string): React.ReactElement => (
     <PickList title={title} note={note} rows={rows} selected={selected} inline={from === title ? detail : null}
       onSelect={(pickNumber) => { setSelected(pickNumber); setFrom(title); }} />
@@ -236,7 +240,7 @@ function Picks({ review }: Props): React.ReactElement {
         <h3 id="review-tl-title">Picks against ADP</h3>
         <Timeline review={review} selected={selected} onSelect={fromTimeline} />
       </section>
-      <aside className="review-detail" aria-label="Pick detail" aria-live="polite">
+      <aside className="review-detail" aria-label="Pick detail" aria-live="polite" data-inline={from !== null || undefined}>
         {detail ?? <p className="review-note">No picks yet.</p>}
       </aside>
       <div className="review-pick-lists">
