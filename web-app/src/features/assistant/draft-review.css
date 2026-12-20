@@ -78,3 +78,6 @@
 .review-standing[data-mine] .review-standing-bar i { background: var(--color-primary); }
 .review-standing[data-mine] { font-weight: 700; opacity: 1; }
 .review .roster-table :is(th, td) { max-width: none; text-align: left; white-space: normal; overflow-wrap: anywhere; }
+/* Wide tables scroll in their wrapper: it contains their sr-only text, and League's numbers and headers keep one line. */
+.review .roster-table-scroll { position: relative; }
+.review .roster-table-scroll > .roster-table :is(td, thead th) { white-space: nowrap; }

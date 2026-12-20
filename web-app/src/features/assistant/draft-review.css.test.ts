@@ -15,3 +15,8 @@ it('shows one pick detail per layout: the side copy from 900px, the inline copy 
 it('lets the panel column shrink, so wide tables scroll in their own wrapper instead of the page', () => {
   expect(css).toContain('.review-panel { display: grid; grid-template-columns: minmax(0, 1fr);');
 });
+
+it('keeps wide review tables, sr-only text included, inside their scroll wrapper with one-line numbers', () => {
+  expect(css).toContain('.review .roster-table-scroll { position: relative; }');
+  expect(css).toContain('.review .roster-table-scroll > .roster-table :is(td, thead th) { white-space: nowrap; }');
+});
