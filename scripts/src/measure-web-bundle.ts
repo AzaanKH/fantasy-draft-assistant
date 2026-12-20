@@ -11,8 +11,9 @@ const OUTPUT_FILE = join(REPO_ROOT, catalogPath(CATALOG.bundleReport));
 // Includes React 19, Radix, Sonner, and deferred Recharts views.
 // The Assistant redesign (#161–#163) left about 1.5 KB of headroom under the old JavaScript budget.
 const JS_GZIP_BUDGET = 440 * 1024;
-// The Assistant redesign (#161–#163) added the decision hero, position tiers and roster-needs styles.
-const CSS_GZIP_BUDGET = 32 * 1024;
+// The Assistant redesign (#161–#163) added the decision hero, position tiers and roster-needs styles; the tabbed
+// post-draft review (#190) added its grade strips, pick timeline, bye grid and league comparison.
+const CSS_GZIP_BUDGET = 33 * 1024;
 const STATIC_OUTPUT_BUDGET = 9 * 1024 * 1024;
 const PROHIBITED_STATIC_EXTENSIONS = new Set(['.duckdb', '.ndjson', '.parquet']);
 
