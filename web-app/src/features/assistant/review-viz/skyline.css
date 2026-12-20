@@ -1,0 +1,7 @@
+@media (min-width: 931px) { .viz-sky { grid-template-columns: minmax(0, 2.3fr) minmax(330px, 1fr); } }
+@media (max-width: 540px) {
+  .viz-sky svg text { font-size: 1.875rem; }
+  .viz-sky .roster-table :is(td, th) { padding-inline: 3px; }
+}
+.viz-sky svg:focus-visible { outline: 2px solid var(--color-ring); }
+.viz-sky .roster-table :is(td, th) { padding-block: 9px; }

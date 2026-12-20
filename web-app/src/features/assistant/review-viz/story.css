@@ -1,0 +1,7 @@
+.viz-byes { width: 100%; border-spacing: 3px; border-collapse: separate; table-layout: fixed; font-size: 0.8125rem; text-align: center; }
+.viz-byes th { color: var(--color-muted-foreground); font-weight: 600; }
+.viz-byes th:first-child { width: 36%; text-align: left; overflow-wrap: anywhere; }
+.viz-byes tbody th:first-child { color: var(--color-foreground); padding-block: 5px; }
+.viz-byes td { background: var(--color-surface-inset); border-radius: 4px; font-weight: 700; }
+.viz-byes td[data-out] { background: var(--color-muted-foreground); color: var(--color-card); }
+.viz-byes td[data-out=clash] { background: color-mix(in srgb, var(--color-warning) 24%, var(--color-card)); color: var(--color-warning); }

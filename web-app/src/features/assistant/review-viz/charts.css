@@ -1,0 +1,29 @@
+.review:has(.viz) { grid-template-columns: minmax(0, 1fr); font-variant-numeric: tabular-nums; }
+.review:has(.viz) .review-grid > * { min-width: 0; }
+.review:has(.viz) .roster-table :is(th, td) { white-space: normal; overflow-wrap: anywhere; }
+.review:has(.viz) .roster-table thead th { font: 600 .8125rem/1.125rem var(--font-sans); }
+.review:has(.viz) .roster-table { font-size: 0.8125rem; }
+.review:has(.viz) .review-block h3 { font-size: 0.8125rem; }
+.viz {
+  display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  border-top: 1px solid var(--color-border); font-size: 0.875rem; line-height: 1.45;
+}
+.viz > section { min-width: 0; padding: var(--call-pad); }
+.viz > section + section { border-left: 1px solid var(--color-border); }
+.viz h3 { font-size: 1.0625rem; font-weight: 700; }
+.viz p, .viz-data { font-size: 0.8125rem; color: var(--color-muted-foreground); }
+.viz p { margin: 3px 0 12px; }
+.viz b { color: var(--color-foreground); }
+.viz svg { display: block; width: 100%; overflow: visible; }
+.viz-data { margin-top: 10px; }
+.viz-data .roster-table-scroll table { min-width: 450px; }
+.viz-data summary { width: fit-content; cursor: pointer; font-weight: 600; padding: 5px 0; }
+.viz-data summary:hover { color: var(--color-primary); }
+.viz .viz-key { display: flex; gap: 6px 16px; flex-wrap: wrap; align-items: center; font-size: 0.8125rem; font-weight: 600; }
+.viz-name { min-width: 0; overflow-wrap: anywhere; }
+.viz-num { font: 700 1.375rem/1 var(--font-display); }
+.viz-rule { border-bottom: 1px solid var(--color-border); }
+@media (max-width: 930px) {
+  .viz { grid-template-columns: minmax(0, 1fr); }
+  .viz > section + section { border-left: 0; border-top: 1px solid var(--color-border); }
+}

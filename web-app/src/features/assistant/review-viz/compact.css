@@ -1,0 +1,8 @@
+.viz-grade, .viz-pick { display: grid; align-items: center; gap: 8px; font-size: 0.875rem; min-height: 32px; }
+.viz-grade { grid-template-columns: 42px minmax(80px, 1fr) 52px 52px 52px 52px; min-height: 39px; }
+.viz-grade > :nth-child(n+3), .viz-pick strong { text-align: right; }
+.viz-pick { grid-template-columns: 46px minmax(0, 1fr) 72px 40px; color: var(--color-muted-foreground); }
+@media (max-width: 540px) {
+  .viz-grade { gap: 4px; grid-template-columns: 35px minmax(72px, 1fr) 37px 32px 34px 40px; font-size: 0.8125rem; }
+  .viz-pick { gap: 4px; grid-template-columns: 38px minmax(0, 1fr) 62px 34px; font-size: 0.8125rem; }
+}

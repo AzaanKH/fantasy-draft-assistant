@@ -62,6 +62,8 @@ function median(values: readonly number[]): number {
 
 export interface GroupReview {
   readonly group: SlotGroup;
+  /** Starter points indexed by team, independent of league sort order. */
+  readonly teamPoints: readonly number[];
   readonly points: number;
   readonly rank: number;
   readonly vsMedian: number;
@@ -103,6 +105,8 @@ export interface DraftReview<P extends ReviewPlayer = ReviewPlayer> {
   readonly points: number;
   readonly vsMedian: number;
   readonly groups: readonly GroupReview[];
+  readonly starters: readonly P[];
+  readonly gaps: readonly AdpGap<P>[];
   readonly steals: readonly AdpGap<P>[];
   readonly reaches: readonly AdpGap<P>[];
   readonly wentWell: readonly string[];
@@ -159,7 +163,7 @@ export function buildDraftReview<P extends ReviewPlayer>(input: DraftReviewInput
     const all = byGroup.map((points) => points.get(group) ?? 0);
     const points = all[myTeamIndex] ?? 0;
     const groupRank = rankOf(points, all);
-    return [{ group, points, rank: groupRank, vsMedian: points - median(all), grade: gradeForRank(groupRank, teamCount) }];
+    return [{ group, teamPoints: all, points, rank: groupRank, vsMedian: points - median(all), grade: gradeForRank(groupRank, teamCount) }];
   });
 
   // Steals and reaches: my own drafted (not kept) picks against ADP; players without one are skipped.
@@ -254,6 +258,8 @@ export function buildDraftReview<P extends ReviewPlayer>(input: DraftReviewInput
     points: myLineup.points,
     vsMedian: myLineup.points - leagueMedian,
     groups,
+    starters,
+    gaps,
     steals,
     reaches,
     wentWell: wentWell.slice(0, LIST_LIMIT),

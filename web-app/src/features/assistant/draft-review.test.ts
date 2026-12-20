@@ -71,6 +71,14 @@ describe('buildDraftReview: rank, median and grades', () => {
     expect(review?.league.find((row) => row.isMine)?.rank).toBe(2);
   });
 
+  it('keeps positional totals in team order and byes for starters only', () => {
+    const roster = [...team('me', 1), p('backup', 'QB', 50, { byeWeek: 9 }), p('starter', 'QB', 320, { byeWeek: 6 })];
+    const review = buildDraftReview(input([roster, team('other', 2), []]));
+    expect(review?.groups.find(({ group }) => group === 'RB')?.teamPoints).toEqual([350, 700, 0]);
+    expect(review?.groups.find(({ group }) => group === 'FLEX')?.teamPoints).toEqual([90, 180, 0]);
+    expect(review?.starters.filter(player => player.byeWeek > 0).map(player => player.id)).toEqual(['starter']);
+  });
+
   it('gives a row to every starter group, FLEX included, and skips groups the league does not start', () => {
     const review = buildDraftReview(input([team('me', 1), team('a', 1)]));
     expect(review?.groups.map((group) => group.group)).toEqual(['QB', 'RB', 'WR', 'TE', 'FLEX']);
@@ -115,6 +123,7 @@ describe('buildDraftReview: steals and reaches', () => {
 
   it('lists picks 10+ after ADP as steals, falling back to market ADP, and skips keepers and missing ADP', () => {
     const review = buildDraftReview(input([mine, team('a', 1)], { picks }));
+    expect(review?.gaps.map(({ pickNumber, gap }) => [pickNumber, gap])).toEqual([[25, 15], [40, -4], [45, 15]]);
     // Equal gaps keep draft order.
     expect(review?.steals.map((item) => [item.player.id, item.gap])).toEqual([['market-only', 15], ['steal', 15]]);
     expect(review?.reaches).toEqual([]);

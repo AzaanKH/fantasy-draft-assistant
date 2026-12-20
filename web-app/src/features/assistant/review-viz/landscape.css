@@ -1,0 +1,2 @@
+.viz-standing { display: grid; align-items: center; grid-template-columns: 20px minmax(64px, 1fr) minmax(64px, 4fr) 40px 48px; gap: 6px; min-height: 30px; padding: 0 6px; }
+.viz-standing > :nth-last-child(-n+2) { text-align: right; }

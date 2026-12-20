@@ -1,6 +1,6 @@
 import type { Player } from '@fantasy-draft/shared/league';
 import { formatAdp } from '@/lib/player-status';
-import type * as React from 'react';
+import * as React from 'react';
 import { ordinal } from './roster-needs';
 import type { AdpGap, DraftReview as Review, Grade } from './draft-review';
 import './decision-hero.css';
@@ -47,8 +47,18 @@ function Notes({ title, notes }: { readonly title: string; readonly notes: reado
   );
 }
 
+// The production build drops the switch and all four chart imports.
+const options = import.meta.env.DEV ? {
+  a: React.lazy(() => import('./review-viz/Landscape')),
+  b: React.lazy(() => import('./review-viz/Story')),
+  c: React.lazy(() => import('./review-viz/Skyline')),
+  d: React.lazy(() => import('./review-viz/Compact')),
+} : null;
+
 /** The post-draft report card: grade and rank, each starter group, ADP steals and reaches, takeaways and the league. */
 export function DraftReview({ review }: { readonly review: Review<Player> }): React.ReactElement {
+  const key = options && typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('reviewViz');
+  const Chart = options && (key === 'a' || key === 'b' || key === 'c' || key === 'd') ? options[key] : null;
   return (
     <div className="review">
       <section className="call" aria-labelledby="review-title">
@@ -61,25 +71,19 @@ export function DraftReview({ review }: { readonly review: Review<Player> }): Re
             </p>
           </div>
         </div>
-        <table className="roster-table" aria-label="By position">
-          <thead><tr><th scope="col">Starters</th><th scope="col">Points</th><th scope="col">Rank</th><th scope="col">vs median</th><th scope="col">Grade</th></tr></thead>
-          <tbody>
-            {review.groups.map((group) => (
-              <tr key={group.group}>
-                <th scope="row">{group.group === 'FLEX' ? 'FLEX' : <span className="position-text" data-position={group.group}>{group.group}</span>}</th>
-                <td>{points(group.points)}</td>
-                <td>{ordinal(group.rank)}</td>
-                <td>{signed(group.vsMedian)}</td>
-                <td className="review-group-grade" data-tone={gradeTone(group.grade)}>{group.grade}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        {Chart ? (
+          <React.Suspense fallback={<p role="status">Loading charts…</p>}>
+            <Chart review={review} />
+          </React.Suspense>
+        ) : <PositionTable review={review} />}
       </section>
 
+      {Chart && key !== 'd' && key !== 'c' ? <PositionTable review={review} /> : null}
       <div className="review-grid">
-        <GapTable title="Best value" rows={review.steals} />
-        <GapTable title="Reaches" rows={review.reaches} reach />
+        {key !== 'd' && <>
+          <GapTable title="Best value" rows={review.steals} />
+          <GapTable title="Reaches" rows={review.reaches} reach />
+        </>}
         <Notes title="Went well" notes={review.wentWell} />
         <Notes title="Could improve" notes={review.couldImprove} />
         {review.waiverTargets.length > 0 ? (
@@ -117,5 +121,24 @@ export function DraftReview({ review }: { readonly review: Review<Player> }): Re
       </div>
       <p className="roster-empty">Points are season projections for each team’s best lineup.</p>
     </div>
+  );
+}
+
+function PositionTable({ review }: { readonly review: Review<Player> }): React.ReactElement {
+  return (
+    <table className="roster-table" aria-label="By position">
+      <thead><tr><th scope="col">Starters</th><th scope="col">Points</th><th scope="col">Rank</th><th scope="col">vs median</th><th scope="col">Grade</th></tr></thead>
+      <tbody>
+        {review.groups.map((group) => (
+          <tr key={group.group}>
+            <th scope="row">{group.group === 'FLEX' ? 'FLEX' : <span className="position-text" data-position={group.group}>{group.group}</span>}</th>
+            <td>{points(group.points)}</td>
+            <td>{ordinal(group.rank)}</td>
+            <td>{signed(group.vsMedian)}</td>
+            <td className="review-group-grade" data-tone={gradeTone(group.grade)}>{group.grade}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }
