@@ -52,6 +52,7 @@ let root: Root;
 
 beforeEach(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  Element.prototype.scrollIntoView = vi.fn();
   vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
   vi.stubGlobal('matchMedia', (query: string) => ({
     matches: false, media: query, onchange: null,
@@ -77,6 +78,17 @@ function render(completedPicks: number): void {
   });
 }
 
+const $ = (selector: string): HTMLElement => {
+  const element = container.querySelector<HTMLElement>(selector);
+  if (!element) throw new Error(`Missing ${selector}`);
+  return element;
+};
+const click = (element: Element): void => { act(() => { (element as HTMLElement).click(); }); };
+const key = (element: Element, name: string): void => {
+  act(() => { element.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true })); });
+};
+const selectedTab = (): string | null | undefined => container.querySelector('[role=tab][aria-selected=true]')?.textContent;
+
 describe('AssistantPage after the draft', () => {
   it('shows the draft review, not the empty suggestion states, once every pick is in', () => {
     render(140);
@@ -84,10 +96,100 @@ describe('AssistantPage after the draft', () => {
     expect(container.querySelector('h2')?.textContent).toMatch(/^Your draft, ranked \d+(st|nd|rd|th) of 10$/);
     expect(container.querySelector('.review-grade')?.textContent).toMatch(/^[A-DF][+−]?$/);
     expect(text).toContain('projected starter points');
-    expect(container.querySelectorAll('section[aria-label="League"] tbody tr')).toHaveLength(10);
-    expect(container.querySelector('section[aria-label="League"] tr[data-mine] th')?.textContent).toBe('You');
+    expect([...container.querySelectorAll('[role=tab]')].map((tab) => tab.textContent)).toEqual(['Overview', 'Picks', 'League']);
+    expect(selectedTab()).toBe('Overview');
     expect(text).not.toContain('No available player fits your roster.');
     expect(text).not.toContain('No available recommendation for this draft state.');
+  });
+
+  it('switches tabs by click and by arrow keys, moving focus with the selection', () => {
+    render(140);
+    click($('#review-tab-picks'));
+    expect(selectedTab()).toBe('Picks');
+    expect($('#review-panel').getAttribute('aria-labelledby')).toBe('review-tab-picks');
+    const picks = $('#review-tab-picks');
+    picks.focus();
+    key(picks, 'ArrowRight');
+    expect(selectedTab()).toBe('League');
+    expect(document.activeElement?.id).toBe('review-tab-league');
+    key($('#review-tab-league'), 'ArrowRight');
+    expect(selectedTab()).toBe('Overview');
+    key($('#review-tab-overview'), 'End');
+    expect(selectedTab()).toBe('League');
+    key($('#review-tab-league'), 'Home');
+    expect(selectedTab()).toBe('Overview');
+    expect([...container.querySelectorAll('[role=tab]')].map((tab) => tab.getAttribute('tabindex'))).toEqual(['0', '-1', '-1']);
+  });
+
+  it('opens the starter bye grid from a closed toggle', () => {
+    render(140);
+    const toggle = $('button[aria-controls=review-byes]');
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(container.querySelector('table[aria-label="Starters on bye by week"]')).toBeNull();
+    click(toggle);
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    expect(container.querySelectorAll('table[aria-label="Starters on bye by week"] tbody tr').length).toBeGreaterThan(1);
+  });
+
+  it('expands a position row into my starters and the best other team', () => {
+    render(140);
+    const toggle = $('.review-strip-toggle');
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    click(toggle);
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    const panel = $(`#${toggle.getAttribute('aria-controls') ?? ''}`);
+    expect(panel.textContent).toMatch(/starters: /);
+    expect(panel.textContent).toMatch(/Best other team: Team \d+, [\d,]+ points\./);
+    // Every team bar has a name and a tooltip with the team and points.
+    const bars = container.querySelectorAll('.review-bars [role=img]');
+    expect(bars.length).toBeGreaterThanOrEqual(10);
+    expect(bars[0]?.getAttribute('aria-label')).toMatch(/^(You|Team \d+): [\d,]+ points$/);
+    expect(bars[0]?.getAttribute('data-tip')).toBe(bars[0]?.getAttribute('aria-label'));
+  });
+
+  it('shows a pick’s detail when a list row or a timeline dot is selected, keyboard included', () => {
+    render(140);
+    click($('#review-tab-picks'));
+    const rows = [...container.querySelectorAll<HTMLButtonElement>('section[aria-label="All your picks"] .review-row')];
+    expect(rows).toHaveLength(14);
+    const row = rows[3];
+    if (!row) throw new Error('Missing pick row');
+    click(row);
+    expect(row.getAttribute('aria-pressed')).toBe('true');
+    const label = row.firstElementChild?.textContent ?? '';
+    const detail = $('aside[aria-label="Pick detail"]');
+    expect(detail.textContent).toContain(`Pick ${label}`);
+    expect(detail.textContent).toContain(row.querySelector('.review-name')?.textContent.trim() ?? 'missing');
+    expect(detail.textContent).toMatch(/Projected[\d,]+ points/);
+
+    const dots = [...container.querySelectorAll<HTMLButtonElement>('.review-dot')];
+    expect(dots.length).toBeGreaterThan(1);
+    click(dots[0] as HTMLButtonElement);
+    expect(dots[0]?.getAttribute('aria-pressed')).toBe('true');
+    (dots[0] as HTMLButtonElement).focus();
+    key(dots[0] as HTMLButtonElement, 'ArrowRight');
+    expect(document.activeElement).toBe(dots[1]);
+    expect(dots[1]?.getAttribute('aria-pressed')).toBe('true');
+    expect(detail.textContent).toContain(`Pick ${dots[1]?.getAttribute('aria-label')?.split(' ')[0] ?? 'missing'}`);
+  });
+
+  it('compares my starters with any team from the League tab', () => {
+    render(140);
+    click($('#review-tab-league'));
+    const rows = [...container.querySelectorAll<HTMLButtonElement>('.review-standing')];
+    expect(rows).toHaveLength(10);
+    const mine = rows.find((row) => row.dataset.mine !== undefined);
+    expect(mine?.querySelector('.review-name')?.textContent).toBe('You');
+    const other = rows.filter((row) => row !== mine).at(-1);
+    if (!other) throw new Error('Missing team row');
+    click(other);
+    const name = other.querySelector('.review-name')?.textContent ?? '';
+    expect(other.getAttribute('aria-pressed')).toBe('true');
+    const compare = $('section[aria-label="Team comparison"]');
+    expect(compare.querySelector('h3')?.textContent).toBe(`You vs ${name}`);
+    expect([...compare.querySelectorAll('thead th')].map((cell) => cell.textContent)).toEqual(['Slot', 'You', name]);
+    expect(container.querySelectorAll('table[aria-label="Projected starter points by team and position"] tbody tr')).toHaveLength(10);
+    expect(container.querySelector('table[aria-label="Projected starter points by team and position"] tr[data-mine] th')?.textContent).toBe('You');
   });
 
   it('keeps the live Assistant while picks remain', () => {

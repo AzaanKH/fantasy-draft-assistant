@@ -4,7 +4,7 @@ import { createSlotSequence } from '@fantasy-draft/shared/draft';
 import { asVor } from '@fantasy-draft/shared/units';
 import { createDraftMockStore, draftMockFormat } from '@/stores/draft/draft-fixture';
 import { getDraftView } from '@/workspace/useDraftView';
-import { buildDraftReview, gradeForRank, GRADE_THRESHOLDS, type DraftReviewInput, type ReviewPick, type ReviewPlayer } from './draft-review';
+import { buildDraftReview, buildTimeline, gradeForRank, GRADE_THRESHOLDS, TIMELINE_CAP, type DraftReviewInput, type ReviewPick, type ReviewPlayer } from './draft-review';
 
 const LEAGUE: RosterRequirements = {
   ...DEFAULT_ROSTER_REQUIREMENTS,
@@ -180,6 +180,118 @@ describe('buildDraftReview: takeaways and waiver targets', () => {
 
   it('returns null without a roster for my team', () => {
     expect(buildDraftReview(input([team('a', 1)], { myTeamIndex: 3 }))).toBeNull();
+  });
+});
+
+describe('buildDraftReview: positions that cannot separate teams', () => {
+  const withDef = { ...LEAGUE, DEF: { starters: 1, max: 1 } };
+
+  it('shows a position every team ties at, zero projections included, with no rank or grade and keeps it out of the notes', () => {
+    // My defense projects 0 like everyone's: DEF can't be "1st" or a strength.
+    const rosters = [[...team('me', 0.9), p('me-def', 'DEF', 0)], [...team('a', 1), p('a-def', 'DEF', 0)], [...team('b', 1.1), p('b-def', 'DEF', 0)]];
+    const review = buildDraftReview(input(rosters, { requirements: withDef }));
+    expect(review?.groups.find((group) => group.group === 'DEF')).toMatchObject({ rank: null, grade: null, points: 0, teamPoints: [0, 0, 0] });
+    expect([...(review?.wentWell ?? []), ...(review?.couldImprove ?? [])].some((note) => note.includes('DEF'))).toBe(false);
+    expect(review?.waiverTargets.some((player) => player.position === 'DEF')).toBe(false);
+  });
+
+  it('treats a tie at real points the same way, but grades a position as soon as one team differs', () => {
+    const flatQb = (prefix: string, scale: number): ReviewPlayer[] => team(prefix, scale).map((player) => (player.position === 'QB' ? { ...player, projectedPoints: 300 } : player));
+    const review = buildDraftReview(input([flatQb('me', 1), flatQb('a', 0.8)]));
+    expect(review?.groups.find((group) => group.group === 'QB')).toMatchObject({ rank: null, grade: null });
+    expect(review?.groups.find((group) => group.group === 'RB')).toMatchObject({ rank: 1, grade: 'A+' });
+  });
+
+  it('names my starters and the best other team for each position', () => {
+    const review = buildDraftReview(input([team('me', 1), team('a', 1.2), team('b', 0.5)], { teamNames: new Map([[1, 'Sharks']]) }));
+    const rb = review?.groups.find((group) => group.group === 'RB');
+    expect(rb?.starters.map((player) => player.id)).toEqual(['me-rb1', 'me-rb2']);
+    expect(rb?.rival).toEqual({ teamIndex: 1, name: 'Sharks', points: 420 });
+  });
+
+  it('keeps every team’s lineup on its league row for the comparison', () => {
+    const review = buildDraftReview(input([team('me', 1), team('a', 2)]));
+    const leader = review?.league[0];
+    expect(leader?.name).toBe('Team 2');
+    expect(leader?.slots.map((slot) => [slot.label, slot.player?.id])).toEqual([
+      ['QB', 'a-qb'], ['TE', 'a-te'], ['RB1', 'a-rb1'], ['RB2', 'a-rb2'], ['WR1', 'a-wr1'], ['WR2', 'a-wr2'], ['FLEX', 'a-rb3'],
+    ]);
+  });
+});
+
+describe('buildDraftReview: pick detail and alternatives', () => {
+  const withKDef = { ...LEAGUE, K: { starters: 1, max: 1 }, DEF: { starters: 1, max: 1 } };
+  const mine = [
+    p('me-wr', 'WR', 200, { consensusAdp: 50 }), p('me-later-wr', 'WR', 260, { consensusAdp: 20 }),
+    p('me-def', 'DEF', 0, { consensusAdp: 406 }), p('me-k', 'K', 120, { consensusAdp: 30 }), p('me-kept', 'RB', 250, { consensusAdp: 40 }),
+  ];
+  const other = [p('their-rb', 'RB', 240), p('their-def', 'DEF', 50)];
+  const undrafted = [p('free-k', 'K', 900)];
+  const picks: ReviewPick[] = [
+    { pickNumber: 3, playerId: 'me-kept', teamIndex: 0, keeper: true },
+    { pickNumber: 5, playerId: 'me-wr', teamIndex: 0, keeper: false },
+    { pickNumber: 8, playerId: 'their-rb', teamIndex: 1, keeper: false },
+    { pickNumber: 12, playerId: 'me-later-wr', teamIndex: 0, keeper: false },
+    { pickNumber: 14, playerId: 'their-def', teamIndex: 1, keeper: false },
+    { pickNumber: 120, playerId: 'me-def', teamIndex: 0, keeper: false },
+    { pickNumber: 140, playerId: 'me-k', teamIndex: 0, keeper: false },
+  ];
+  const review = buildDraftReview(input([mine, other], {
+    picks, undrafted, requirements: withKDef, teamNames: new Map([[1, 'Sharks']]),
+    playerById: new Map([...mine, ...other, ...undrafted].map((player) => [player.id, player])),
+  }));
+
+  it('lists every one of my picks in draft order, keepers included', () => {
+    expect(review?.picks.map((pick) => [pick.label, pick.player.id, pick.keeper])).toEqual([
+      ['#3', 'me-kept', true], ['#5', 'me-wr', false], ['#12', 'me-later-wr', false], ['#120', 'me-def', false], ['#140', 'me-k', false],
+    ]);
+  });
+
+  it('never suggests a player on my own roster as the one I passed', () => {
+    // me-later-wr was on the board at #5 and beats me-wr, but I drafted him myself at #12.
+    expect(review?.picks.find((pick) => pick.player.id === 'me-wr')?.alternative).toEqual({
+      player: other[0], label: '#8', teamName: 'Sharks', edge: 4,
+    });
+    expect(review?.couldImprove).toContain('At #5 you took me-wr; their-rb went at #8 and is worth 4 more points over a fill-in starter.');
+  });
+
+  it('gives K, DEF and keepers no ADP gap and no alternative, and keeps them out of steals, reaches and the timeline', () => {
+    for (const id of ['me-kept', 'me-def', 'me-k']) {
+      expect(review?.picks.find((pick) => pick.player.id === id)).toMatchObject({ adp: null, gap: null, alternative: null });
+    }
+    expect(review?.gaps.map((gap) => gap.player.id)).toEqual(['me-wr', 'me-later-wr']);
+    expect(review?.reaches.map((gap) => gap.player.id)).toEqual(['me-wr']);
+    expect(review?.steals).toEqual([]);
+    expect(review?.timeline.points.map((point) => point.pickNumber)).toEqual([5, 12]);
+    expect(review?.couldImprove.some((note) => note.includes('me-def'))).toBe(false);
+  });
+
+  it('keeps the gap and ADP on a scored pick', () => {
+    expect(review?.picks.find((pick) => pick.player.id === 'me-later-wr')).toMatchObject({ adp: 20, gap: -8 });
+  });
+});
+
+describe('buildTimeline', () => {
+  it('uses a linear scale with five even ticks, at least ±20', () => {
+    const timeline = buildTimeline([{ pickNumber: 5, gap: 3 }, { pickNumber: 15, gap: -12 }]);
+    expect(timeline.limit).toBe(20);
+    expect(timeline.ticks).toEqual([-20, -10, 0, 10, 20]);
+    expect(timeline.points.map((point) => point.value)).toEqual([3, -12]);
+  });
+
+  it('rounds the scale up to the next 10 that fits every pick', () => {
+    expect(buildTimeline([{ pickNumber: 5, gap: 23 }, { pickNumber: 15, gap: -31 }]).ticks).toEqual([-40, -20, 0, 20, 40]);
+  });
+
+  it(`clamps outliers to ±${String(TIMELINE_CAP)} and marks them off the scale`, () => {
+    const timeline = buildTimeline([{ pickNumber: 5, gap: 23 }, { pickNumber: 145, gap: -261 }, { pickNumber: 100, gap: 50 }]);
+    expect(timeline.limit).toBe(TIMELINE_CAP);
+    expect(timeline.ticks).toEqual([-50, -25, 0, 25, 50]);
+    expect(timeline.points.map((point) => [point.value, point.offScale])).toEqual([[23, false], [-50, true], [50, false]]);
+  });
+
+  it('is empty without picks', () => {
+    expect(buildTimeline([])).toEqual({ limit: 20, ticks: [-20, -10, 0, 10, 20], points: [] });
   });
 });
 
