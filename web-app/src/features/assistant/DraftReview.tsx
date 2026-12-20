@@ -2,7 +2,7 @@ import type { Player } from '@fantasy-draft/shared/league';
 import { formatAdp } from '@/lib/player-status';
 import * as React from 'react';
 import { byeWindow, ordinal } from './roster-needs';
-import { ADP_GAP_THRESHOLD, type AdpGap, type DraftReview as Review, type Grade, type GroupReview, type LeagueRow, type PickReview, usesAdp } from './draft-review';
+import { ADP_GAP_THRESHOLD, type AdpGap, type DraftReview as Review, type Grade, type GroupReview, type LeagueRow, type PickReview, standingPoints, usesAdp } from './draft-review';
 import './decision-hero.css';
 import './roster-needs.css';
 import './draft-review.css';
@@ -117,7 +117,6 @@ function Overview({ review }: Props): React.ReactElement {
 }
 
 function Strip({ group, review, open, onToggle }: Props & { readonly group: GroupReview<Player>; readonly open: boolean; readonly onToggle: () => void }): React.ReactElement {
-  const [active, setActive] = React.useState(0);
   if (group.rank === null || group.grade === null) {
     return (
       <div className="review-strip" data-flat="">
@@ -133,27 +132,27 @@ function Strip({ group, review, open, onToggle }: Props & { readonly group: Grou
   const rival = group.rival;
   return (
     <>
-      <div className="review-strip" data-open={open || undefined}>
-        <button type="button" className="review-strip-toggle" aria-expanded={open} aria-controls={panel} onClick={onToggle}
-          aria-label={`${group.group}: ${points(group.points)} points, ${ordinal(group.rank)}, grade ${group.grade}`}
-        ><Position group={group.group} /></button>
-        <div className="review-bars" role="group" aria-label={`${group.group} points by team, lowest to highest`} data-position={group.group}
-          onKeyDown={(event) => { roving(event, setActive); }}>
+      {/* The whole row toggles. Bars only show tooltips on hover; the expansion lists every team's points for keyboard and screen readers. */}
+      <button type="button" className="review-strip" data-open={open || undefined} aria-expanded={open} aria-controls={panel} onClick={onToggle}
+        aria-label={`${group.group}: ${points(group.points)} points, ${ordinal(group.rank)}, grade ${group.grade}`}
+      >
+        <Position group={group.group} />
+        <span className="review-bars" aria-hidden="true" data-position={group.group}>
           {bars.map(({ team, value }, index) => {
             const height = Math.max(team.isMine ? 10 : 6, 50 * Math.abs(value - median) / range);
-            const tip = `${team.name}: ${points(value)} points`;
             return (
-              <span key={team.teamIndex} role="img" aria-label={tip} data-tip={tip} data-roving data-mine={team.isMine || undefined} tabIndex={index === active ? 0 : -1}>
+              <span key={team.teamIndex} data-tip={`${team.name}: ${points(value)} points`} data-mine={team.isMine || undefined}
+                style={{ '--tip-x': index / Math.max(1, bars.length - 1) } as React.CSSProperties}>
                 <i style={{ top: `${String(value >= median ? 50 - height : 50)}%`, height: `${String(height)}%` }} />
               </span>
             );
           })}
-        </div>
+        </span>
         <b data-tone={signTone(group.vsMedian)}>{signed(group.vsMedian)}</b>
         <span>{points(group.points)}</span>
         <span>{ordinal(group.rank)}</span>
         <b className="review-letter" data-tone={gradeTone(group.grade)}>{group.grade}</b>
-      </div>
+      </button>
       {open ? (
         <div id={panel} className="review-expand">
           <p>
@@ -166,6 +165,9 @@ function Strip({ group, review, open, onToggle }: Props & { readonly group: Grou
               {Math.round(group.points - rival.points) === 0 ? 'You are level.' : `You are ${signed(group.points - rival.points)}.`}
             </p>
           ) : null}
+          <p className="review-note">
+            <b>Every team: </b>{[...bars].reverse().map(({ team, value }) => `${team.name} ${points(value)}`).join(' · ')}
+          </p>
         </div>
       ) : null}
     </>
@@ -219,28 +221,30 @@ function Notes({ title, notes }: { readonly title: string; readonly notes: reado
 
 function Picks({ review }: Props): React.ReactElement {
   const [selected, setSelected] = React.useState<number | null>(review.picks[0]?.pickNumber ?? null);
+  // The list the selection came from, if any: narrow layouts repeat the detail under that row so focus and detail stay together.
+  const [from, setFrom] = React.useState<string | null>(null);
   const pick = review.picks.find((item) => item.pickNumber === selected) ?? null;
-  const detail = React.useRef<HTMLElement>(null);
-  const select = (pickNumber: number): void => {
-    setSelected(pickNumber);
-    // Narrow screens stack the detail above the lists: bring it into view (instantly, so reduced motion holds).
-    detail.current?.scrollIntoView({ block: 'nearest' });
-  };
+  const detail = pick ? <PickDetail pick={pick} /> : null;
+  const fromTimeline = (pickNumber: number): void => { setSelected(pickNumber); setFrom(null); };
+  const list = (title: string, rows: readonly (AdpGap<Player> | PickReview<Player>)[], note?: string): React.ReactElement => (
+    <PickList title={title} note={note} rows={rows} selected={selected} inline={from === title ? detail : null}
+      onSelect={(pickNumber) => { setSelected(pickNumber); setFrom(title); }} />
+  );
   return (
     <div className="review-picks">
       <section className="review-tl-wrap" aria-labelledby="review-tl-title">
         <h3 id="review-tl-title">Picks against ADP</h3>
-        <Timeline review={review} selected={selected} onSelect={setSelected} />
+        <Timeline review={review} selected={selected} onSelect={fromTimeline} />
       </section>
-      <aside ref={detail} className="review-detail" aria-label="Pick detail" aria-live="polite">
-        {pick ? <PickDetail pick={pick} /> : <p className="review-note">No picks yet.</p>}
+      <aside className="review-detail" aria-label="Pick detail" aria-live="polite">
+        {detail ?? <p className="review-note">No picks yet.</p>}
       </aside>
       <div className="review-pick-lists">
         <div className="review-grid">
-          <PickList title="Best value" note="None by 10 or more picks." rows={review.steals} selected={selected} onSelect={select} />
-          <PickList title="Reaches" note="None by 10 or more picks." rows={review.reaches} selected={selected} onSelect={select} />
+          {list('Best value', review.steals, 'None by 10 or more picks.')}
+          {list('Reaches', review.reaches, 'None by 10 or more picks.')}
         </div>
-        <PickList title="All your picks" rows={review.picks} selected={selected} onSelect={select} />
+        {list('All your picks', review.picks)}
       </div>
     </div>
   );
@@ -288,7 +292,7 @@ function Timeline({ review, selected, onSelect }: Props & { readonly selected: n
               aria-pressed={selected === dot.pickNumber} tabIndex={focusable === dot.pickNumber ? 0 : -1}
               aria-label={`${gap?.label ?? ''} ${gap?.player.name ?? ''}, ${gapText(dot.gap)}${dot.offScale ? ', off the scale' : ''}`}
               data-tip={`${gap?.label ?? ''} ${gap?.player.name ?? ''} ${signed(dot.gap)}`}
-              style={{ left: `${String(x(dot.pickNumber))}%`, top: `${String(y(dot.value))}%`, color: color(dot.gap) }}
+              style={{ left: `${String(x(dot.pickNumber))}%`, top: `${String(y(dot.value))}%`, color: color(dot.gap), '--tip-x': x(dot.pickNumber) / 100 } as React.CSSProperties}
               onClick={() => { onSelect(dot.pickNumber); }}
             />
           );
@@ -298,11 +302,13 @@ function Timeline({ review, selected, onSelect }: Props & { readonly selected: n
   );
 }
 
-function PickList({ title, note, rows, selected, onSelect }: {
+function PickList({ title, note, rows, selected, inline, onSelect }: {
   readonly title: string;
-  readonly note?: string;
+  readonly note?: string | undefined;
   readonly rows: readonly (AdpGap<Player> | PickReview<Player>)[];
   readonly selected: number | null;
+  /** The pick detail to show under the selected row on narrow layouts (CSS hides it beside the sticky detail). */
+  readonly inline: React.ReactNode;
   readonly onSelect: (pickNumber: number) => void;
 }): React.ReactElement {
   return (
@@ -322,6 +328,7 @@ function PickList({ title, note, rows, selected, onSelect }: {
                   </>
                 )}
               </button>
+              {inline !== null && selected === row.pickNumber ? <div className="review-detail review-detail-inline">{inline}</div> : null}
             </li>
           ))}
         </ul>
@@ -364,10 +371,12 @@ function League({ review }: Props): React.ReactElement {
   const other = review.league.find((team) => team.teamIndex === selected && !team.isMine) ?? null;
   const span = Math.max(1, ...review.league.map((team) => Math.abs(team.vsMedian)));
   const graded = review.groups.filter((group) => group.rank !== null);
+  const totals = new Map(standingPoints(review.league).map((label, index) => [review.league[index]?.teamIndex, label]));
+  const total = (team: LeagueRow<Player>): string => totals.get(team.teamIndex) ?? points(team.points);
   return (
     <>
       <div className="review-league">
-        <section aria-labelledby="review-standings">
+        <section className="review-standings" aria-labelledby="review-standings">
           <h3 id="review-standings">Projected standings</h3>
           <p className="review-note">Bars show each team against the league median of {points(review.points - review.vsMedian)} starter points. Select a team to compare.</p>
           <ul className="review-rows">
@@ -380,13 +389,11 @@ function League({ review }: Props): React.ReactElement {
                     onClick={() => { setSelected(team.teamIndex); }}>
                     <span>{ordinal(team.rank)}</span>
                     <span className="review-name">{team.name}</span>
-                    <svg aria-hidden="true" height="14">
-                      <rect x={`${String(team.vsMedian < 0 ? 50 - width : 50)}%`} y="2" width={`${String(width)}%`} height="10" rx="2"
-                        fill={team.isMine ? 'var(--color-primary)' : 'var(--color-muted-foreground)'} />
-                      <line x1="50%" x2="50%" y2="14" stroke="var(--color-muted-foreground)" />
-                    </svg>
+                    <span className="review-standing-bar" aria-hidden="true">
+                      <i style={{ left: `${String(team.vsMedian < 0 ? 50 - width : 50)}%`, width: `${String(width)}%` }} />
+                    </span>
                     <span>{signed(team.vsMedian)}</span>
-                    <span>{points(team.points)}</span>
+                    <span>{total(team)}</span>
                   </button>
                 </li>
               );
@@ -394,7 +401,7 @@ function League({ review }: Props): React.ReactElement {
           </ul>
         </section>
         <section className="review-detail" aria-label="Team comparison" aria-live="polite">
-          {mine && other ? <Compare mine={mine} other={other} /> : <p className="review-note">Select a team to compare.</p>}
+          {mine && other ? <Compare mine={mine} other={other} total={total} /> : <p className="review-note">Select a team to compare.</p>}
         </section>
       </div>
       <h3>All teams by position</h3>
@@ -406,7 +413,7 @@ function League({ review }: Props): React.ReactElement {
               <tr key={team.teamIndex} data-mine={team.isMine || undefined}>
                 <th scope="row">{team.name}</th>
                 {graded.map((group) => <td key={group.group}>{points(group.teamPoints[team.teamIndex] ?? 0)}</td>)}
-                <td>{points(team.points)}</td>
+                <td>{total(team)}</td>
               </tr>
             ))}
           </tbody>
@@ -416,7 +423,11 @@ function League({ review }: Props): React.ReactElement {
   );
 }
 
-function Compare({ mine, other }: { readonly mine: LeagueRow<Player>; readonly other: LeagueRow<Player> }): React.ReactElement {
+function Compare({ mine, other, total }: {
+  readonly mine: LeagueRow<Player>;
+  readonly other: LeagueRow<Player>;
+  readonly total: (team: LeagueRow<Player>) => string;
+}): React.ReactElement {
   const cell = (row: LeagueRow<Player>, key: string): string => {
     const player = row.slots.find((slot) => slot.key === key)?.player;
     return player ? `${player.name} · ${points(player.projectedPoints)}` : 'Empty';
@@ -434,7 +445,7 @@ function Compare({ mine, other }: { readonly mine: LeagueRow<Player>; readonly o
               <td>{cell(other, slot.key)}</td>
             </tr>
           ))}
-          <tr><th scope="row">Total</th><td>{points(mine.points)}</td><td>{points(other.points)}</td></tr>
+          <tr><th scope="row">Total</th><td>{total(mine)}</td><td>{total(other)}</td></tr>
         </tbody>
       </table>
     </>

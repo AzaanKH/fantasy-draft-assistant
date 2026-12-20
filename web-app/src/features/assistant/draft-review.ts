@@ -146,6 +146,17 @@ export interface LeagueRow<P extends ReviewPlayer = ReviewPlayer> {
   readonly slots: readonly LineupRow<P>[];
 }
 
+/**
+ * Point totals for display, whole points unless two teams round to the same number but rank apart: those get one
+ * decimal, so 1,949.1 and 1,948.6 do not read as a tie.
+ */
+export function standingPoints(rows: readonly Pick<LeagueRow, 'points' | 'rank'>[]): string[] {
+  const whole = (value: number): string => Math.round(value).toLocaleString('en-US');
+  return rows.map((row) => rows.some((other) => other.rank !== row.rank && whole(other.points) === whole(row.points))
+    ? row.points.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+    : whole(row.points));
+}
+
 /** Farthest a timeline dot sits from 0 before it clamps to the edge with an off-scale marker. */
 export const TIMELINE_CAP = 50;
 

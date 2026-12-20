@@ -133,18 +133,49 @@ describe('AssistantPage after the draft', () => {
 
   it('expands a position row into my starters and the best other team', () => {
     render(140);
-    const toggle = $('.review-strip-toggle');
+    const toggle = $('button.review-strip');
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
     click(toggle);
     expect(toggle.getAttribute('aria-expanded')).toBe('true');
     const panel = $(`#${toggle.getAttribute('aria-controls') ?? ''}`);
     expect(panel.textContent).toMatch(/starters: /);
     expect(panel.textContent).toMatch(/Best other team: Team \d+, [\d,]+ points\./);
-    // Every team bar has a name and a tooltip with the team and points.
-    const bars = container.querySelectorAll('.review-bars [role=img]');
-    expect(bars.length).toBeGreaterThanOrEqual(10);
-    expect(bars[0]?.getAttribute('aria-label')).toMatch(/^(You|Team \d+): [\d,]+ points$/);
-    expect(bars[0]?.getAttribute('data-tip')).toBe(bars[0]?.getAttribute('aria-label'));
+    // Every team's points are in the expansion, since the bars are hover-only decoration.
+    expect(panel.textContent).toMatch(/Every team: ((You|Team \d+) [\d,]+( · )?){10}$/);
+    const bars = toggle.querySelectorAll('.review-bars [data-tip]');
+    expect(bars.length).toBe(10);
+    expect(bars[0]?.getAttribute('data-tip')).toMatch(/^(You|Team \d+): [\d,]+ points$/);
+    // The bars hold nothing focusable, so the row stays one valid button.
+    expect(toggle.querySelectorAll('button, [tabindex]')).toHaveLength(0);
+  });
+
+  it('toggles a position row from a click anywhere on it, bars included', () => {
+    render(140);
+    const toggle = $('button.review-strip');
+    click(toggle.querySelector('.review-bars [data-tip] i') as Element);
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    click(toggle.querySelector('.review-letter') as Element);
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('keeps focus on a late pick row and shows its detail right under it, without scrolling away', () => {
+    render(140);
+    click($('#review-tab-picks'));
+    const row = [...container.querySelectorAll<HTMLButtonElement>('section[aria-label="All your picks"] .review-row')].at(-1);
+    if (!row) throw new Error('Missing pick row');
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
+    row.focus();
+    click(row);
+    expect(document.activeElement).toBe(row);
+    expect(scroll).not.toHaveBeenCalled();
+    const inline = row.nextElementSibling;
+    expect(inline?.classList.contains('review-detail-inline')).toBe(true);
+    expect(inline?.textContent).toContain(`Pick ${row.firstElementChild?.textContent ?? 'missing'}`);
+    // Only the list the row came from repeats the detail; a timeline selection drops it.
+    expect(container.querySelectorAll('.review-detail-inline')).toHaveLength(1);
+    click($('.review-dot'));
+    expect(container.querySelectorAll('.review-detail-inline')).toHaveLength(0);
   });
 
   it('shows a pick’s detail when a list row or a timeline dot is selected, keyboard included', () => {
@@ -190,6 +221,15 @@ describe('AssistantPage after the draft', () => {
     expect([...compare.querySelectorAll('thead th')].map((cell) => cell.textContent)).toEqual(['Slot', 'You', name]);
     expect(container.querySelectorAll('table[aria-label="Projected starter points by team and position"] tbody tr')).toHaveLength(10);
     expect(container.querySelector('table[aria-label="Projected starter points by team and position"] tr[data-mine] th')?.textContent).toBe('You');
+  });
+
+  it('never shows two differently ranked teams with the same standing total', () => {
+    render(140);
+    click($('#review-tab-league'));
+    const totals = [...container.querySelectorAll('.review-standing')].map((row) => row.lastElementChild?.textContent);
+    expect(totals).toHaveLength(10);
+    expect(new Set(totals).size).toBe(10);
+    expect(container.querySelector('.review-standing svg')).toBeNull();
   });
 
   it('keeps the live Assistant while picks remain', () => {

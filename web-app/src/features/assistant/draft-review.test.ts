@@ -4,7 +4,7 @@ import { createSlotSequence } from '@fantasy-draft/shared/draft';
 import { asVor } from '@fantasy-draft/shared/units';
 import { createDraftMockStore, draftMockFormat } from '@/stores/draft/draft-fixture';
 import { getDraftView } from '@/workspace/useDraftView';
-import { buildDraftReview, buildTimeline, gradeForRank, GRADE_THRESHOLDS, TIMELINE_CAP, type DraftReviewInput, type ReviewPick, type ReviewPlayer } from './draft-review';
+import { buildDraftReview, buildTimeline, gradeForRank, GRADE_THRESHOLDS, standingPoints, TIMELINE_CAP, type DraftReviewInput, type ReviewPick, type ReviewPlayer } from './draft-review';
 
 const LEAGUE: RosterRequirements = {
   ...DEFAULT_ROSTER_REQUIREMENTS,
@@ -329,5 +329,16 @@ describe('buildDraftReview on the 10×14 mock draft', () => {
     // 1.05's ADP clamps to 1, so the first full 12-pick gap is 2.06 (pick 16).
     expect(review?.steals[0]?.label).toBe('2.06');
     expect(state.draftHistory.filter((pick) => pick.source === 'keeper').map((pick) => pick.pickNumber)).toEqual([1, 70, 140]);
+  });
+});
+
+describe('standingPoints', () => {
+  it('shows whole points unless differently ranked teams round to the same number', () => {
+    expect(standingPoints([{ points: 1949.1, rank: 1 }, { points: 1948.6, rank: 2 }, { points: 1894.4, rank: 3 }]))
+      .toEqual(['1,949.1', '1,948.6', '1,894']);
+  });
+
+  it('keeps whole points for a true tie in rank', () => {
+    expect(standingPoints([{ points: 1800.2, rank: 1 }, { points: 1799.9, rank: 1 }])).toEqual(['1,800', '1,800']);
   });
 });
