@@ -32,6 +32,8 @@ import { AnalysisPinProbe } from './AnalysisPinProbe';
 import { useAssistantSubject } from './useAssistantSubject';
 import { useAssistantDock } from './assistant-dock-preference';
 import { RosterNeeds } from './RosterNeeds';
+import { DraftReview } from './DraftReview';
+import { buildDraftReview } from './draft-review';
 import {
   getAlertSignals,
   getAssistantDraftMode,
@@ -119,6 +121,30 @@ export function AssistantPage({
   );
 
   const keeperPickNumbers = useDraftView((view) => view.keeperPickNumbers);
+  const keepers = useDraftView((view) => view.effectiveKeepers);
+  // Every pick made (or the provider says the draft is over): the review replaces the call and the suggestions.
+  const draftComplete = currentPick > config.totalTeams * config.totalRounds || liveSync.synchronizationState === 'complete';
+  const review = React.useMemo(() => {
+    if (!draftComplete) return null;
+    const order = createSlotSequence({ type: config.draftType, teams: config.totalTeams, rounds: config.totalRounds });
+    const keeperPicks = keepers.map((keeper) => ({
+      pickNumber: order.forTeamRound(keeper.teamIndex, keeper.round).pick, playerId: keeper.playerId, teamIndex: keeper.teamIndex, keeper: true,
+    }));
+    const keeperIds = new Set(keepers.map((keeper) => keeper.playerId));
+    return buildDraftReview({
+      teamRosters: teamRosters.map((roster) => POSITIONS.flatMap((position) => roster[position]).flatMap((id) => playerById.get(id) ?? [])),
+      picks: [...keeperPicks, ...draftHistory.filter((pick) => !keeperIds.has(pick.playerId)).map((pick) => ({
+        pickNumber: pick.pickNumber, playerId: pick.playerId, teamIndex: pick.teamIndex,
+        keeper: pick.source === 'keeper' || keeperPickNumbers.has(pick.pickNumber),
+      }))],
+      undrafted: available,
+      playerById,
+      myTeamIndex: config.myPickPosition - 1,
+      requirements: config.rosterRequirements,
+      pickLabel: (pick) => order.label(pick),
+      teamNames: teamNamesFrom(draftHistory),
+    });
+  }, [available, config, draftComplete, draftHistory, keeperPickNumbers, keepers, playerById, teamRosters]);
   const pickWindow = getPickWindow(currentPick, config.totalTeams, config.totalRounds, config.myPickPosition, config.draftType, keeperPickNumbers);
   const finalPick = pickWindow.nextPick === null;
   const order = createSlotSequence({ type: config.draftType, teams: config.totalTeams, rounds: config.totalRounds });
@@ -270,6 +296,14 @@ export function AssistantPage({
       <PausedAssistant onReturnToDraft={onReturnToDraft}>
         <DraftReadinessBlockedNotice readiness={decision.readiness} />
       </PausedAssistant>
+    );
+  }
+
+  if (review) {
+    return (
+      <main className="assistant-workspace rec-workspace" data-suggestion-keys="">
+        <DraftReview review={review} />
+      </main>
     );
   }
 
