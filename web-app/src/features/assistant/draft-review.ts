@@ -331,10 +331,11 @@ export function buildDraftReview<P extends ReviewPlayer>(input: DraftReviewInput
   if (risky.length > 0) {
     couldImprove.push(`${String(risky.length)} ${risky.length === 1 ? 'starter is' : 'starters are'} rated high risk: ${risky.map((player) => player.name).join(', ')}.`);
   }
-  // Depth: a position the league starts two or more of (RB and WR by default) with nobody behind its starters.
+  // Depth: a position the league starts two or more of (RB and WR by default) with nobody behind its starters. An empty
+  // starting slot there already has its own note.
   for (const position of POSITIONS) {
     const count = requirements[position].starters;
-    if (count < 2 || myLineup.bench.some((player) => player.position === position)) continue;
+    if (count < 2 || emptySlots.some((slot) => slot.group === position) || myLineup.bench.some((player) => player.position === position)) continue;
     couldImprove.push(`No ${position} on the bench behind your ${String(count)} starters.`);
   }
 
