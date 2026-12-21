@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Taste · FantasyPros Draft Assistant</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap">
+<style>
+  :root {
+    --taste-ground: #ffffff;
+    --taste-wash: #f3f5f9;
+    --taste-line: #ebeef4;
+    --taste-ink: #16191d;
+    --taste-ink-soft: #525a67;
+    --taste-accent: #2f66dd;
+    --taste-link: #0769de;
+    --taste-agree: #2e9e5b;
+    --taste-premium: #facd39;
+    --taste-sans: "Poppins", system-ui, sans-serif;
+    --taste-radius: 8px;
+    --taste-ease: cubic-bezier(.4, 0, .2, 1);
+  }
+</style>
+<script src="canvas.js"></script>
+</head>
+<body>
+<!--
+TASTE · FantasyPros Draft Assistant (2026, Manual / Sync assistant, light)
+Source:   support.fantasypros.com article image "assign drafted players in the Manual Draft Assistant" (1204×775, 1×) +
+          measured digest of draftwizard.fantasypros.com/football/draft-assistant/ · captured 2026-12-15.
+          The live assistant needs a paid sign-in: sizes and the tag tints are read off the image (≈).
+          source.png is the reference: not committed, remove it before sharing.
+Feels:    a clean, light advice feed: a big headshot, one green "experts agree" number, one blue button, notes you can read
+Rules:    - White cards on #f9fafb, 1px #ebeef4 borders, radius 8; only the lead suggestion lifts (0 8px 24px rgba(22,25,29,.08))
+          - The headline number is "% experts agree": Poppins 600 22/1 in #2e9e5b, "Experts" 13/1 under it; nothing else is green
+          - Blue #2f66dd fills the one action per card (Draft), radius 6, Poppins 500 13; yellow #facd39 marks premium only
+          - Headshot bleeds the card's left edge, 110 wide, on its team colour; position tag is a pale tint, ink #16191d, radius 4
+          - Picks rail: each pick a #f0f2f5 card with "Team needs" chips; the pick on the clock is a black card
+Swaps:    none: Poppins is the source face (open licence). Headshots are drawn, not photos.
+Avoid:    dark themes, more than one blue fill per card, all-caps headings, dense tables in the suggestion feed
+-->
+
+<template id="source" data-name="Source · FantasyPros Draft Assistant suggestions + picks rail (1204×775)" data-w="720">
+  <style>:host { display: block; background: #f3f5f9; padding: 12px; } img { display: block; width: 100%; height: auto; border-radius: 6px; } p { margin: 8px 2px 0; font: 12px/16px var(--taste-sans); color: #525a67; }</style>
+  <img src="source.png" alt="FantasyPros Draft Assistant: four suggestion cards with expert percentages and a picks rail showing team needs">
+  <p>Reference only. Not committed, remove before sharing.</p>
+</template>
+
+<template id="palette" data-name="Palette · white feed, one blue action, agree green" data-w="640">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font: 12px/16px var(--taste-sans); }
+    .wrap { padding: 28px; }
+    .strip { display: flex; height: 100px; border-radius: 8px; overflow: hidden; outline: 1px solid var(--taste-line); }
+    .keys { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px 16px; margin-top: 20px; }
+    .keys i { display: block; height: 22px; border-radius: 4px; margin-bottom: 6px; outline: 1px solid var(--taste-line); }
+    .role { color: var(--taste-ink-soft); }
+    h4 { grid-column: 1 / -1; margin: 8px 0 0; font: 600 12px/1 var(--taste-sans); color: var(--taste-ink-soft); }
+  </style>
+  <div class="wrap">
+    <div class="strip"><div style="flex:67;background:#fff"></div><div style="flex:15;background:#f0f2f5"></div><div style="flex:5;background:#dadce2"></div><div style="flex:4;background:#16191d"></div><div style="flex:3;background:#2f66dd"></div><div style="flex:2;background:#525a67"></div><div style="flex:1.5;background:#2e9e5b"></div><div style="flex:1;background:#c9b8f5"></div><div style="flex:1;background:#a6e2f2"></div><div style="flex:1;background:#98e3ac"></div><div style="flex:1;background:#f9a0b4"></div><div style="flex:.6;background:#facd39"></div></div>
+    <div class="keys">
+      <div><i style="background:#fff"></i>#ffffff<div class="role">cards · 67%</div></div>
+      <div><i style="background:#f0f2f5"></i>#f0f2f5<div class="role">page, rail cards</div></div>
+      <div><i style="background:#ebeef4"></i>#ebeef4<div class="role">borders</div></div>
+      <div><i style="background:#16191d"></i>#16191d<div class="role">ink, on-the-clock card</div></div>
+      <div><i style="background:#525a67"></i>#525a67<div class="role">secondary ink</div></div>
+      <div><i style="background:#2f66dd"></i>#2f66dd<div class="role">Draft button</div></div>
+      <div><i style="background:#0769de"></i>#0769de<div class="role">links, "read more"</div></div>
+      <div><i style="background:#2e9e5b"></i>#2e9e5b ≈<div class="role">% experts agree</div></div>
+      <div><i style="background:#facd39"></i>#facd39<div class="role">premium, locks</div></div>
+      <h4>Position tints (tags and team-needs chips, ≈)</h4>
+      <div><i style="background:#c9b8f5"></i>#c9b8f5<div class="role">QB</div></div>
+      <div><i style="background:#a6e2f2"></i>#a6e2f2<div class="role">RB</div></div>
+      <div><i style="background:#98e3ac"></i>#98e3ac<div class="role">WR</div></div>
+      <div><i style="background:#f9a0b4"></i>#f9a0b4<div class="role">TE</div></div>
+    </div>
+  </div>
+</template>
+
+<template id="fonts" data-name="Fonts · Poppins, four weights" data-w="560">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font-family: var(--taste-sans); }
+    .card { padding: 28px; display: grid; grid-template-columns: auto 1fr; gap: 6px 26px; align-items: end; }
+    .aa { font-size: 104px; line-height: .85; font-weight: 600; }
+    .set { font-size: 14px; line-height: 22px; color: var(--taste-ink-soft); word-break: break-all; }
+    .weights { grid-column: 1 / -1; margin-top: 20px; border-top: 1px solid var(--taste-line); }
+    .weights div { display: flex; justify-content: space-between; align-items: baseline; padding: 10px 0; border-bottom: 1px solid var(--taste-line); font-size: 19px; }
+    .weights span { font-size: 12px; font-weight: 400; color: var(--taste-ink-soft); }
+    .name { grid-column: 1 / -1; margin-top: 12px; font-size: 12px; color: var(--taste-ink-soft); }
+  </style>
+  <div class="card">
+    <div class="aa">Aa</div>
+    <div class="set">ABCDEFGHIJKLMNOPQRSTUVWXYZ abcdefghijklmnopqrstuvwxyz 0123456789</div>
+    <div class="weights">
+      <div style="font-weight:600">Suggestions · 58% <span>600 · titles, agree %</span></div>
+      <div style="font-weight:500">Drew London <span>500 · player names, buttons</span></div>
+      <div style="font-weight:400">WR · ATL · Bye 5 <span>400 · meta, notes</span></div>
+      <div style="font-weight:300">Pick a title-winning team <span>300 · long marketing copy</span></div>
+    </div>
+    <div class="name">Poppins (Google Fonts, OFL). No swap.</div>
+  </div>
+</template>
+
+<template id="type-scale" data-name="Type scale · section title to chip" data-w="660">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font-family: var(--taste-sans); }
+    .row { display: grid; grid-template-columns: 1fr 220px; align-items: baseline; gap: 20px; padding: 12px 28px; border-top: 1px solid var(--taste-line); }
+    .row:first-child { border-top: 0; padding-top: 26px; } .row:last-child { padding-bottom: 26px; }
+    .label { font-size: 11px; line-height: 15px; color: var(--taste-ink-soft); }
+  </style>
+  <div class="row"><span style="font:600 22px/28px var(--taste-sans)">Your suggestions</span><span class="label">section · 600 · 22/28 · 0</span></div>
+  <div class="row"><span style="font:600 22px/1 var(--taste-sans);color:var(--taste-agree)">41%</span><span class="label">agree % · 600 · 22/22 · green</span></div>
+  <div class="row"><span style="font:500 18px/24px var(--taste-sans)">Brian Thomas Jr.</span><span class="label">name · 500 · 18/24 · 0</span></div>
+  <div class="row"><span style="font:400 13px/18px var(--taste-sans);color:var(--taste-ink-soft)">Overall 9 (WR 6), ADP 11</span><span class="label">meta · 400 · 13/18 · 0</span></div>
+  <div class="row"><span style="font:400 13px/20px var(--taste-sans)"><b style="font-weight:600">Expert Note:</b> Volume should climb with a healthier line.</span><span class="label">note · 400 · 13/20, lead 600</span></div>
+  <div class="row"><span style="font:500 11px/1 var(--taste-sans);color:var(--taste-ink-soft)">Team needs</span><span class="label">rail label · 500 · 11/11 · 0</span></div>
+</template>
+
+<template id="signature" data-name="Signature · the suggestion stack, lead card lifted" data-w="760">
+  <style>
+    :host { display: block; background: #f9fafb; color: var(--taste-ink); font-family: var(--taste-sans); padding: 22px 26px 26px; }
+    .top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+    h2 { margin: 0; font: 600 22px/28px var(--taste-sans); }
+    .ctrl { display: flex; align-items: center; gap: 12px; font-size: 13px; color: var(--taste-ink-soft); }
+    .sw { width: 36px; height: 20px; border-radius: 10px; background: var(--taste-accent); position: relative; }
+    .sw::after { content: ""; position: absolute; right: 3px; top: 3px; width: 14px; height: 14px; border-radius: 50%; background: #fff; }
+    .strat { font: 500 12px/1 var(--taste-sans); color: var(--taste-accent); background: #e6ecf9; border: 0; border-radius: 6px; padding: 9px 14px; }
+    .tabs { display: flex; gap: 16px; font: 500 13px/1 var(--taste-sans); color: var(--taste-ink-soft); margin: 10px 0 14px; }
+    .tabs b { color: var(--taste-link); font-weight: 600; }
+    .card { display: grid; grid-template-columns: 104px 1fr auto auto; gap: 16px; align-items: center; background: #fff; border: 1px solid var(--taste-line); border-radius: 8px; overflow: hidden; margin: 0 14px 10px; }
+    .card.lead { margin: 0 0 10px; box-shadow: 0 8px 24px rgba(22,25,29,.08); grid-template-rows: auto auto; }
+    .ph { height: 100%; min-height: 92px; align-self: stretch; position: relative; overflow: hidden; }
+    .ph::before { content: ""; position: absolute; left: 50%; top: 16%; width: 46%; height: 52%; translate: -50% 0; border-radius: 46% 46% 42% 42%; background: radial-gradient(circle at 50% 40%, #7a4b2f, #4b2c1a); }
+    .ph::after { content: ""; position: absolute; left: 50%; bottom: -16%; width: 100%; height: 42%; translate: -50% 0; border-radius: 50% 50% 0 0; background: rgba(0,0,0,.35); }
+    .nm b { display: block; font: 500 18px/24px var(--taste-sans); }
+    .meta { display: flex; gap: 6px; align-items: center; font-size: 13px; color: var(--taste-ink-soft); margin: 2px 0; }
+    .tag { font: 500 11px/1 var(--taste-sans); color: var(--taste-ink); border-radius: 4px; padding: 3px 6px; }
+    .ag { text-align: center; } .ag b { display: block; font: 600 22px/1 var(--taste-sans); color: var(--taste-agree); } .ag span { font-size: 12px; color: var(--taste-ink-soft); }
+    .lead .ag b { color: var(--taste-agree); } .card:not(.lead) .ag b { color: var(--taste-ink); }
+    button.dr { font: 500 13px/1 var(--taste-sans); color: #fff; background: var(--taste-accent); border: 0; border-radius: 6px; padding: 12px 22px; margin-right: 16px; cursor: pointer; transition: background-color 150ms var(--taste-ease); }
+    button.dr:hover { background: #2453bb; } button:focus-visible { outline: 2px solid var(--taste-link); outline-offset: 2px; }
+    .note { grid-column: 1 / -1; background: #f9fafb; border-top: 1px solid var(--taste-line); padding: 10px 18px; font-size: 13px; line-height: 20px; }
+    .note b { font-weight: 600; } .note a { color: var(--taste-link); text-decoration: none; }
+    @media (prefers-reduced-motion: reduce) { button.dr { transition: none; } }
+  </style>
+  <div class="top"><h2>Suggestions</h2><div class="ctrl">Upside mode <span class="sw" aria-hidden="true"></span><button class="strat" type="button">Draft strategy</button></div></div>
+  <div class="tabs"><b>All</b><span>QB</span><span>RB</span><span>WR</span><span>TE</span><span>K</span><span>DST</span><span>FLX</span></div>
+  <div class="card lead">
+    <div class="ph" style="background:#a71930"></div>
+    <div class="nm"><b>Marvin Harrison Jr.</b><div class="meta"><span class="tag" style="background:#98e3ac">WR</span>ARI · Bye 8</div><div class="meta">Overall 14 (WR 9), ADP 16</div></div>
+    <div class="ag"><b>58%</b><span>Experts</span></div>
+    <button class="dr" type="button">Draft</button>
+    <div class="note"><b>Expert Note:</b> Second-year receivers with his target share tend to jump a tier. The schedule after the bye is soft. <a href="#">…read more</a></div>
+  </div>
+  <div class="card"><div class="ph" style="background:#0076b6"></div><div class="nm"><b>Sam LaPorta</b><div class="meta"><span class="tag" style="background:#f9a0b4">TE</span>DET · Bye 8</div><div class="meta">Overall 19 (TE 3), ADP 22</div></div><div class="ag"><b>23%</b><span>Experts</span></div><button class="dr" type="button">Draft</button></div>
+  <div class="card"><div class="ph" style="background:#fb4f14"></div><div class="nm"><b>Chase Brown</b><div class="meta"><span class="tag" style="background:#a6e2f2">RB</span>CIN · Bye 10</div><div class="meta">Overall 21 (RB 11), ADP 20</div></div><div class="ag"><b>11%</b><span>Experts</span></div><button class="dr" type="button">Draft</button></div>
+</template>
+
+<template id="buttons" data-name="Button · Draft, rest, hover, press, focus, done" data-w="560">
+  <style>
+    :host { display: block; background: var(--taste-ground); font-family: var(--taste-sans); }
+    .grid { display: grid; grid-template-columns: repeat(5, auto); justify-content: start; gap: 14px 16px; padding: 26px; align-items: center; }
+    .label { font-size: 11px; color: var(--taste-ink-soft); }
+    button { font: 500 13px/1 var(--taste-sans); border-radius: 6px; padding: 12px 20px; cursor: pointer; border: 1px solid transparent; transition: background-color 150ms var(--taste-ease), transform 150ms var(--taste-ease); }
+    .p { color: #fff; background: var(--taste-accent); } .p:hover, .p.h { background: #2453bb; }
+    .s { color: var(--taste-ink); background: #fff; border-color: #dadce2; } .s:hover, .s.h { background: var(--taste-wash); }
+    button:active, .a { transform: scale(.97); }
+    button:focus-visible, .f { outline: 2px solid var(--taste-link); outline-offset: 2px; }
+    .done { color: var(--taste-ink-soft); background: var(--taste-wash); cursor: default; }
+    @media (prefers-reduced-motion: reduce) { button { transition: none; } }
+  </style>
+  <div class="grid">
+    <span class="label">rest</span><span class="label">hover</span><span class="label">press</span><span class="label">focus</span><span class="label">taken</span>
+    <button class="p" type="button">Draft</button><button class="p h" type="button">Draft</button><button class="p a" type="button">Draft</button><button class="p f" type="button">Draft</button><button class="done" type="button" disabled>Drafted</button>
+    <button class="s" type="button">+ Suggest another</button><button class="s h" type="button">+ Suggest another</button><button class="s a" type="button">+ Suggest another</button><button class="s f" type="button">+ Suggest another</button><button class="done" type="button" disabled>No more</button>
+  </div>
+</template>
+
+<template id="picks-rail" data-name="Picks rail · on the clock, upcoming picks with team needs" data-w="300">
+  <style>
+    :host { display: block; background: #fff; font-family: var(--taste-sans); color: var(--taste-ink); padding: 16px; }
+    .hd { display: flex; justify-content: space-between; align-items: baseline; font: 600 16px/1 var(--taste-sans); margin-bottom: 12px; } .hd span { font: 400 11px var(--taste-sans); color: var(--taste-ink-soft); }
+    .rd { text-align: center; font-size: 12px; color: var(--taste-ink-soft); margin-bottom: 8px; }
+    .pk { background: #f0f2f5; border-radius: 8px; margin-bottom: 8px; overflow: hidden; }
+    .tm { background: #e4e7ec; text-align: center; font: 500 11px/1 var(--taste-sans); padding: 6px; }
+    .bd { display: grid; grid-template-columns: 36px 30px 1fr; align-items: center; gap: 8px; padding: 8px 10px; }
+    .no { font: 600 13px/1 var(--taste-sans); }
+    .hel { width: 28px; height: 24px; border-radius: 12px 14px 6px 6px; position: relative; }
+    .hel::after { content: ""; position: absolute; right: -2px; bottom: 3px; width: 10px; height: 7px; border: 2px solid #fff; border-left: 0; border-radius: 0 3px 3px 0; }
+    .nd small { display: block; font-size: 10px; color: var(--taste-ink-soft); margin-bottom: 3px; }
+    .ch { display: inline-block; font: 500 10px/1 var(--taste-sans); border-radius: 4px; padding: 3px 4px; margin-right: 2px; }
+    .clock { background: #16191d; color: #fff; } .clock .tm { background: #2a2f36; color: #fff; }
+    .clock .bd { grid-template-columns: 36px 1fr; padding: 12px 10px; } .clock b { font-weight: 600; font-size: 13px; }
+  </style>
+  <div class="hd">Picks <span>Current pick</span></div>
+  <div class="rd">Rd 2</div>
+  <div class="pk clock"><div class="tm">Fourth and Wrong</div><div class="bd"><span class="no">2.04</span><b>⏱ On the clock</b></div></div>
+  <div class="pk"><div class="tm">Kickoff Coverage</div><div class="bd"><span class="no">2.05</span><span class="hel" style="background:#3a8f5c"></span><span class="nd"><small>Team needs</small><span class="ch" style="background:#c9b8f5">QB</span><span class="ch" style="background:#98e3ac">WR</span><span class="ch" style="background:#f9a0b4">TE</span></span></div></div>
+  <div class="pk"><div class="tm">Taco Corp</div><div class="bd"><span class="no">2.06</span><span class="hel" style="background:#c44536"></span><span class="nd"><small>Team needs</small><span class="ch" style="background:#a6e2f2">RB</span><span class="ch" style="background:#98e3ac">WR</span></span></div></div>
+  <div class="pk"><div class="tm">Lamb Chops</div><div class="bd"><span class="no">2.07</span><span class="hel" style="background:#5b4bbf"></span><span class="nd"><small>Team needs</small><span class="ch" style="background:#c9b8f5">QB</span><span class="ch" style="background:#a6e2f2">RB</span><span class="ch" style="background:#f9a0b4">TE</span></span></div></div>
+</template>
+
+<template id="filters" data-name="Tabs and toggle · position filter, Upside mode on and off" data-w="520">
+  <style>
+    :host { display: block; background: #fff; font-family: var(--taste-sans); color: var(--taste-ink); padding: 24px; }
+    .tabs { display: flex; gap: 6px; } .tabs button { font: 500 13px/1 var(--taste-sans); color: var(--taste-ink-soft); background: none; border: 0; padding: 8px 8px 9px; cursor: pointer; border-radius: 4px; transition: color 150ms var(--taste-ease); }
+    .tabs button[aria-pressed="true"] { color: var(--taste-link); font-weight: 600; }
+    .tabs button:hover { color: var(--taste-ink); } button:focus-visible { outline: 2px solid var(--taste-link); outline-offset: 2px; }
+    .row { display: flex; gap: 28px; margin-top: 18px; align-items: center; font-size: 13px; color: var(--taste-ink-soft); }
+    .sw { width: 36px; height: 20px; border-radius: 10px; background: #dadce2; border: 0; position: relative; cursor: pointer; vertical-align: middle; margin-left: 8px; transition: background-color 150ms var(--taste-ease); }
+    .sw::after { content: ""; position: absolute; left: 3px; top: 3px; width: 14px; height: 14px; border-radius: 50%; background: #fff; transition: transform 150ms var(--taste-ease); }
+    .sw[aria-checked="true"] { background: var(--taste-accent); } .sw[aria-checked="true"]::after { transform: translateX(16px); }
+    @media (prefers-reduced-motion: reduce) { .sw, .sw::after, .tabs button { transition: none; } }
+  </style>
+  <div class="tabs" role="group" aria-label="Position"><button type="button" aria-pressed="true">All</button><button type="button" aria-pressed="false">QB</button><button type="button" aria-pressed="false">RB</button><button type="button" aria-pressed="false">WR</button><button type="button" aria-pressed="false">TE</button><button type="button" aria-pressed="false">K</button><button type="button" aria-pressed="false">DST</button><button type="button" aria-pressed="false">FLX</button></div>
+  <div class="row"><span>Upside mode<button class="sw" type="button" role="switch" aria-checked="true" aria-label="Upside mode"></button></span><span>Hide drafted<button class="sw" type="button" role="switch" aria-checked="false" aria-label="Hide drafted"></button></span></div>
+</template>
+<script>
+  taste.setup('filters', (root) => {
+    const tabs = [...root.querySelectorAll('.tabs button')], sws = [...root.querySelectorAll('.sw')]
+    const t = (e) => tabs.forEach((b) => b.setAttribute('aria-pressed', String(b === e.currentTarget)))
+    const s = (e) => e.currentTarget.setAttribute('aria-checked', String(e.currentTarget.getAttribute('aria-checked') !== 'true'))
+    tabs.forEach((b) => b.addEventListener('click', t)); sws.forEach((b) => b.addEventListener('click', s))
+    return () => { tabs.forEach((b) => b.removeEventListener('click', t)); sws.forEach((b) => b.removeEventListener('click', s)) }
+  })
+</script>
+
+<template id="application" data-name="Application · keeper decision card in the feed's voice" data-w="560">
+  <style>
+    :host { display: block; background: #f9fafb; font-family: var(--taste-sans); color: var(--taste-ink); padding: 22px; }
+    .card { background: #fff; border: 1px solid var(--taste-line); border-radius: 8px; box-shadow: 0 8px 24px rgba(22,25,29,.08); overflow: hidden; }
+    .hd { padding: 16px 18px 6px; } .hd b { font: 600 18px/24px var(--taste-sans); } .hd p { margin: 2px 0 0; font-size: 13px; color: var(--taste-ink-soft); }
+    .opt { display: grid; grid-template-columns: 1fr auto auto; gap: 14px; align-items: center; padding: 12px 18px; border-top: 1px solid var(--taste-line); }
+    .opt b { display: block; font: 500 15px/20px var(--taste-sans); } .opt small { font-size: 12px; color: var(--taste-ink-soft); }
+    .tag { font: 500 11px/1 var(--taste-sans); border-radius: 4px; padding: 3px 6px; margin-right: 6px; }
+    .ag { text-align: center; } .ag strong { display: block; font: 600 20px/1 var(--taste-sans); } .ag span { font-size: 11px; color: var(--taste-ink-soft); }
+    .best .ag strong { color: var(--taste-agree); }
+    button { font: 500 13px/1 var(--taste-sans); border-radius: 6px; padding: 11px 16px; cursor: pointer; border: 1px solid #dadce2; background: #fff; color: var(--taste-ink); }
+    .best button { background: var(--taste-accent); color: #fff; border-color: var(--taste-accent); }
+    button:focus-visible { outline: 2px solid var(--taste-link); outline-offset: 2px; }
+    .note { background: #f9fafb; border-top: 1px solid var(--taste-line); padding: 10px 18px; font-size: 13px; line-height: 20px; } .note b { font-weight: 600; }
+  </style>
+  <div class="card">
+    <div class="hd"><b>Who should you keep?</b><p>Keepers cost the round you drafted them in, minus one.</p></div>
+    <div class="opt best"><span><b>Bucky Irving</b><small><span class="tag" style="background:#a6e2f2">RB</span>Costs a 7th · ADP 3.08</small></span><span class="ag"><strong>71%</strong><span>Experts</span></span><button type="button">Keep</button></div>
+    <div class="opt"><span><b>Ladd McConkey</b><small><span class="tag" style="background:#98e3ac">WR</span>Costs a 5th · ADP 2.11</small></span><span class="ag"><strong>24%</strong><span>Experts</span></span><button type="button">Keep</button></div>
+    <div class="opt"><span><b>Tucker Kraft</b><small><span class="tag" style="background:#f9a0b4">TE</span>Costs a 12th · ADP 9.02</small></span><span class="ag"><strong>5%</strong><span>Experts</span></span><button type="button">Keep</button></div>
+    <div class="note"><b>Expert Note:</b> Irving gives you a 3rd-round player for a 7th-round price. That's the biggest gap of the three.</div>
+  </div>
+</template>
+</body>
+</html>
