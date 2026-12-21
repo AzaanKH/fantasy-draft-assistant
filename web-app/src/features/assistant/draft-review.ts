@@ -309,6 +309,11 @@ export function buildDraftReview<P extends ReviewPlayer>(input: DraftReviewInput
   if (steal) wentWell.push(`${steal.player.name} at ${steal.label}, ${String(round(steal.gap))} picks after his ADP.`);
   if (worstBye && worstBye.out.length <= 1 && starters.length > 1) wentWell.push('No bye week costs you more than one starter.');
 
+  // First, so the note limit below never drops it: a hole in the lineup matters more than any other note.
+  const emptySlots = myLineup.slots.filter((slot) => slot.player === null);
+  if (emptySlots.length > 0) {
+    couldImprove.push(`${String(emptySlots.length)} starting ${emptySlots.length === 1 ? 'slot is' : 'slots are'} empty: ${emptySlots.map((slot) => slot.label).join(', ')}.`);
+  }
   if (teamCount > 1 && weakest && weakest.rank > half) {
     couldImprove.push(`${weakest.group} starters rank ${ordinal(weakest.rank)} of ${String(teamCount)}, ${vsMedianText(weakest.vsMedian)}.`);
   }
@@ -322,10 +327,6 @@ export function buildDraftReview<P extends ReviewPlayer>(input: DraftReviewInput
   }
   const reach = reaches[0];
   if (reach) couldImprove.push(`${reach.player.name} at ${reach.label}, ${String(Math.abs(round(reach.gap)))} picks before his ADP.`);
-  const emptySlots = myLineup.slots.filter((slot) => slot.player === null);
-  if (emptySlots.length > 0) {
-    couldImprove.push(`${String(emptySlots.length)} starting ${emptySlots.length === 1 ? 'slot is' : 'slots are'} empty: ${emptySlots.map((slot) => slot.label).join(', ')}.`);
-  }
   const risky = starters.filter((player) => getPlayerRisk(player)?.level === 'high');
   if (risky.length > 0) {
     couldImprove.push(`${String(risky.length)} ${risky.length === 1 ? 'starter is' : 'starters are'} rated high risk: ${risky.map((player) => player.name).join(', ')}.`);

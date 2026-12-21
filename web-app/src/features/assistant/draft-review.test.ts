@@ -95,6 +95,20 @@ describe('buildDraftReview: rank, median and grades', () => {
     const review = buildDraftReview(input([thin, team('a', 1)]));
     expect(review?.couldImprove.some((note) => note.includes('slots are empty: RB2, WR2, FLEX'))).toBe(true);
   });
+
+  it('lists an empty starter slot first, so the three-note limit never drops it', () => {
+    // A weak position, a missed player, a shared bye and a reach each earn a note of their own.
+    const thin = [
+      p('me-qb', 'QB', 100, { byeWeek: 9, consensusAdp: 60 }), p('me-rb1', 'RB', 100, { byeWeek: 9 }),
+      p('me-rb2', 'RB', 100), p('me-wr1', 'WR', 100), p('me-wr2', 'WR', 100), p('me-rb3', 'RB', 90),
+    ];
+    const review = buildDraftReview(input([thin, team('a', 1)], {
+      picks: [{ pickNumber: 5, playerId: 'me-qb', teamIndex: 0, keeper: false }],
+      undrafted: [p('free-rb', 'RB', 250)],
+    }));
+    expect(review?.couldImprove).toHaveLength(3);
+    expect(review?.couldImprove[0]).toBe('1 starting slot is empty: TE.');
+  });
 });
 
 describe('buildDraftReview: steals and reaches', () => {
