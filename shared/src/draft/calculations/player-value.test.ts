@@ -4,6 +4,7 @@ import type { FantasyProsProjection } from '../../fantasypros.js';
 import type { NFLTeam, Player } from '../../player.js';
 import type { TeamEnvironment } from '../../team-environment.js';
 import { clampName, MAX_PLAYER_NAME_LENGTH } from '../../limits.js';
+import { DEFAULT_SCORING_RULES } from '../../league/scoring.js';
 import {
   filterDrafted,
   mergePlayerData,
@@ -402,8 +403,9 @@ describe('mergePlayerData', () => {
 });
 
 describe('seasonRangesById', () => {
-  const prediction = { playerId: '123', name: 'Test Player', position: 'WR' as const, team: 'DET' as const, projectedPoints: 270, source: 'model' as const };
-  const [player] = mergePlayerData([createEcrPlayer({ fantasyProsId: 'fp-1' })], [], [], [createSleeperPlayer()], teamEnvironment,
+  const prediction = { playerId: '123', name: 'Test Player', position: 'WR' as const, team: 'DET' as const, projectedPoints: 270, customScoringAdjustment: 0, source: 'model' as const };
+  const projection = (position: 'WR' | 'RB'): FantasyProsProjection => ({ name: 'Test Player', position, team: 'DET', projectedPoints: 284, projectedRushAttempts: position === 'RB' ? 320 : 0 });
+  const [player] = mergePlayerData([createEcrPlayer({ fantasyProsId: 'fp-1' })], [projection('WR')], [], [createSleeperPlayer()], teamEnvironment,
     { identities: [{ canonicalId: 'canon-1', fantasyProsId: 'fp-1', sleeperId: '123', name: 'Test Player', position: 'WR', team: 'DET', aliases: [] }] });
 
   it('joins the model range through the identity\'s Sleeper ID, with the league-scored projection as the median', () => {
@@ -419,6 +421,31 @@ describe('seasonRangesById', () => {
     const byName = seasonRangesById(players, [{ ...prediction, playerId: 'other', floorProjectedPoints: 200, ceilingProjectedPoints: 300 }]);
     expect(byName.get('canon-1')).toEqual({ floor: 200, projection: 270, ceiling: 300 });
     expect(seasonRangesById(players, [{ ...prediction, floorProjectedPoints: 200 }]).size).toBe(0);
+  });
+
+  it.each([
+    ['full PPR, no rush bonus', 0, 284],
+    ['the Primary League, +0.2 per rush', 0.2, 348],
+    ['a league with +0.5 per rush', 0.5, 444],
+  ])('re-scores the artifact for %s, so the range sits on the player\'s own projection', (_label, attemptBonus, median) => {
+    const scoringRules = { ...DEFAULT_SCORING_RULES, rushing: { ...DEFAULT_SCORING_RULES.rushing, attemptBonus } };
+    const [back] = mergePlayerData([createEcrPlayer({ position: 'RB' })], [projection('RB')], [], [createSleeperPlayer({ position: 'RB' })],
+      teamEnvironment, { leagueContext: { scoringRules } });
+    if (!back) throw new Error('No player');
+    // The artifact is scored at +0.2 per rush: 320 attempts put 64 points in every number.
+    const range = seasonRangesById([back], [{ ...prediction, position: 'RB', projectedPoints: 348, customScoringAdjustment: 64,
+      floorProjectedPoints: 319, ceilingProjectedPoints: 381 }]).get(back.id);
+    expect(back.projectedPoints).toBeCloseTo(median);
+    expect(range?.projection).toBeCloseTo(median);
+    expect(range?.floor).toBeCloseTo(median - 29);
+    expect(range?.ceiling).toBeCloseTo(median + 33);
+  });
+
+  it('leaves out a range it cannot re-score', () => {
+    const { customScoringAdjustment: _scored, ...unscored } = { ...prediction, floorProjectedPoints: 200, ceilingProjectedPoints: 300 };
+    expect(seasonRangesById(player ? [player] : [], [unscored]).size).toBe(0);
+    const [unprojected] = mergePlayerData([createEcrPlayer()], [], [], [createSleeperPlayer()], teamEnvironment);
+    expect(seasonRangesById(unprojected ? [unprojected] : [], [{ ...unscored, customScoringAdjustment: 0 }]).size).toBe(0);
   });
 });
 

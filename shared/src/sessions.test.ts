@@ -86,7 +86,7 @@ describe('plain draft helpers', () => {
       expect(isDraftSyncConnection(value)).toBe(decodeOrNull(decodeDraftSyncConnection, value) !== null);
     }
     const preferences = { totalTeams: 12, totalRounds: 15, reception: 1, passingTouchdown: 4 };
-    for (const value of [null, [], preferences, { ...preferences, totalTeams: 1 }, { ...preferences, totalTeams: 20 }, { ...preferences, totalRounds: 9 }, { ...preferences, reception: 0.5 }, { ...preferences, reception: '1' }, { ...preferences, passingTouchdown: 6 }, { ...preferences, passingTouchdown: 5 }]) {
+    for (const value of [null, [], preferences, { ...preferences, totalTeams: 1 }, { ...preferences, totalTeams: 20 }, { ...preferences, totalRounds: 9 }, { ...preferences, reception: 0.5 }, { ...preferences, reception: '1' }, { ...preferences, passingTouchdown: 6 }, { ...preferences, passingTouchdown: 5 }, { ...preferences, rushAttempt: 0.2 }, { ...preferences, rushAttempt: 0.3 }, { ...preferences, rushAttempt: '0.2' }]) {
       expect(isQuickMockPreferences(value)).toBe(decodeOrNull(decodeQuickMockPreferences, value) !== null);
       for (const profile of ['quick-mock', 'primary-league', 'invalid', null]) {
         const setup = { profile, quickMock: value };

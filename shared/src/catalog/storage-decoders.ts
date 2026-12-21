@@ -1,5 +1,5 @@
 import { DRAFT_SESSION_LINEAGE_LIMIT, isDraftSessionIdentity, isDraftSyncConnection, isValidDraftSyncId } from '../sessions.js';
-import { isQuickMockPreferences } from '../draft/quick-mock-settings.js';
+import { RUSH_ATTEMPT_POINTS, isQuickMockPreferences } from '../draft/quick-mock-settings.js';
 export { DRAFT_SESSION_LINEAGE_LIMIT, isDraftSessionIdentity, isDraftSyncConnection, isValidDraftSyncId, isQuickMockPreferences };
 import { Schema } from 'effect';
 import { deriveDraftCursor, type DraftProgress } from '../draft-progress.js';
@@ -36,7 +36,8 @@ const connection = /* @__PURE__ */ object({
 export const decodeDraftSyncConnection = /* @__PURE__ */ Schema.decodeUnknownSync(connection);
 
 const quickMock = /* @__PURE__ */ object({ totalTeams: /* @__PURE__ */ integer(2, 20), totalRounds: /* @__PURE__ */ integer(10, 30),
-  reception: /* @__PURE__ */ Schema.Literals([0, 0.5, 1]), passingTouchdown: /* @__PURE__ */ Schema.Literals([4, 6]), });
+  reception: /* @__PURE__ */ Schema.Literals([0, 0.5, 1]), passingTouchdown: /* @__PURE__ */ Schema.Literals([4, 6]),
+  rushAttempt: /* @__PURE__ */ Schema.optional(/* @__PURE__ */ Schema.Literals(RUSH_ATTEMPT_POINTS)), });
 export const decodeQuickMockPreferences = /* @__PURE__ */ Schema.decodeUnknownSync(quickMock);
 export const decodeLeagueSetupPreferences = /* @__PURE__ */ Schema.decodeUnknownSync(/* @__PURE__ */ object({
   profile: /* @__PURE__ */ Schema.Literals(['quick-mock', 'primary-league']), quickMock,

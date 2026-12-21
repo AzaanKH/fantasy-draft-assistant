@@ -379,7 +379,7 @@ describe('season ranges beside the live players', () => {
       'fantasypros-snapshot': {
         metadata: { season: 2026, refreshedAt: coreAt, sourceType: 'api' },
         rankings: [{ fantasyProsId: 'fp-1', rank: 1, name: 'Test Player', position: 'WR', team: 'DET', byeWeek: 8, positionalRank: 1, bestRank: 1, worstRank: 9, avgRank: 3.2 }],
-        projections: [], news: [],
+        projections: [{ name: 'Test Player', position: 'WR', team: 'DET', projectedPoints: 260 }], news: [],
       },
       'player-identity': {
         season: 2026, generatedAt: coreAt,
@@ -388,7 +388,7 @@ describe('season ranges beside the live players', () => {
       },
       ...(rangeArtifact ? { 'season-ranges': {
         modelVersion: 'test', ...rangeArtifact,
-        players: [{ playerId: 'sleeper-1', name: 'Test Player', team: 'DET', position: 'WR', projectedPoints: 280, floorProjectedPoints: 250, ceilingProjectedPoints: 310, source: 'model' }],
+        players: [{ playerId: 'sleeper-1', name: 'Test Player', team: 'DET', position: 'WR', projectedPoints: 280, customScoringAdjustment: 0, floorProjectedPoints: 250, ceilingProjectedPoints: 310, source: 'model' }],
       } } : {}),
     };
   }

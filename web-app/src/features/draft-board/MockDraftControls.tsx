@@ -21,7 +21,8 @@ import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { useLeagueSetupStore } from '@/stores/leagueSetupStore';
 import { type DraftSessionMode, type MockCpuPickPace } from '@/stores/draftStore';
-import { estimateMockSurvivalProbabilities, getKeeperAtPick, type MockDraftEngineConfig } from '@fantasy-draft/shared/draft';
+import { estimateMockSurvivalProbabilities, getKeeperAtPick, type MockDraftEngineConfig, type RushAttemptPoints } from '@fantasy-draft/shared/draft';
+import { RUSH_ATTEMPT_OPTIONS } from '@/lib/scoring-label';
 import { useSimulateNextCpuPick } from './mock-auto-advance';
 
 /** Main-thread time one survival-estimate chunk may take before yielding (about half a 60 Hz frame). */
@@ -53,6 +54,7 @@ export interface MockRulesDraft {
   readonly rounds: string;
   readonly slot: string;
   readonly reception: 0 | 0.5 | 1;
+  readonly rushAttempt: RushAttemptPoints;
 }
 
 /** Clamps typed rules once, when they are committed: slot against the final team count, never an intermediate one. */
@@ -135,7 +137,8 @@ export function MockDraftControls({
     rounds: String(config.totalRounds),
     slot: String(config.myPickPosition),
     reception: quickMock.reception,
-  }), [config.totalTeams, config.totalRounds, config.myPickPosition, quickMock.reception]);
+    rushAttempt: quickMock.rushAttempt ?? 0,
+  }), [config.totalTeams, config.totalRounds, config.myPickPosition, quickMock.reception, quickMock.rushAttempt]);
   const [rules, setRules] = React.useState(appliedRules);
   React.useEffect(() => { setRules(appliedRules); }, [appliedRules, isOpen]);
 
@@ -260,12 +263,13 @@ export function MockDraftControls({
     ...preloadedKeepers.map((keeper) => keeper.teamIndex + 1)
   );
   const rulesChanged = rules.teams !== appliedRules.teams || rules.rounds !== appliedRules.rounds ||
-    rules.slot !== appliedRules.slot || rules.reception !== appliedRules.reception;
+    rules.slot !== appliedRules.slot || rules.reception !== appliedRules.reception ||
+    rules.rushAttempt !== appliedRules.rushAttempt;
   const commitRules = (draft: MockRulesDraft = rules): void => {
     const next = resolveMockRules(draft, config, { minTeams: minimumMockTeams, maxTeams: quickRules ? 20 : 16, editableRounds: quickRules });
-    if (quickRules) saveLeagueSetup('quick-mock', { ...quickMock, totalTeams: next.totalTeams, totalRounds: next.totalRounds, reception: draft.reception });
+    if (quickRules) saveLeagueSetup('quick-mock', { ...quickMock, totalTeams: next.totalTeams, totalRounds: next.totalRounds, reception: draft.reception, rushAttempt: draft.rushAttempt });
     sendWorkspaceCommand(workspace, 'setConfig', next);
-    setRules({ teams: String(next.totalTeams), rounds: String(next.totalRounds), slot: String(next.myPickPosition), reception: draft.reception });
+    setRules({ teams: String(next.totalTeams), rounds: String(next.totalRounds), slot: String(next.myPickPosition), reception: draft.reception, rushAttempt: draft.rushAttempt });
   };
   // Before the first pick a typed rule applies when the field is left; after it, edits wait for Restart.
   const commitIfOpen = (): void => { if (!draftStarted) commitRules(); };
@@ -423,7 +427,7 @@ export function MockDraftControls({
           </DialogHeader>
 
           <section aria-label="Mock rules" className="space-y-2">
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
               {ruleInput('League teams', 'teams', minimumMockTeams, quickRules ? 20 : 16)}
               {quickRules ? ruleInput('Rounds', 'rounds', 10, 30) : null}
               {quickRules ? (
@@ -439,6 +443,22 @@ export function MockDraftControls({
                       if (!draftStarted) commitRules(next);
                     }}
                     options={[{ value: '1', label: 'Full PPR' }, { value: '0.5', label: 'Half PPR' }, { value: '0', label: 'Standard' }]}
+                  />
+                </div>
+              ) : null}
+              {quickRules ? (
+                <div className="space-y-1 text-xs text-muted-foreground">
+                  <label htmlFor="mock-rules-carry" className="block">Points per carry</label>
+                  <Select
+                    id="mock-rules-carry"
+                    className={`w-full min-w-0 ${TOUCH}`}
+                    value={String(rules.rushAttempt)}
+                    onValueChange={(value) => {
+                      const next = { ...rules, rushAttempt: Number(value) as RushAttemptPoints };
+                      setRules(next);
+                      if (!draftStarted) commitRules(next);
+                    }}
+                    options={RUSH_ATTEMPT_OPTIONS}
                   />
                 </div>
               ) : null}

@@ -384,7 +384,7 @@ export function mergePlayerData(
 }
 
 /**
- * The model's league-scored season outcomes (predictions.json): low, median and high. Display only: live
+ * The model's season outcomes (predictions.json) in the draft's scoring: low, median and high. Display only: live
  * recommendations never read model predictions, so ranges sit beside the players instead of on them.
  */
 export interface SeasonRange {
@@ -397,6 +397,10 @@ export interface SeasonRange {
  * Each player's model season range, keyed by player ID, for display beside the live records: the merge's own join (the
  * Sleeper ID through the player's identity, then name and team, then a unique name and position). Only predictions
  * with both a floor and a ceiling make a range.
+ *
+ * The artifact is scored for the Primary League, so its own league adjustment comes off and the player's, which the
+ * merge worked out from the draft's rules, goes on. Otherwise the range disagrees with the projection beside it. A
+ * range that can't be re-scored (no adjustment on either side) is left out.
  */
 export function seasonRangesById(
   players: readonly Player[],
@@ -414,10 +418,12 @@ export function seasonRangesById(
   for (const player of players) {
     const prediction = byId.get(sleeperIdByCanonicalId.get(player.id) ?? player.id) ?? resolvePlayerMatch(player, byNameTeam, byNamePosition);
     if (prediction?.floorProjectedPoints === undefined || prediction.ceilingProjectedPoints === undefined) continue;
+    if (prediction.customScoringAdjustment === undefined || player.leagueScoringAdjustment === undefined) continue;
+    const rescore = player.leagueScoringAdjustment - prediction.customScoringAdjustment;
     ranges.set(player.id, {
-      floor: prediction.floorProjectedPoints,
-      projection: prediction.customProjectedPoints ?? prediction.projectedPoints,
-      ceiling: prediction.ceilingProjectedPoints,
+      floor: prediction.floorProjectedPoints + rescore,
+      projection: (prediction.customProjectedPoints ?? prediction.projectedPoints) + rescore,
+      ceiling: prediction.ceilingProjectedPoints + rescore,
     });
   }
   return ranges;
