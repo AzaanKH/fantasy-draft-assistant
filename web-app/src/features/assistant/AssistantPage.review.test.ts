@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
 import { asRank } from '@fantasy-draft/shared/units';
 import { POSITIONS, type Player, type Position } from '@fantasy-draft/shared/league';
-import type { DraftDecisionView } from '@fantasy-draft/shared/draft';
+import { createSlotSequence, type DraftDecisionView } from '@fantasy-draft/shared/draft';
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { SuggestionActionsProvider } from '@/features/draft-room/SuggestionActionsContext';
-import { createDraftMockStore } from '@/stores/draft/draft-fixture';
+import { createDraftMockStore, draftMockFormat } from '@/stores/draft/draft-fixture';
 import { VISUAL_PLAYERS } from '@/visual/VisualApp';
 import { WorkspaceTestProvider } from '@/workspace/workspace-test-helpers';
 import { AssistantPage } from './AssistantPage';
@@ -72,7 +72,10 @@ afterEach(() => {
 });
 
 function render(completedPicks: number): void {
-  const store = createDraftMockStore(completedPicks);
+  renderStore(createDraftMockStore(completedPicks));
+}
+
+function renderStore(store: ReturnType<typeof createDraftMockStore>): void {
   act(() => {
     root.render(createElement(WorkspaceTestProvider, { store, children: createElement(TooltipProvider, null,
       createElement(SuggestionActionsProvider, null, createElement(AssistantPage, { onReturnToDraft: vi.fn() }))) }));
@@ -275,9 +278,34 @@ describe('AssistantPage after the draft', () => {
     expect(container.querySelector('.review')).toBeNull();
   });
 
-  it('shows the review when the provider reports the draft complete', () => {
+  it('shows the review when the provider reports the live draft complete', () => {
+    mocks.synchronizationState = 'complete';
+    const store = createDraftMockStore(139);
+    store.getState().setSessionMode('live');
+    renderStore(store);
+    expect(container.querySelector('.review')).not.toBeNull();
+  });
+
+  it('keeps advising in an unfinished mock while a finished live draft stays connected', () => {
     mocks.synchronizationState = 'complete';
     render(139);
-    expect(container.querySelector('.review')).not.toBeNull();
+    expect(container.querySelector('.review')).toBeNull();
+  });
+
+  it('treats a keeper as kept when the provider drafts him in another round than configured', () => {
+    const store = createDraftMockStore(0);
+    store.getState().setConfig({ myPickPosition: 10 });
+    store.getState().setSessionMode('live');
+    // Team 10 keeps keeper-70 (configured at 7.10, ADP 70); the provider has him at 3.10, 40 picks before his ADP.
+    const order = createSlotSequence(draftMockFormat);
+    store.getState().reconcileSyncedPicks(order.slots.map(({ pick, teamIndex }) => ({
+      pickNumber: pick, playerId: pick === 30 ? 'keeper-70' : `player-${String(pick)}`, playerName: `Player ${String(pick)}`,
+      position: pick === 30 ? 'RB' : POSITIONS[(pick - 1) % POSITIONS.length] ?? 'WR', teamIndex, teamName: `Team ${String(teamIndex + 1)}`, isMyPick: teamIndex === 9,
+    })), 141);
+    renderStore(store);
+    click($('#review-tab-picks'));
+    // Every list he appears in shows him as a keeper with no ADP gap, so he is no reach.
+    const rows = [...container.querySelectorAll('.review-row')].map((row) => row.textContent).filter((text) => text.startsWith('3.10'));
+    expect(rows).toEqual([expect.stringMatching(/Keeper$/)]);
   });
 });

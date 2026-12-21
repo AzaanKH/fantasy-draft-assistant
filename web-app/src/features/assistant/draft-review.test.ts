@@ -109,6 +109,12 @@ describe('buildDraftReview: rank, median and grades', () => {
     expect(review?.couldImprove).toHaveLength(3);
     expect(review?.couldImprove[0]).toBe('1 starting slot is empty: TE.');
   });
+
+  it('leaves out the depth note for a position with an empty starting slot', () => {
+    const oneRb = [p('me-qb', 'QB', 300), p('me-rb', 'RB', 200), p('me-wr1', 'WR', 210), p('me-wr2', 'WR', 200), p('me-wr3', 'WR', 190), p('me-te', 'TE', 120)];
+    const review = buildDraftReview(input([oneRb, oneRb.map((player) => ({ ...player, id: `a-${player.id}` }))]));
+    expect(review?.couldImprove).toEqual(['1 starting slot is empty: RB2.', 'No WR on the bench behind your 2 starters.']);
+  });
 });
 
 describe('buildDraftReview: steals and reaches', () => {
