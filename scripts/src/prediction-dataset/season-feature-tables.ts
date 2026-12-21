@@ -204,15 +204,17 @@ export function seasonFeatureTableStatements(currentSeason: number): string[] {
       from source.ffopportunity_weekly
       where position in ${sqlPositionList(OFFENSIVE_POSITIONS)}
       group by season, player_id`,
+    // The source writes a missing ID as the text 'NA'. It becomes null here, so it never groups or joins two players.
+    // One row per player and position, identified by his Sleeper ID, else his GSIS ID, else his FantasyPros ID. Each ID
+    // is its own partition key, because the same number can be one player's Sleeper ID and another's FantasyPros ID.
     `create or replace table model.dynastyprocess_player_ids as
-      select *
-      from (
+      with ids as (
         select
           db_season::integer as season,
-          sleeper_id::varchar as sleeper_player_id,
-          gsis_id::varchar as gsis_id,
-          fantasypros_id::varchar as fantasypros_id,
-          espn_id::varchar as espn_id,
+          nullif(sleeper_id::varchar, 'NA') as sleeper_player_id,
+          nullif(gsis_id::varchar, 'NA') as gsis_id,
+          nullif(fantasypros_id::varchar, 'NA') as fantasypros_id,
+          nullif(espn_id::varchar, 'NA') as espn_id,
           name::varchar as player_name,
           merge_name::varchar as normalized_name,
           position::varchar as position,
@@ -220,15 +222,23 @@ export function seasonFeatureTableStatements(currentSeason: number): string[] {
           try_cast(age as double) as age,
           try_cast(draft_year as integer) as draft_year,
           try_cast(draft_round as integer) as draft_round,
-          try_cast(draft_pick as integer) as draft_pick,
-          row_number() over (
-            partition by coalesce(sleeper_id, gsis_id, fantasypros_id), position
-            order by db_season desc
-          ) as row_number
+          try_cast(draft_pick as integer) as draft_pick
         from source.dynastyprocess_player_ids
         where position in ${sqlPositionList(POSITIONS)}
       )
-      where row_number = 1`,
+      select
+        *,
+        row_number() over (
+          partition by
+            position,
+            sleeper_player_id,
+            case when sleeper_player_id is null then gsis_id end,
+            case when sleeper_player_id is null and gsis_id is null then fantasypros_id end
+          order by season desc
+        ) as row_number
+      from ids
+      where coalesce(sleeper_player_id, gsis_id, fantasypros_id) is not null
+      qualify row_number = 1`,
     `create or replace table model.dynastyprocess_predraft_rankings as
       with source_cutoffs as (
         select

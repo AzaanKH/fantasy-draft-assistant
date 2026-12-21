@@ -1,7 +1,7 @@
 /**
- * One DynastyProcess identity row for each nflverse player-season. The identity table is deduplicated per
- * coalesce(sleeper_id, gsis_id, fantasypros_id) and position, so a gsis_id can keep several rows when they differ in
- * Sleeper ID or position. Joined on gsis_id alone, each extra row would duplicate the player-season and double every
+ * One DynastyProcess identity row for each nflverse player-season. The identity table keeps one row per position and
+ * Sleeper ID (else GSIS ID, else FantasyPros ID), so a gsis_id can keep several rows when they differ in Sleeper ID or
+ * position. Joined on gsis_id alone, each extra row would duplicate the player-season and double every
  * trailing workload sum built from it.
  *
  * Rule, in order: a row with a Sleeper ID ('NA' is the source's missing value), then a row whose position matches the
