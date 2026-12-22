@@ -1,6 +1,6 @@
 # Recommendation Backtest
 
-Generated: 2026-11-25T19:50:12.602Z
+Generated: 2026-12-21T23:51:33.625Z
 
 This replay is roster-aware and walk-forward. Promotion requires both the
 feature-family gate and the ECR release gate; a failure keeps the model experimental.
@@ -68,7 +68,7 @@ regular-season games are scored and matched to weekly player stats; completeness
 
 ### 2026: **PROVISIONAL**
 
-- Regular season: 163 of 272 scheduled games scored (272 in a full season); 163 matched to weekly player stats, through week 11 (outcomes fetched 2026-11-25T00:37:35Z).
+- Regular season: 223 of 272 scheduled games scored (272 in a full season); 223 matched to weekly player stats, through week 15 (outcomes fetched 2026-12-21T15:50:16Z).
 - Excluded from the release gate until all 272 regular-season games are scored and matched to player stats; the numbers move each week.
 - Outcomes: Season-to-date nflverse regular-season totals from scored games with player stats, scaled to a 17-game pace by each player's matched team games.
 - Coverage: 12 of 13 user picks scored.
@@ -77,11 +77,11 @@ regular-season games are scored and matched to weekly player stats; completeness
 
 | Strategy | Picks | VOR captured | Starter points | Average regret | Top-24 hit rate |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Actual user draft | 12 | 567.81 | 2252.43 | 152.47 | 0.58 |
-| Roster-aware ECR | 12 | 864.76 | 2593.24 | 127.73 | 0.92 |
-| Best Pick (shipped) | 12 | 819.54 | 2482.57 | 131.5 | 0.83 |
-| Baseline roster-aware model | 12 | 433.99 | 2341.57 | 182.51 | 0.5 |
-| Roster-aware model | 12 | 102.79 | 2027.02 | 229.46 | 0.5 |
+| Actual user draft | 12 | 541.97 | 2166.66 | 182.32 | 0.58 |
+| Roster-aware ECR | 12 | 743.06 | 2486.17 | 165.57 | 0.92 |
+| Best Pick (shipped) | 12 | 642.12 | 2374.99 | 173.98 | 0.83 |
+| Baseline roster-aware model | 12 | 266.05 | 2221.47 | 213.3 | 0.5 |
+| Roster-aware model | 12 | 45.39 | 2005.83 | 247.46 | 0.5 |
 
 Single-season release gate (model must beat roster-aware ECR on every release check this season; seasons won does not apply): **fail** (provisional, not counted)
 
@@ -254,7 +254,7 @@ unavailable historical FantasyPros or observed ADP data.
 | 2022 | none | QB:expanded-efficiency-v1 (λ=100, v=200)<br>RB:expanded-efficiency-v1 (λ=100, v=80)<br>WR:expanded-efficiency-v1 (λ=100, v=80)<br>TE:expanded-efficiency-v1 (λ=100, v=200) | 2333.7 | 1895.32 | 1895.32 | ecr |
 | 2023 | 2022 | QB:expanded-efficiency-v1 (λ=1000000000, v=200)<br>RB:expanded-efficiency-v1 (λ=1000000000, v=80)<br>WR:expanded-efficiency-v1 (λ=1000000000, v=80)<br>TE:expanded-efficiency-v1 (λ=1000000000, v=200) | 2284.7 | 2168.14 | 2168.14 | ecr |
 | 2024 | 2022, 2023 | QB:expanded-efficiency-v1 (λ=1, v=50)<br>RB:role-opportunity-v1 (λ=10, v=320)<br>WR:expanded-efficiency-v1 (λ=1, v=20)<br>TE:role-opportunity-v1 (λ=1, v=800) | 1708.52 | 2111.94 | 2086.78 | model |
-| 2025 | 2022, 2023, 2024 | QB:workload-only-v1 (λ=100, v=800)<br>RB:role-opportunity-v1 (λ=10000, v=20)<br>WR:expanded-efficiency-v1 (λ=100, v=20)<br>TE:expanded-efficiency-v1 (λ=10, v=800) | 2447.38 | 2236.66 | 2217.96 | ecr |
+| 2025 | 2022, 2023, 2024 | QB:workload-only-v1 (λ=100, v=800)<br>RB:role-opportunity-v1 (λ=10000, v=20)<br>WR:expanded-efficiency-v1 (λ=10, v=20)<br>TE:expanded-efficiency-v1 (λ=10, v=800) | 2447.38 | 2236.66 | 2217.96 | ecr |
 
 ## Limitations
 

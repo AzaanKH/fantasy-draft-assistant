@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-09-05T15:17:24.668Z",
+  "generatedAt": "2026-12-21T23:45:11.489Z",
   "modelVersion": "position-ridge-v4-nested-selection-2021-2025",
   "seasons": [
     2021,
@@ -171,11 +171,11 @@
   "counts": [
     {
       "tableName": "source.nflverse_player_stats",
-      "rowCount": 10049
+      "rowCount": 10044
     },
     {
       "tableName": "source.nflverse_rosters",
-      "rowCount": 15538
+      "rowCount": 15541
     },
     {
       "tableName": "source.nflverse_schedules",
@@ -187,11 +187,11 @@
     },
     {
       "tableName": "source.nflverse_player_ids",
-      "rowCount": 24828
+      "rowCount": 26513
     },
     {
       "tableName": "source.nflverse_snap_counts",
-      "rowCount": 132616
+      "rowCount": 132617
     },
     {
       "tableName": "source.nflverse_participation",
@@ -219,15 +219,15 @@
     },
     {
       "tableName": "source.dynastyprocess_rankings",
-      "rowCount": 1830022
+      "rowCount": 1913511
     },
     {
       "tableName": "source.dynastyprocess_player_ids",
-      "rowCount": 12492
+      "rowCount": 12552
     },
     {
       "tableName": "model.prediction_training_dataset",
-      "rowCount": 3232
+      "rowCount": 3235
     },
     {
       "tableName": "model.position_model_coefficients",
@@ -235,27 +235,27 @@
     },
     {
       "tableName": "model.qb_prediction_features",
-      "rowCount": 118
+      "rowCount": 121
     },
     {
       "tableName": "model.rb_prediction_features",
-      "rowCount": 191
+      "rowCount": 204
     },
     {
       "tableName": "model.wr_prediction_features",
-      "rowCount": 317
+      "rowCount": 330
     },
     {
       "tableName": "model.te_prediction_features",
-      "rowCount": 197
+      "rowCount": 202
     },
     {
       "tableName": "model.position_model_components",
-      "rowCount": 893
+      "rowCount": 928
     },
     {
       "tableName": "model.prediction_outputs",
-      "rowCount": 893
+      "rowCount": 928
     },
     {
       "tableName": "model.league_history_survival_training_dataset",
@@ -263,7 +263,7 @@
     },
     {
       "tableName": "model.draft_pick_trade_grader_features",
-      "rowCount": 893
+      "rowCount": 928
     }
   ]
 }
