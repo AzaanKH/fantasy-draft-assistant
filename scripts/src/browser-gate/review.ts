@@ -5,7 +5,7 @@ import { type Browser, type Page } from 'playwright';
 import { DESKTOP, ORIGIN } from './config.js';
 import { assert, assertNoConsoleErrors, assertNoPageOverflow, gatePage, waitForPaint, watchErrors } from './harness.js';
 
-/** Each visible scroll wrapper: whether its content is wider than it, and any numeric cell or header that wraps onto a second line. */
+/** Each visible scroll wrapper: whether its content is wider than it and scrolls, and any numeric cell or header that wraps onto a second line. */
 async function wideTables(page: Page): Promise<readonly { readonly name: string; readonly scrolls: boolean; readonly wrapped: readonly string[] }[]> {
   return page.locator('.review .roster-table-scroll').evaluateAll((wrappers) => wrappers.map((wrapper) => {
     const table = wrapper.querySelector('table');
@@ -26,7 +26,7 @@ async function wideTables(page: Page): Promise<readonly { readonly name: string;
     };
     return {
       name: table?.getAttribute('aria-label') ?? 'unnamed table',
-      scrolls: wrapper.scrollWidth > wrapper.clientWidth + 1,
+      scrolls: wrapper.scrollWidth > wrapper.clientWidth + 1 && ['auto', 'scroll'].includes(getComputedStyle(wrapper).overflowX),
       wrapped: cells.filter((cell) => lines(cell) > 1).map((cell) => (cell.textContent ?? '').trim()),
     };
   }));
@@ -66,7 +66,7 @@ export async function checkDraftReview(browser: Browser, width: number): Promise
     const tables = await wideTables(page);
     assert(tables.length > 0, `${label}: the League tab has no tables`);
     for (const table of tables) assert(table.wrapped.length === 0, `${label}: "${table.name}" wraps ${table.wrapped.slice(0, 3).join(', ')}`);
-    if (!wide) assert(tables.some((table) => table.scrolls), `${label}: no League table is wider than its wrapper, so this check proves nothing`);
+    if (!wide) assert(tables.some((table) => table.scrolls), `${label}: no League table is wider than its wrapper and scrolls inside it`);
     assertNoConsoleErrors(errors, label);
   } finally {
     await page.close();

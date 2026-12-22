@@ -47,8 +47,8 @@ export function gradeForRank(rank: number, teamCount: number): Grade {
 
 /** Hundredths of a point, so float noise in a sum never splits a tie. */
 const hundredths = (points: number): number => Math.round(points * 100);
-/** A summed total without float noise, so equal totals also round to the same whole number on screen. */
-const cleanTotal = (points: number): number => hundredths(points) / 100;
+/** A sum or difference without float noise, so equal totals show the same whole number and 4.1 − 3.1 is a full point. */
+const withoutNoise = (points: number): number => hundredths(points) / 100;
 
 /** 1 is best; equal values share a rank. */
 function rankOf(value: number, all: readonly number[]): number {
@@ -253,9 +253,9 @@ export function buildDraftReview<P extends ReviewPlayer>(input: DraftReviewInput
   const teamName = (teamIndex: number): string =>
     teamIndex === myTeamIndex ? 'You' : teamNames.get(teamIndex) ?? `Team ${String(teamIndex + 1)}`;
   const lineups = teamRosters.map((roster) => buildLineup(roster, requirements));
-  const totals = lineups.map((lineup) => cleanTotal(lineup.points));
+  const totals = lineups.map((lineup) => withoutNoise(lineup.points));
   const myLineup = lineups[myTeamIndex] ?? buildLineup(mine, requirements);
-  const myPoints = cleanTotal(myLineup.points);
+  const myPoints = withoutNoise(myLineup.points);
   const leagueMedian = median(totals);
   const rank = rankOf(myPoints, totals);
 
@@ -265,7 +265,7 @@ export function buildDraftReview<P extends ReviewPlayer>(input: DraftReviewInput
     const starts = group === 'FLEX' ? requirements.FLEX.starters > 0 : requirements[group].starters > 0;
     if (!starts) return [];
     if ((group === 'K' || group === 'DEF') && !teamRosters.some((roster) => roster.some((player) => player.position === group))) return [];
-    const all = byGroup.map((points) => cleanTotal(points.get(group) ?? 0));
+    const all = byGroup.map((points) => withoutNoise(points.get(group) ?? 0));
     const points = all[myTeamIndex] ?? 0;
     const separates = new Set(all.map(hundredths)).size > 1;
     const groupRank = separates ? rankOf(points, all) : null;
@@ -421,7 +421,7 @@ export function reviewPicks<P extends ReviewPlayer>(input: {
     if (scored) {
       for (const option of pool) {
         if (option.pickNumber !== null && option.pickNumber <= pick.pickNumber) continue;
-        const edge = option.player.valueOverReplacement - player.valueOverReplacement;
+        const edge = withoutNoise(option.player.valueOverReplacement - player.valueOverReplacement);
         if (edge >= 1 && (!alternative || edge > alternative.edge)) {
           alternative = {
             player: option.player,

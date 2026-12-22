@@ -169,6 +169,16 @@ describe('buildDraftReview: takeaways and waiver targets', () => {
     expect(buildDraftReview(input([oneMissing, team('a', 1)]))?.wentWell.some((note) => note.includes('bye'))).toBe(false);
   });
 
+  it('counts a player worth exactly one point more as missed, float noise aside', () => {
+    // 4.1 − 3.1 is 0.9999999999999996.
+    const roster = [p('me-wr', 'WR', 200, { valueOverReplacement: asVor(3.1) })];
+    const undrafted = [p('free-wr', 'WR', 210, { valueOverReplacement: asVor(4.1) })];
+    const review = buildDraftReview(input([roster, team('a', 1)], {
+      picks: [{ pickNumber: 1, playerId: 'me-wr', teamIndex: 0, keeper: false }], undrafted,
+    }));
+    expect(review?.picks[0]?.alternative).toMatchObject({ player: { id: 'free-wr' }, edge: 1 });
+  });
+
   it('names the pick where a startable player left on the board had the biggest value edge', () => {
     const roster = [p('me-wr', 'WR', 200), p('me-rb', 'RB', 150)];
     const other = [p('later-wr', 'WR', 250), p('earlier-rb', 'RB', 400)];

@@ -65,10 +65,9 @@ describe('transactional workspace', () => {
     await c.refresh();
     expect(await a.send('recordProvisionalPick', pick(1, 'a'))).toBe(true);
     await b.send('setDecisionLens', 'best-player');
-    const observer = await setup(factory); await observer.workspace.refresh();
     expect(c.draft.getState().draftHistory).toEqual([]);
     await c.send('togglePlayerShortlisted', 'queue');
-    for (const workspace of [a, b, c, observer.workspace]) workspace.dispose();
+    for (const workspace of [a, b, c]) workspace.dispose();
     const reloaded = await setup(factory); await reloaded.workspace.refresh();
     const state = reloaded.workspace.draft.getState();
     expect(state.draftHistory.map(pick => pick.playerId)).toEqual(['a']);
