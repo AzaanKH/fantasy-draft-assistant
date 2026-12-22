@@ -204,6 +204,7 @@ export function seasonFeatureTableStatements(currentSeason: number): string[] {
       from source.ffopportunity_weekly
       where position in ${sqlPositionList(OFFENSIVE_POSITIONS)}
       group by season, player_id`,
+    // The source calls kickers PK; every other table and join here uses K.
     // The source writes a missing ID as the text 'NA'. It becomes null here, so it never groups or joins two players.
     // One row per player and position, identified by his Sleeper ID, else his GSIS ID, else his FantasyPros ID. Each ID
     // is its own partition key, because the same number can be one player's Sleeper ID and another's FantasyPros ID.
@@ -217,14 +218,13 @@ export function seasonFeatureTableStatements(currentSeason: number): string[] {
           nullif(espn_id::varchar, 'NA') as espn_id,
           name::varchar as player_name,
           merge_name::varchar as normalized_name,
-          position::varchar as position,
+          case position::varchar when 'PK' then 'K' else position::varchar end as position,
           team::varchar as team,
           try_cast(age as double) as age,
           try_cast(draft_year as integer) as draft_year,
           try_cast(draft_round as integer) as draft_round,
           try_cast(draft_pick as integer) as draft_pick
         from source.dynastyprocess_player_ids
-        where position in ${sqlPositionList(POSITIONS)}
       )
       select
         *,
@@ -237,7 +237,8 @@ export function seasonFeatureTableStatements(currentSeason: number): string[] {
           order by season desc
         ) as row_number
       from ids
-      where coalesce(sleeper_player_id, gsis_id, fantasypros_id) is not null
+      where position in ${sqlPositionList(POSITIONS)}
+        and coalesce(sleeper_player_id, gsis_id, fantasypros_id) is not null
       qualify row_number = 1`,
     `create or replace table model.dynastyprocess_predraft_rankings as
       with source_cutoffs as (
