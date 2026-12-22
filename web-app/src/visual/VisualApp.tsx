@@ -1,3 +1,4 @@
+import { seedFinishedDraft } from './finished-draft';
 import { seedLateBoard } from './late-board';
 import { getBreakUiDataset, seedBreakUiData } from './break-ui-fixtures';
 import { BreakUiToggle } from './BreakUiToggle';
@@ -345,6 +346,8 @@ export type VisualRoute =
   | { readonly screen: 'board'; readonly state: 'mid-draft' }
   | { readonly screen: 'late-board'; readonly state: 'late-draft' }
   | { readonly screen: 'assistant'; readonly state: AssistantLens }
+  /** The Assistant once every pick is in: the draft review. */
+  | { readonly screen: 'review'; readonly state: 'finished-draft' }
   | { readonly screen: 'mobile-draft'; readonly state: 'draft' }
   /** The desktop draft room with the setup checklist open above the player pool. */
   | { readonly screen: 'draft'; readonly state: 'checklist' }
@@ -368,6 +371,7 @@ export function getVisualRoute(pathname: string, search: string): VisualRoute {
       state: state === 'compare' || state === 'roster' || state === 'why' ? state : 'wait',
     };
   }
+  if (pathname === '/__visual/review') return { screen: 'review', state: 'finished-draft' };
   if (pathname === '/__visual/draft' && state === 'checklist') {
     return { screen: 'draft', state: 'checklist' };
   }
@@ -450,6 +454,8 @@ function VisualRouteContent({ route, selectedPlayerId }: { readonly route: Visua
     case 'assistant':
     case 'mobile-assistant':
       return <AssistantFixture lens={route.state} selectedPlayerId={selectedPlayerId} />;
+    case 'review':
+      return <AssistantFixture lens="wait" selectedPlayerId={null} />;
     case 'mobile-draft':
       return <DraftWorkspaceFixture />;
     case 'draft':
@@ -529,6 +535,8 @@ export function VisualApp(): React.ReactElement {
     const breakUi = isBreakUiScreen(window.location.pathname) ? getBreakUiDataset(window.location.search) : null;
     const playerData = window.location.pathname === '/__visual/board-late'
       ? { ...VISUAL_PLAYER_DATA, players: seedLateBoard(draftStore, VISUAL_PLAYERS, VISUAL_NOW) }
+      : window.location.pathname === '/__visual/review'
+        ? { ...VISUAL_PLAYER_DATA, players: seedFinishedDraft(draftStore, VISUAL_PLAYERS, VISUAL_NOW) }
       : breakUi && breakUi !== 'demo'
         ? { ...VISUAL_PLAYER_DATA, players: seedBreakUiData(breakUi, draftStore, VISUAL_PLAYERS, VISUAL_NOW) }
         : VISUAL_PLAYER_DATA;

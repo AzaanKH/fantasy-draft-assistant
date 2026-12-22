@@ -12,7 +12,7 @@ import { VISUAL_PLAYERS } from '@/visual/VisualApp';
 import { WorkspaceTestProvider } from '@/workspace/workspace-test-helpers';
 import { AssistantPage } from './AssistantPage';
 
-const mocks = vi.hoisted(() => ({ synchronizationState: 'disconnected', zeroKickers: false }));
+const mocks = vi.hoisted(() => ({ synchronizationState: 'disconnected', zeroKickers: false, onlyKnownBye: null as string | null }));
 
 function player(id: string, position: Position, pick: number): Player {
   const base = VISUAL_PLAYERS[0];
@@ -43,7 +43,7 @@ vi.mock('@/features/recommendations/DraftDecisionContext', () => ({
 vi.mock('@/features/draft-room/LiveDraftSyncProvider', () => ({
   useLiveDraftSync: () => ({ connection: null, synchronizationState: mocks.synchronizationState, lastConfirmedPickNumber: 0, viewState: { lastSyncAgeMs: null } }),
 }));
-vi.mock('@/hooks/usePlayerData', () => ({ usePlayerDataQuery: () => ({ players: mocks.zeroKickers ? players.map((item) => (item.position === 'K' ? { ...item, projectedPoints: 0 } : item)) : players, seasonRangeById: new Map(), expertRanksById: new Map() }) }));
+vi.mock('@/hooks/usePlayerData', () => ({ usePlayerDataQuery: () => ({ players: mocks.onlyKnownBye !== null ? players.map((item) => (item.id === mocks.onlyKnownBye ? item : { ...item, byeWeek: 0 })) : mocks.zeroKickers ? players.map((item) => (item.position === 'K' ? { ...item, projectedPoints: 0 } : item)) : players, seasonRangeById: new Map(), expertRanksById: new Map() }) }));
 vi.mock('@/hooks/useTeamNeeds', () => ({ useTeamNeeds: () => ({ needs: [] }) }));
 vi.mock('@/hooks/useQueueActions', () => ({ useQueueActions: () => ({ togglePlayerQueued: vi.fn(), removePlayerFromQueue: vi.fn() }) }));
 
@@ -60,6 +60,7 @@ beforeEach(() => {
   }));
   mocks.synchronizationState = 'disconnected';
   mocks.zeroKickers = false;
+  mocks.onlyKnownBye = null;
   container = document.createElement('div');
   document.body.append(container);
   root = createRoot(container);
@@ -133,6 +134,16 @@ describe('AssistantPage after the draft', () => {
     click(toggle);
     expect(toggle.getAttribute('aria-expanded')).toBe('true');
     expect(container.querySelectorAll('table[aria-label="Starters on bye by week"] tbody tr').length).toBeGreaterThan(1);
+  });
+
+  it('claims no clear bye weeks while a starter’s bye is unknown', () => {
+    mocks.onlyKnownBye = 'player-5';
+    render(140);
+    click($('button[aria-controls=review-byes]'));
+    const text = $('#review-byes').textContent;
+    expect(text).toContain('bye unknown');
+    expect(text).toContain('No two known starter byes share a week.');
+    expect(text).not.toContain('No week has two starters on bye.');
   });
 
   it('expands a position row into my starters and the best other team', () => {
@@ -229,6 +240,17 @@ describe('AssistantPage after the draft', () => {
     expect(document.activeElement).toBe(dots[1]);
     expect(dots[1]?.getAttribute('aria-pressed')).toBe('true');
     expect(detail.textContent).toContain(`Pick ${dots[1]?.getAttribute('aria-label')?.split(' ')[0] ?? 'missing'}`);
+  });
+
+  it('states the one-point threshold when nobody missed cleared it', () => {
+    // Every fixture player is worth the same over a fill-in starter.
+    render(140);
+    click($('#review-tab-picks'));
+    const row = [...container.querySelectorAll<HTMLButtonElement>('section[aria-label="All your picks"] .review-row')]
+      .find((item) => item.querySelector('.review-name')?.textContent.startsWith('TE'));
+    if (!row) throw new Error('Missing TE pick');
+    click(row);
+    expect($('aside[aria-label="Pick detail"]').textContent).toContain('Nobody you missed was worth a full point more over a fill-in starter.');
   });
 
   it('compares my starters with any team from the League tab', () => {

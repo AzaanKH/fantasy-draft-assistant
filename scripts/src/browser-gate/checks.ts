@@ -10,10 +10,11 @@ import {
   checkAssistantSuggestions, checkCompareLabelsFit, checkInFlowSelectionReveals, checkPartlyHiddenCardRetry, checkPhoneAssistant, checkTierDrawerTabsAtLargeText,
 } from './assistant.js';
 import { checkAppearanceThenFullBoard, checkBoardFollowsLiveOnResize, checkBoardHeightFollowsResize, checkDockRosterHotkeys, checkLaterRoundBoard } from './board.js';
-import { LAPTOP_VIEWPORTS, PHONE, PHONE_MOCK_WIDTHS, POOL_WIDTHS, SIDE_PANEL_WIDTHS, THEMES } from './config.js';
+import { DESKTOP, LAPTOP_VIEWPORTS, PHONE, PHONE_MOCK_WIDTHS, POOL_WIDTHS, SIDE_PANEL_WIDTHS, THEMES } from './config.js';
 import { checkChipContrast, checkFocusRingContrast } from './contrast.js';
 import { checkChecklistPool, checkDraftFlow, checkLaptopDraftRoom, checkPhoneMock, checkPhoneWorkspace, checkPoolColumns, checkRouteFailure } from './draft-room.js';
 import { checkReducedMotionMovement } from './motion.js';
+import { checkDraftReview } from './review.js';
 import { checkFinalPickLabels, checkSidePanelBanner } from './side-panel.js';
 import { checkTierSheet } from './tiers.js';
 import { VISUAL_CHECKS, checkVisualRoute } from './visual.js';
@@ -47,6 +48,7 @@ export function gateChecks(): readonly GateCheck[] {
     add(`draft room layout @ ${size}`, (browser) => checkLaptopDraftRoom(browser, viewport), viewport.width === 1280 ? 'smoke' : 'full');
     add(`position tiers layout @ ${size}`, (browser) => checkTierSheet(browser, viewport), 'full');
   }
+  for (const width of [DESKTOP, PHONE]) add(`draft review pick detail and wide tables @ ${String(width)}px`, (browser) => checkDraftReview(browser, width), 'smoke');
   add('later-round board @ 1280x800 and 1366x768', checkLaterRoundBoard, 'full');
   add('board default height follows resize', checkBoardHeightFollowsResize, 'full');
   add('board keeps team 14 live pick in view through a resize', checkBoardFollowsLiveOnResize, 'full');
