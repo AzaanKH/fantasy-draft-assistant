@@ -18,7 +18,7 @@ async function identities(rows: readonly (readonly [number, string, string, stri
         as t(db_season, sleeper_id, gsis_id, fantasypros_id, name, position)`);
     await connection.run(statement);
     return (await connection.runAndReadAll(
-      `select player_name, sleeper_player_id, gsis_id, fantasypros_id from ${TABLE} order by player_name`
+      `select player_name, sleeper_player_id, gsis_id, fantasypros_id, position from ${TABLE} order by player_name`
     )).getRowObjects();
   } finally {
     connection.closeSync();
@@ -33,10 +33,10 @@ describe('DynastyProcess identity table', () => {
       [2026, 'NA', 'NA', 'fp-3', 'Fp Only', 'WR'],
       [2026, 's-4', 'NA', 'NA', 'Sleeper Only', 'WR'],
     ])).toEqual([
-      { player_name: 'Fp Only', sleeper_player_id: null, gsis_id: null, fantasypros_id: 'fp-3' },
-      { player_name: 'Gsis And Fp', sleeper_player_id: null, gsis_id: 'g-1', fantasypros_id: 'fp-1' },
-      { player_name: 'Gsis Only', sleeper_player_id: null, gsis_id: 'g-2', fantasypros_id: null },
-      { player_name: 'Sleeper Only', sleeper_player_id: 's-4', gsis_id: null, fantasypros_id: null },
+      { player_name: 'Fp Only', sleeper_player_id: null, gsis_id: null, fantasypros_id: 'fp-3', position: 'WR' },
+      { player_name: 'Gsis And Fp', sleeper_player_id: null, gsis_id: 'g-1', fantasypros_id: 'fp-1', position: 'WR' },
+      { player_name: 'Gsis Only', sleeper_player_id: null, gsis_id: 'g-2', fantasypros_id: null, position: 'WR' },
+      { player_name: 'Sleeper Only', sleeper_player_id: 's-4', gsis_id: null, fantasypros_id: null, position: 'WR' },
     ]);
   });
 
@@ -56,6 +56,16 @@ describe('DynastyProcess identity table', () => {
       [2026, '12133', 'NA', 'NA', 'By Sleeper', 'WR'],
       [2026, 'NA', 'NA', '12133', 'By Fp', 'WR'],
     ])).map((row) => row['player_name'])).toEqual(['By Fp', 'By Sleeper']);
+  });
+
+  it("stores the source's PK as K, as one player across both spellings", async () => {
+    expect(await identities([
+      [2025, 's-1', 'g-1', 'fp-1', 'Old Kicker', 'K'],
+      [2026, 's-1', 'g-1', 'fp-1', 'New Kicker', 'PK'],
+      [2026, 's-2', 'g-2', 'fp-2', 'Punter', 'PN'],
+    ])).toEqual([
+      { player_name: 'New Kicker', sleeper_player_id: 's-1', gsis_id: 'g-1', fantasypros_id: 'fp-1', position: 'K' },
+    ]);
   });
 
   it('drops a row with no ID to join on', async () => {
