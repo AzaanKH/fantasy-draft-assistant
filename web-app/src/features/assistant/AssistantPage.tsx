@@ -122,8 +122,11 @@ export function AssistantPage({
 
   const keeperPickNumbers = useDraftView((view) => view.keeperPickNumbers);
   const keepers = useDraftView((view) => view.effectiveKeepers);
-  // Every pick made (or the provider says the draft is over): the review replaces the call and the suggestions.
-  const draftComplete = currentPick > config.totalTeams * config.totalRounds || liveSync.synchronizationState === 'complete';
+  const preloadedKeepers = useDraftState((state) => state.preloadedKeepers);
+  // Every pick made (or the provider says the live draft is over): the review replaces the call and the suggestions.
+  // A finished live draft stays connected during a mock, so its state only counts in a live session.
+  const draftComplete = currentPick > config.totalTeams * config.totalRounds
+    || (sessionMode === 'live' && liveSync.synchronizationState === 'complete');
   const review = React.useMemo(() => {
     if (!draftComplete) return null;
     const order = createSlotSequence({ type: config.draftType, teams: config.totalTeams, rounds: config.totalRounds });
@@ -131,11 +134,13 @@ export function AssistantPage({
       pickNumber: order.forTeamRound(keeper.teamIndex, keeper.round).pick, playerId: keeper.playerId, teamIndex: keeper.teamIndex, keeper: true,
     }));
     const keeperIds = new Set(keepers.map((keeper) => keeper.playerId));
+    // A keeper the provider drafts in another round than configured is no longer effective, but his team still kept him.
+    const keptByTeam = new Set(preloadedKeepers.map((keeper) => `${String(keeper.teamIndex)}:${keeper.playerId}`));
     return buildDraftReview({
       teamRosters: teamRosters.map((roster) => POSITIONS.flatMap((position) => roster[position]).flatMap((id) => playerById.get(id) ?? [])),
       picks: [...keeperPicks, ...draftHistory.filter((pick) => !keeperIds.has(pick.playerId)).map((pick) => ({
         pickNumber: pick.pickNumber, playerId: pick.playerId, teamIndex: pick.teamIndex,
-        keeper: pick.source === 'keeper' || keeperPickNumbers.has(pick.pickNumber),
+        keeper: pick.source === 'keeper' || keeperPickNumbers.has(pick.pickNumber) || keptByTeam.has(`${String(pick.teamIndex)}:${pick.playerId}`),
       }))],
       undrafted: available,
       playerById,
@@ -144,7 +149,7 @@ export function AssistantPage({
       pickLabel: (pick) => order.label(pick),
       teamNames: teamNamesFrom(draftHistory),
     });
-  }, [available, config, draftComplete, draftHistory, keeperPickNumbers, keepers, playerById, teamRosters]);
+  }, [available, config, draftComplete, draftHistory, keeperPickNumbers, keepers, playerById, preloadedKeepers, teamRosters]);
   const pickWindow = getPickWindow(currentPick, config.totalTeams, config.totalRounds, config.myPickPosition, config.draftType, keeperPickNumbers);
   const finalPick = pickWindow.nextPick === null;
   const order = createSlotSequence({ type: config.draftType, teams: config.totalTeams, rounds: config.totalRounds });

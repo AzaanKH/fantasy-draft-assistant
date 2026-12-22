@@ -180,10 +180,11 @@ function Byes({ review }: Props): React.ReactElement {
   const weeks = Array.from({ length: range.last - range.first + 1 }, (_, index) => range.first + index);
   const counts = weeks.map((week) => review.starters.filter((player) => player.byeWeek === week).length);
   const clashes = weeks.filter((_, index) => (counts[index] ?? 0) > 1);
+  const clear = review.starters.every((player) => player.byeWeek > 0) ? 'No week has two starters on bye.' : 'No two known starter byes share a week.';
   return (
     <>
       <p className="review-note">
-        {clashes.length > 0 ? `Two or more starters out in ${clashes.length > 1 ? 'weeks' : 'week'} ${clashes.join(', ')}.` : 'No week has two starters on bye.'}
+        {clashes.length > 0 ? `Two or more starters out in ${clashes.length > 1 ? 'weeks' : 'week'} ${clashes.join(', ')}.` : clear}
       </p>
       <div className="roster-table-scroll">
         <table className="review-byes" aria-label="Starters on bye by week">
@@ -360,7 +361,7 @@ function PickDetail({ pick }: { readonly pick: PickReview<Player> }): React.Reac
               <b>{alternative.player.name}</b> ({alternative.player.position}), {points(alternative.edge)} more points over a fill-in starter.{' '}
               {alternative.label === null ? 'Nobody drafted him.' : `${alternative.teamName ?? 'Another team'} took him at ${alternative.label}.`}
             </>
-          ) : pick.keeper || !usesAdp(player.position) ? 'Not compared.' : 'Nobody left on the board was worth more.'}
+          ) : pick.keeper || !usesAdp(player.position) ? 'Not compared.' : 'Nobody you missed was worth a full point more over a fill-in starter.'}
         </dd>
       </dl>
     </>

@@ -95,6 +95,26 @@ describe('buildDraftReview: rank, median and grades', () => {
     const review = buildDraftReview(input([thin, team('a', 1)]));
     expect(review?.couldImprove.some((note) => note.includes('slots are empty: RB2, WR2, FLEX'))).toBe(true);
   });
+
+  it('lists an empty starter slot first, so the three-note limit never drops it', () => {
+    // A weak position, a missed player, a shared bye and a reach each earn a note of their own.
+    const thin = [
+      p('me-qb', 'QB', 100, { byeWeek: 9, consensusAdp: 60 }), p('me-rb1', 'RB', 100, { byeWeek: 9 }),
+      p('me-rb2', 'RB', 100), p('me-wr1', 'WR', 100), p('me-wr2', 'WR', 100), p('me-rb3', 'RB', 90),
+    ];
+    const review = buildDraftReview(input([thin, team('a', 1)], {
+      picks: [{ pickNumber: 5, playerId: 'me-qb', teamIndex: 0, keeper: false }],
+      undrafted: [p('free-rb', 'RB', 250)],
+    }));
+    expect(review?.couldImprove).toHaveLength(3);
+    expect(review?.couldImprove[0]).toBe('1 starting slot is empty: TE.');
+  });
+
+  it('leaves out the depth note for a position with an empty starting slot', () => {
+    const oneRb = [p('me-qb', 'QB', 300), p('me-rb', 'RB', 200), p('me-wr1', 'WR', 210), p('me-wr2', 'WR', 200), p('me-wr3', 'WR', 190), p('me-te', 'TE', 120)];
+    const review = buildDraftReview(input([oneRb, oneRb.map((player) => ({ ...player, id: `a-${player.id}` }))]));
+    expect(review?.couldImprove).toEqual(['1 starting slot is empty: RB2.', 'No WR on the bench behind your 2 starters.']);
+  });
 });
 
 describe('buildDraftReview: steals and reaches', () => {
@@ -144,6 +164,19 @@ describe('buildDraftReview: takeaways and waiver targets', () => {
     const spread = team('me', 1).map((player, index) => ({ ...player, byeWeek: 5 + index }));
     expect(buildDraftReview(input([spread, team('a', 1)]))?.wentWell).toContain('No bye week costs you more than one starter.');
     expect(buildDraftReview(input([team('me', 1), team('a', 1)]))?.wentWell.some((note) => note.includes('bye'))).toBe(false);
+    // One starter's bye is missing: his could be any week, so nothing is promised.
+    const oneMissing = spread.map((player, index) => (index === 0 ? { ...player, byeWeek: 0 } : player));
+    expect(buildDraftReview(input([oneMissing, team('a', 1)]))?.wentWell.some((note) => note.includes('bye'))).toBe(false);
+  });
+
+  it('counts a player worth exactly one point more as missed, float noise aside', () => {
+    // 4.1 − 3.1 is 0.9999999999999996.
+    const roster = [p('me-wr', 'WR', 200, { valueOverReplacement: asVor(3.1) })];
+    const undrafted = [p('free-wr', 'WR', 210, { valueOverReplacement: asVor(4.1) })];
+    const review = buildDraftReview(input([roster, team('a', 1)], {
+      picks: [{ pickNumber: 1, playerId: 'me-wr', teamIndex: 0, keeper: false }], undrafted,
+    }));
+    expect(review?.picks[0]?.alternative).toMatchObject({ player: { id: 'free-wr' }, edge: 1 });
   });
 
   it('names the pick where a startable player left on the board had the biggest value edge', () => {
@@ -340,5 +373,19 @@ describe('standingPoints', () => {
 
   it('keeps whole points for a true tie in rank', () => {
     expect(standingPoints([{ points: 1800.2, rank: 1 }, { points: 1799.9, rank: 1 }])).toEqual(['1,800', '1,800']);
+  });
+
+  it('adds a second decimal when one still reads as a tie', () => {
+    expect(standingPoints([{ points: 471.54, rank: 1 }, { points: 471.52, rank: 2 }])).toEqual(['471.54', '471.52']);
+  });
+
+  it('shows teams tied to the hundredth with the same total, whatever order their points were summed in', () => {
+    // 178.1 + 147.7 + 145.7 is 471.49999999999994; the same numbers from the other end add up to 471.5.
+    const rosters = [[178.1, 147.7, 145.7], [145.7, 147.7, 178.1]].map((points, teamIndex) =>
+      points.map((value, index) => p(`${String(teamIndex)}-${String(index)}`, (['QB', 'RB', 'WR'] as const)[index] ?? 'WR', value)));
+    const league = buildDraftReview(input(rosters))?.league ?? [];
+    expect(league.map((row) => row.rank)).toEqual([1, 1]);
+    expect(standingPoints(league)).toEqual(['472', '472']);
+    expect(league.map((row) => row.points)).toEqual([471.5, 471.5]);
   });
 });

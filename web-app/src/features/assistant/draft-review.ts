@@ -47,6 +47,8 @@ export function gradeForRank(rank: number, teamCount: number): Grade {
 
 /** Hundredths of a point, so float noise in a sum never splits a tie. */
 const hundredths = (points: number): number => Math.round(points * 100);
+/** A sum or difference without float noise, so equal totals show the same whole number and 4.1 − 3.1 is a full point. */
+const withoutNoise = (points: number): number => hundredths(points) / 100;
 
 /** 1 is best; equal values share a rank. */
 function rankOf(value: number, all: readonly number[]): number {
@@ -116,7 +118,7 @@ export interface PickReview<P extends ReviewPlayer = ReviewPlayer> {
   /** Null for keepers, K and DEF (unreliable ADP) and players without one. */
   readonly adp: number | null;
   readonly gap: number | null;
-  /** The best startable player still on the board, not on my roster; null when none beat the pick. */
+  /** The best startable player still on the board, not on my roster; null when none beat the pick by a point or more. */
   readonly alternative: Alternative<P> | null;
 }
 
@@ -147,14 +149,18 @@ export interface LeagueRow<P extends ReviewPlayer = ReviewPlayer> {
 }
 
 /**
- * Point totals for display, whole points unless two teams round to the same number but rank apart: those get one
- * decimal, so 1,949.1 and 1,948.6 do not read as a tie.
+ * Point totals for display, whole points unless two teams round to the same number but rank apart: those get the
+ * fewest decimals that separate them, so 1,949.1 and 1,948.6 do not read as a tie. Ranks compare hundredths, so two
+ * decimals are always enough.
  */
 export function standingPoints(rows: readonly Pick<LeagueRow, 'points' | 'rank'>[]): string[] {
-  const whole = (value: number): string => Math.round(value).toLocaleString('en-US');
-  return rows.map((row) => rows.some((other) => other.rank !== row.rank && whole(other.points) === whole(row.points))
-    ? row.points.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
-    : whole(row.points));
+  const text = (value: number, digits: number): string =>
+    value.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  return rows.map((row) => {
+    const digits = [0, 1].find((count) => !rows.some((other) =>
+      other.rank !== row.rank && text(other.points, count) === text(row.points, count))) ?? 2;
+    return text(row.points, digits);
+  });
 }
 
 /** Farthest a timeline dot sits from 0 before it clamps to the edge with an off-scale marker. */
@@ -247,10 +253,11 @@ export function buildDraftReview<P extends ReviewPlayer>(input: DraftReviewInput
   const teamName = (teamIndex: number): string =>
     teamIndex === myTeamIndex ? 'You' : teamNames.get(teamIndex) ?? `Team ${String(teamIndex + 1)}`;
   const lineups = teamRosters.map((roster) => buildLineup(roster, requirements));
-  const totals = lineups.map((lineup) => lineup.points);
+  const totals = lineups.map((lineup) => withoutNoise(lineup.points));
   const myLineup = lineups[myTeamIndex] ?? buildLineup(mine, requirements);
+  const myPoints = withoutNoise(myLineup.points);
   const leagueMedian = median(totals);
-  const rank = rankOf(myLineup.points, totals);
+  const rank = rankOf(myPoints, totals);
 
   // Starter slot groups, FLEX included; K and DEF only when the league starts them and someone rostered one.
   const byGroup = lineups.map(groupPoints);
@@ -258,7 +265,7 @@ export function buildDraftReview<P extends ReviewPlayer>(input: DraftReviewInput
     const starts = group === 'FLEX' ? requirements.FLEX.starters > 0 : requirements[group].starters > 0;
     if (!starts) return [];
     if ((group === 'K' || group === 'DEF') && !teamRosters.some((roster) => roster.some((player) => player.position === group))) return [];
-    const all = byGroup.map((points) => points.get(group) ?? 0);
+    const all = byGroup.map((points) => withoutNoise(points.get(group) ?? 0));
     const points = all[myTeamIndex] ?? 0;
     const separates = new Set(all.map(hundredths)).size > 1;
     const groupRank = separates ? rankOf(points, all) : null;
@@ -307,8 +314,14 @@ export function buildDraftReview<P extends ReviewPlayer>(input: DraftReviewInput
   }
   const steal = steals[0];
   if (steal) wentWell.push(`${steal.player.name} at ${steal.label}, ${String(round(steal.gap))} picks after his ADP.`);
-  if (worstBye && worstBye.out.length <= 1 && starters.length > 1) wentWell.push('No bye week costs you more than one starter.');
+  // A starter without a known bye could share any week, so clear byes are only claimed when every one is known.
+  if (worstBye && worstBye.out.length <= 1 && starters.length > 1 && starters.every((player) => player.byeWeek > 0)) wentWell.push('No bye week costs you more than one starter.');
 
+  // First, so the note limit below never drops it: a hole in the lineup matters more than any other note.
+  const emptySlots = myLineup.slots.filter((slot) => slot.player === null);
+  if (emptySlots.length > 0) {
+    couldImprove.push(`${String(emptySlots.length)} starting ${emptySlots.length === 1 ? 'slot is' : 'slots are'} empty: ${emptySlots.map((slot) => slot.label).join(', ')}.`);
+  }
   if (teamCount > 1 && weakest && weakest.rank > half) {
     couldImprove.push(`${weakest.group} starters rank ${ordinal(weakest.rank)} of ${String(teamCount)}, ${vsMedianText(weakest.vsMedian)}.`);
   }
@@ -322,18 +335,15 @@ export function buildDraftReview<P extends ReviewPlayer>(input: DraftReviewInput
   }
   const reach = reaches[0];
   if (reach) couldImprove.push(`${reach.player.name} at ${reach.label}, ${String(Math.abs(round(reach.gap)))} picks before his ADP.`);
-  const emptySlots = myLineup.slots.filter((slot) => slot.player === null);
-  if (emptySlots.length > 0) {
-    couldImprove.push(`${String(emptySlots.length)} starting ${emptySlots.length === 1 ? 'slot is' : 'slots are'} empty: ${emptySlots.map((slot) => slot.label).join(', ')}.`);
-  }
   const risky = starters.filter((player) => getPlayerRisk(player)?.level === 'high');
   if (risky.length > 0) {
     couldImprove.push(`${String(risky.length)} ${risky.length === 1 ? 'starter is' : 'starters are'} rated high risk: ${risky.map((player) => player.name).join(', ')}.`);
   }
-  // Depth: a position the league starts two or more of (RB and WR by default) with nobody behind its starters.
+  // Depth: a position the league starts two or more of (RB and WR by default) with nobody behind its starters. An empty
+  // starting slot there already has its own note.
   for (const position of POSITIONS) {
     const count = requirements[position].starters;
-    if (count < 2 || myLineup.bench.some((player) => player.position === position)) continue;
+    if (count < 2 || emptySlots.some((slot) => slot.group === position) || myLineup.bench.some((player) => player.position === position)) continue;
     couldImprove.push(`No ${position} on the bench behind your ${String(count)} starters.`);
   }
 
@@ -362,8 +372,8 @@ export function buildDraftReview<P extends ReviewPlayer>(input: DraftReviewInput
     grade: gradeForRank(rank, teamCount),
     rank,
     teamCount,
-    points: myLineup.points,
-    vsMedian: myLineup.points - leagueMedian,
+    points: myPoints,
+    vsMedian: myPoints - leagueMedian,
     groups,
     starters,
     picks: pickReviews,
@@ -411,7 +421,7 @@ export function reviewPicks<P extends ReviewPlayer>(input: {
     if (scored) {
       for (const option of pool) {
         if (option.pickNumber !== null && option.pickNumber <= pick.pickNumber) continue;
-        const edge = option.player.valueOverReplacement - player.valueOverReplacement;
+        const edge = withoutNoise(option.player.valueOverReplacement - player.valueOverReplacement);
         if (edge >= 1 && (!alternative || edge > alternative.edge)) {
           alternative = {
             player: option.player,

@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Taste · Draft Sharks Draft War Room</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:ital,wght@1,700;1,800&family=Roboto:wght@400;500;600;700&display=swap">
+<style>
+  :root {
+    --taste-ground: #ffffff;
+    --taste-navy: #051944;
+    --taste-tile: #20355a;
+    --taste-tier: #0e3273;
+    --taste-blue: #3e74c7;
+    --taste-lit: #e9eef8;
+    --taste-line: #e4e4e4;
+    --taste-ink: #1f2328;
+    --taste-ink-soft: #5c6670;
+    --taste-action: #7b68ee;
+    --taste-sans: "Roboto", system-ui, sans-serif;
+    --taste-display: "Barlow Semi Condensed", "Roboto", sans-serif;
+    --taste-radius: 6px;
+    --taste-ease: cubic-bezier(.4, 0, .2, 1);
+  }
+</style>
+<script src="canvas.js"></script>
+</head>
+<body>
+<!--
+TASTE · Draft Sharks Draft War Room (2026, synced live draft)
+Source:   draftsharks.com/kb/best-fantasy-football-tools image "DWR-10" (1888×801, ≈1.31× a 1440 window), the War Room
+          card on draftsharks.com, and a measured digest of draftsharks.com · captured 2026-12-15.
+          The War Room needs a paid sign-in: sizes are read off the images (≈). source.jpg is the reference:
+          not committed, remove it before sharing.
+Feels:    a war-room scoreboard over a spreadsheet: a navy pick ticker, a white grid, one value column lit, tiers as hard bands
+Rules:    - Ticker: navy #051944 band; pick tiles #20355a radius 6 (pick no. 15/700, player 12, team 11/700); on-clock tile #3e74c7
+          - Titles, tiers and the player card name: Barlow Semi Condensed 800 italic caps (titles 30/1, tiers 15/1); data Roboto 14/400
+          - Projections are pills 48×26: floor #e7c7cb, ceiling #a8c8be, neutral #e4e4e4; the colour judges, the number stays ink
+          - One ranking column is lit: header #3e74c7 white 13/600, cells #e9eef8, value Roboto 600; tiers are #0e3273 rows 38 tall
+          - Draft is purple #7b68ee, radius 6, Roboto 500 18; per-row "Mine / Theirs" outline mini-pills for keeper calls
+Swaps:    none: Roboto and Barlow Semi Condensed are the source faces (open licences). Team logos are drawn marks.
+Avoid:    dark data grids, gradients, italic body text, colouring the numbers themselves, more than one lit column
+-->
+
+<template id="source" data-name="Source · Draft War Room rankings with pick ticker and roster (1888×801)" data-w="720">
+  <style>:host { display: block; background: #051944; padding: 12px; } img { display: block; width: 100%; height: auto; border-radius: 6px; } p { margin: 8px 2px 0; font: 12px/16px var(--taste-sans); color: #b3c1d1; }</style>
+  <img src="source.jpg" alt="Draft Sharks Draft War Room: navy pick ticker, rankings grid with tier band and lit 3D Value column, roster on the right">
+  <p>Reference only. Not committed, remove before sharing.</p>
+</template>
+
+<template id="palette" data-name="Palette · white grid, navy ticker, judged pills" data-w="660">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font: 12px/16px var(--taste-sans); }
+    .wrap { padding: 28px; }
+    .strip { display: flex; height: 100px; border-radius: 6px; overflow: hidden; outline: 1px solid var(--taste-line); }
+    .keys { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px 16px; margin-top: 20px; }
+    .keys i { display: block; height: 22px; border-radius: 4px; margin-bottom: 6px; outline: 1px solid var(--taste-line); }
+    .role { color: var(--taste-ink-soft); }
+    h4 { grid-column: 1 / -1; margin: 8px 0 0; font: 800 italic 13px/1 var(--taste-display); text-transform: uppercase; color: var(--taste-ink-soft); }
+  </style>
+  <div class="wrap">
+    <div class="strip"><div style="flex:69;background:#fff"></div><div style="flex:13;background:#051944"></div><div style="flex:6.5;background:#ebeef3"></div><div style="flex:3;background:#20355a"></div><div style="flex:2.5;background:#0e3273"></div><div style="flex:2;background:#3e74c7"></div><div style="flex:1.5;background:#e7c7cb"></div><div style="flex:1.5;background:#a8c8be"></div><div style="flex:1;background:#7b68ee"></div></div>
+    <div class="keys">
+      <div><i style="background:#fff"></i>#ffffff<div class="role">grid · 69%</div></div>
+      <div><i style="background:#051944"></i>#051944<div class="role">ticker band, nav</div></div>
+      <div><i style="background:#20355a"></i>#20355a<div class="role">pick tiles</div></div>
+      <div><i style="background:#0e3273"></i>#0e3273<div class="role">tier rows</div></div>
+      <div><i style="background:#3e74c7"></i>#3e74c7<div class="role">on the clock, lit header</div></div>
+      <div><i style="background:#e9eef8"></i>#e9eef8 ≈<div class="role">lit column cells</div></div>
+      <div><i style="background:#e4e4e4"></i>#e4e4e4<div class="role">rules, neutral pill</div></div>
+      <div><i style="background:#7b68ee"></i>#7b68ee<div class="role">Draft, ALL filter</div></div>
+      <div><i style="background:#e7c7cb"></i>#e7c7cb<div class="role">floor pill · weak</div></div>
+      <div><i style="background:#a8c8be"></i>#a8c8be<div class="role">ceiling pill · strong</div></div>
+      <div><i style="background:#1f2328"></i>#1f2328 ≈<div class="role">ink</div></div>
+      <div><i style="background:#5c6670"></i>#5c6670 ≈<div class="role">team, meta</div></div>
+      <h4>Roster slot tags</h4>
+      <div><i style="background:#333"></i>#333333<div class="role">QB</div></div>
+      <div><i style="background:#c0666d"></i>#c0666d<div class="role">RB</div></div>
+      <div><i style="background:#5972a0"></i>#5972a0<div class="role">WR</div></div>
+      <div><i style="background:#97add3"></i>#97add3<div class="role">TE</div></div>
+    </div>
+  </div>
+</template>
+
+<template id="fonts" data-name="Fonts · Roboto for data, Barlow Semi Condensed italic for the war room" data-w="600">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); }
+    .fam { padding: 22px 28px; display: grid; grid-template-columns: auto 1fr; gap: 6px 24px; align-items: end; border-bottom: 1px solid var(--taste-line); }
+    .aa { font-size: 92px; line-height: .82; }
+    .set { font-size: 14px; line-height: 21px; color: var(--taste-ink-soft); word-break: break-all; font-family: var(--taste-sans); }
+    .w { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: baseline; padding: 8px 0; border-top: 1px solid var(--taste-line); font-size: 20px; }
+    .w span { font: 400 12px var(--taste-sans); color: var(--taste-ink-soft); text-transform: none; }
+    .name { grid-column: 1 / -1; font: 12px var(--taste-sans); color: var(--taste-ink-soft); }
+  </style>
+  <div class="fam" style="font-family:var(--taste-display);font-style:italic">
+    <div class="aa" style="font-weight:800">Aa</div>
+    <div class="set">ABCDEFGHIJKLMNOPQRSTUVWXYZ 0123456789</div>
+    <div class="w" style="font-weight:800;text-transform:uppercase;font-size:24px">Big Board · Tier 3 <span>800 italic · titles, tiers, card names</span></div>
+    <div class="w" style="font-weight:700;font-size:28px">93.1 <span>700 italic · the value badge figure</span></div>
+    <div class="name">Barlow Semi Condensed 700/800 italic · OFL</div>
+  </div>
+  <div class="fam" style="font-family:var(--taste-sans)">
+    <div class="aa" style="font-weight:700">Aa</div>
+    <div class="set">ABCDEFGHIJKLMNOPQRSTUVWXYZ abcdefghijklmnopqrstuvwxyz 0123456789</div>
+    <div class="w" style="font-weight:700">Rashid Shaheed <span>700 · player names</span></div>
+    <div class="w" style="font-weight:500">Draft · Columns <span>500 · buttons, filters</span></div>
+    <div class="w" style="font-weight:400">ADP 6.04 · Bye 7 <span>400 · grid data</span></div>
+    <div class="name">Roboto 400–700 · Apache 2.0</div>
+  </div>
+</template>
+
+<template id="type-scale" data-name="Type scale · war room title to grid cell" data-w="660">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font-family: var(--taste-sans); }
+    .row { display: grid; grid-template-columns: 1fr 230px; align-items: baseline; gap: 20px; padding: 12px 28px; border-top: 1px solid var(--taste-line); }
+    .row:first-child { border-top: 0; padding-top: 26px; } .row:last-child { padding-bottom: 26px; }
+    .label { font-size: 11px; line-height: 15px; color: var(--taste-ink-soft); }
+    .d { font-family: var(--taste-display); font-style: italic; text-transform: uppercase; }
+  </style>
+  <div class="row"><span style="font:700 44px/1 var(--taste-sans);letter-spacing:-0.01em">4.02</span><span class="label">current pick · Roboto 700 · 44/44</span></div>
+  <div class="row"><span class="d" style="font-weight:800;font-size:30px;line-height:1">Big Board</span><span class="label">title · Barlow SC 800 italic · 30/30 caps</span></div>
+  <div class="row"><span class="d" style="font-weight:800;font-size:15px;line-height:1">Tier 4</span><span class="label">tier · Barlow SC 800 italic · 15/15 caps</span></div>
+  <div class="row"><span style="font:700 16px/20px var(--taste-sans)">Khalil Shakir</span><span class="label">name · Roboto 700 · 16/20</span></div>
+  <div class="row"><span style="font:400 14px/18px var(--taste-sans)">5.11 · 12 · 214 · 238</span><span class="label">cell · Roboto 400 · 14/18</span></div>
+  <div class="row"><span style="font:600 13px/16px var(--taste-sans)">Next Pick Odds</span><span class="label">column head · Roboto 600 · 13/16</span></div>
+</template>
+
+<template id="signature" data-name="Signature · pick ticker over the big board, tier band and lit value column" data-w="960">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font-family: var(--taste-sans); }
+    .tk { display: grid; grid-template-columns: 150px repeat(6, 1fr); gap: 8px; background: var(--taste-navy); padding: 10px 14px; }
+    .now { color: #fff; } .now small { font-size: 13px; opacity: .85; } .now b { display: block; font: 700 40px/1 var(--taste-sans); margin: 2px 0; } .now span { font-size: 12px; opacity: .85; }
+    .tile { background: var(--taste-tile); border-radius: 6px; color: #fff; text-align: center; overflow: hidden; display: grid; grid-template-rows: 1fr auto; }
+    .tile div { padding: 8px 4px 6px; font-size: 12px; } .tile div b { display: block; font: 700 15px/18px var(--taste-sans); }
+    .tile footer { background: rgba(0,0,0,.18); font: 700 11px/1 var(--taste-sans); padding: 6px 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .tile.clock { background: var(--taste-blue); } .tile.clock div { font-weight: 500; }
+    .tile.mine { outline: 2px solid #fff; outline-offset: -2px; }
+    .bd { padding: 14px 18px 18px; }
+    .tabs { display: flex; gap: 24px; align-items: center; border-bottom: 1px solid var(--taste-line); padding-bottom: 8px; }
+    .tabs span { font: 800 italic 22px/1 var(--taste-display); text-transform: uppercase; color: #a8aab2; } .tabs .on { color: var(--taste-ink); }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 14px; }
+    th { font: 600 13px/16px var(--taste-sans); text-align: center; padding: 10px 6px; }
+    th.l, td.l { text-align: left; }
+    th.lit { background: var(--taste-blue); color: #fff; border-radius: 6px 6px 0 0; }
+    td { text-align: center; padding: 0 6px; height: 56px; border-bottom: 1px solid var(--taste-line); font-variant-numeric: tabular-nums; }
+    td.lit { background: var(--taste-lit); font-weight: 600; }
+    tr.tier td { height: 34px; background: var(--taste-tier); color: #fff; text-align: left; padding-left: 40px; font: 800 italic 15px/1 var(--taste-display); text-transform: uppercase; border: 0; }
+    tr.tier td.lit { background: var(--taste-tier); }
+    .who { display: flex; gap: 10px; align-items: center; }
+    .logo { width: 28px; height: 28px; border-radius: 4px; display: grid; place-items: center; font: 800 italic 13px/1 var(--taste-display); color: #fff; }
+    .who b { font: 700 16px/20px var(--taste-sans); } .who b::after { content: " ☆"; font-weight: 400; color: #8a93a8; }
+    .pos { display: inline-block; font: 700 11px/1 var(--taste-sans); color: #fff; background: #405e8b; border-radius: 999px; padding: 3px 6px; margin-top: 3px; }
+    .pill { display: inline-block; width: 48px; height: 26px; line-height: 26px; border-radius: 999px; background: var(--taste-line); }
+    .lo { background: #e7c7cb; } .hi { background: #a8c8be; }
+    .mt { display: grid; gap: 4px; } .mt button { font: 500 10px/1 var(--taste-sans); color: var(--taste-blue); background: #fff; border: 1px solid #a3bee2; border-radius: 999px; padding: 3px 8px; cursor: pointer; }
+    .mt button[aria-pressed="true"] { background: var(--taste-blue); color: #fff; border-color: var(--taste-blue); }
+    .mt button:focus-visible { outline: 2px solid var(--taste-action); outline-offset: 2px; }
+  </style>
+  <div class="tk">
+    <div class="now"><small>Now picking</small><b>6.09</b><span>3 picks away</span></div>
+    <div class="tile"><div><b>6.07</b>R. Shaheed</div><footer>Punt Intended</footer></div>
+    <div class="tile"><div><b>6.08</b>T. Etienne</div><footer>Run DMC</footer></div>
+    <div class="tile clock"><div><b>6.09</b>On the clock</div><footer>Bye Week Blues</footer></div>
+    <div class="tile"><div><b>6.10</b>&nbsp;</div><footer>Tua Legit</footer></div>
+    <div class="tile"><div><b>6.11</b>&nbsp;</div><footer>Hurts So Good</footer></div>
+    <div class="tile mine"><div><b>6.12</b>&nbsp;</div><footer>Your team</footer></div>
+  </div>
+  <div class="bd">
+    <div class="tabs"><span>Snapshot</span><span class="on">Big Board</span><span>Grid</span></div>
+    <table>
+      <tr><th></th><th>Rk</th><th class="l">Player</th><th>ADP</th><th>Next Pick Odds</th><th>Bye</th><th>Floor</th><th>Consensus</th><th>Ceiling</th><th class="lit">Value</th></tr>
+      <tr class="tier"><td colspan="9">Tier 4</td><td class="lit"></td></tr>
+      <tr><td><span class="mt"><button type="button" aria-pressed="true">Mine</button><button type="button" aria-pressed="false">Theirs</button></span></td><td>61</td><td class="l"><span class="who"><span class="logo" style="background:#00338d">B</span><span><b>Khalil Shakir</b><br><span class="pos">WR31</span></span></span></td><td>6.04</td><td>34%</td><td>7</td><td><span class="pill">181</span></td><td>204</td><td><span class="pill hi">262</span></td><td class="lit">71.2</td></tr>
+      <tr><td><span class="mt"><button type="button" aria-pressed="false">Mine</button><button type="button" aria-pressed="false">Theirs</button></span></td><td>63</td><td class="l"><span class="who"><span class="logo" style="background:#d3bc8d;color:#101820">N</span><span><b>Rashid Shaheed</b><br><span class="pos">WR33</span></span></span></td><td>6.07</td><td>0%</td><td>11</td><td><span class="pill lo">162</span></td><td>196</td><td><span class="pill hi">270</span></td><td class="lit">69.8</td></tr>
+      <tr><td><span class="mt"><button type="button" aria-pressed="false">Mine</button><button type="button" aria-pressed="false">Theirs</button></span></td><td>66</td><td class="l"><span class="who"><span class="logo" style="background:#0b2265">G</span><span><b>Tyrone Tracy Jr.</b><br><span class="pos" style="background:#a2535a">RB26</span></span></span></td><td>6.11</td><td>48%</td><td>14</td><td><span class="pill">176</span></td><td>188</td><td><span class="pill">229</span></td><td class="lit">66.1</td></tr>
+    </table>
+  </div>
+</template>
+<script>
+  taste.setup('signature', (root) => {
+    const groups = [...root.querySelectorAll('.mt')]
+    const off = groups.map((g) => {
+      const bs = [...g.querySelectorAll('button')]
+      const on = (e) => bs.forEach((b) => b.setAttribute('aria-pressed', String(b === e.currentTarget && b.getAttribute('aria-pressed') !== 'true')))
+      bs.forEach((b) => b.addEventListener('click', on))
+      return () => bs.forEach((b) => b.removeEventListener('click', on))
+    })
+    return () => off.forEach((f) => f())
+  })
+</script>
+
+<template id="player-card" data-name="Card · player value card with tier band and Draft" data-w="400">
+  <style>
+    :host { display: block; background: #0a1a25; font-family: var(--taste-sans); padding: 26px 30px 30px; }
+    .wrap { position: relative; padding-top: 34px; }
+    .val { position: absolute; left: 50%; top: 0; translate: -50% 0; z-index: 1; background: #163850; color: #fff; border-radius: 999px; width: 190px; text-align: center; padding: 10px 0 8px; }
+    .val b { display: block; font: 700 italic 40px/1 var(--taste-display); } .val span { font-size: 16px; }
+    .card { background: #f9f9f9; border-radius: 8px; overflow: hidden; }
+    .face { height: 200px; display: grid; place-content: end center; text-align: center; padding-bottom: 16px; background:
+            radial-gradient(60% 70% at 30% 40%, rgba(255,184,28,.28), transparent 70%), radial-gradient(50% 60% at 75% 60%, rgba(0,53,148,.22), transparent 70%), #f2eee7; }
+    .face h3 { margin: 0; font: 800 italic 40px/38px var(--taste-display); text-transform: uppercase; color: var(--taste-ink); }
+    .face p { margin: 10px 0 0; display: flex; gap: 12px; justify-content: center; align-items: center; font-size: 19px; color: var(--taste-ink); }
+    .face p span { background: #b7c5f1; border-radius: 999px; padding: 2px 12px; font-weight: 500; }
+    .tier { background: #163850; color: #fff; text-align: center; font: 800 italic 20px/1 var(--taste-display); text-transform: uppercase; padding: 10px; }
+    .stats { padding: 14px 24px 6px; }
+    .stats div { display: flex; justify-content: space-between; font-size: 18px; padding: 10px 0; color: var(--taste-ink); }
+    .stats b { font-weight: 500; font-size: 22px; }
+    button { display: block; width: calc(100% - 48px); margin: 8px 24px 24px; font: 500 20px/1 var(--taste-sans); color: #fff; background: var(--taste-action); border: 0; border-radius: 6px; padding: 14px; cursor: pointer; transition: background-color 150ms var(--taste-ease); }
+    button:hover { background: #6a57e0; } button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+    @media (prefers-reduced-motion: reduce) { button { transition: none; } }
+  </style>
+  <div class="wrap">
+    <div class="val"><b>88.6</b><span>3D Value</span></div>
+    <div class="card">
+      <div class="face" role="img" aria-label="Card face on the team's colours"><h3>Tetairoa<br>McMillan</h3><p>CAR <span>WR14</span> Bye 14</p></div>
+      <div class="tier">Tier 3</div>
+      <div class="stats"><div>Next pick odds <b>12%</b></div><div>ADP <b>3.06</b></div><div>Projection <b>247.5</b></div></div>
+      <button type="button">Draft</button>
+    </div>
+  </div>
+</template>
+
+<template id="filters" data-name="Filters · position chips, Columns menu and toggles" data-w="680">
+  <style>
+    :host { display: block; background: #fff; font-family: var(--taste-sans); color: var(--taste-ink); padding: 24px; }
+    .bar { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+    .search { display: flex; align-items: center; gap: 6px; border: 1px solid #c8c8c8; border-radius: 4px; padding: 0 10px; height: 36px; width: 150px; color: #8a8a8a; font-size: 13px; }
+    .chips { display: flex; background: #f1f1f1; border-radius: 999px; padding: 3px; }
+    .chips button { font: 700 13px/1 var(--taste-sans); color: var(--taste-ink); background: none; border: 0; border-radius: 999px; padding: 9px 11px; cursor: pointer; transition: background-color 150ms var(--taste-ease), color 150ms var(--taste-ease); }
+    .chips button[aria-pressed="true"] { background: var(--taste-action); color: #fff; }
+    .chips button:hover:not([aria-pressed="true"]) { background: #e4e4e4; }
+    button:focus-visible { outline: 2px solid var(--taste-action); outline-offset: 2px; }
+    .menu { font: 400 14px/1 var(--taste-sans); color: var(--taste-ink-soft); border: 1px solid #c8c8c8; border-radius: 4px; padding: 10px 12px; background: #fff; }
+    .tg { display: flex; align-items: center; gap: 8px; font-size: 12px; line-height: 14px; }
+    .sw { width: 52px; height: 30px; border-radius: 15px; background: #c8c8c8; border: 0; position: relative; cursor: pointer; transition: background-color 150ms var(--taste-ease); }
+    .sw::after { content: ""; position: absolute; left: 3px; top: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.2); transition: transform 150ms var(--taste-ease); }
+    .sw[aria-checked="true"] { background: var(--taste-navy); } .sw[aria-checked="true"]::after { transform: translateX(22px); }
+    .row2 { display: flex; gap: 22px; margin-top: 16px; }
+    @media (prefers-reduced-motion: reduce) { .sw, .sw::after, .chips button { transition: none; } }
+  </style>
+  <div class="bar">
+    <span class="search">⌕ Player name</span>
+    <div class="chips" role="group" aria-label="Position"><button type="button" aria-pressed="true">ALL</button><button type="button" aria-pressed="false">QB</button><button type="button" aria-pressed="false">RB</button><button type="button" aria-pressed="false">WR</button><button type="button" aria-pressed="false">TE</button><button type="button" aria-pressed="false">R/W/T</button><button type="button" aria-pressed="false">DEF</button></div>
+    <button class="menu" type="button">Columns ▾</button>
+  </div>
+  <div class="row2">
+    <span class="tg"><button class="sw" type="button" role="switch" aria-checked="false" aria-label="Upside mode"></button>Upside<br>Mode</span>
+    <span class="tg"><button class="sw" type="button" role="switch" aria-checked="true" aria-label="Show drafted"></button>Show<br>Drafted</span>
+  </div>
+</template>
+<script>
+  taste.setup('filters', (root) => {
+    const cs = [...root.querySelectorAll('.chips button')], sws = [...root.querySelectorAll('.sw')]
+    const c = (e) => cs.forEach((b) => b.setAttribute('aria-pressed', String(b === e.currentTarget)))
+    const s = (e) => e.currentTarget.setAttribute('aria-checked', String(e.currentTarget.getAttribute('aria-checked') !== 'true'))
+    cs.forEach((b) => b.addEventListener('click', c)); sws.forEach((b) => b.addEventListener('click', s))
+    return () => { cs.forEach((b) => b.removeEventListener('click', c)); sws.forEach((b) => b.removeEventListener('click', s)) }
+  })
+</script>
+
+<template id="roster" data-name="Roster · slot tags, picks and value, filled and empty" data-w="380">
+  <style>
+    :host { display: block; background: #fff; font-family: var(--taste-sans); color: var(--taste-ink); padding: 18px 20px; }
+    h3 { margin: 0 0 10px; font: 500 20px/1 var(--taste-sans); }
+    .team { border: 1px solid #c8c8c8; border-radius: 4px; padding: 8px 10px; font-size: 14px; margin-bottom: 10px; } .team b { font-weight: 700; } .team small { font-size: 11px; color: var(--taste-ink-soft); margin-left: 6px; }
+    .s { display: grid; grid-template-columns: 44px 1fr 44px 44px; gap: 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--taste-line); }
+    .tag { height: 22px; border-radius: 11px; display: grid; place-items: center; font: 500 11px/1 var(--taste-sans); color: #fff; }
+    .s b { display: block; font: 500 13px/16px var(--taste-sans); } .s small { font-size: 10px; color: var(--taste-ink-soft); letter-spacing: .02em; }
+    .n { text-align: right; font: 500 13px/1 var(--taste-sans); } .n small { display: block; margin-top: 2px; }
+    .e { font-size: 11px; color: var(--taste-ink-soft); }
+  </style>
+  <h3>Roster</h3>
+  <div class="team"><b>Your team</b><small>4 of 16 players</small></div>
+  <div class="s"><span class="tag" style="background:#333">QB</span><span><b>Baker Mayfield</b><small>TB · QB · BYE 9</small></span><span class="n">5.12<small>Pick</small></span><span class="n">41<small>Value</small></span></div>
+  <div class="s"><span class="tag" style="background:#c0666d">RB</span><span><b>Kyren Williams</b><small>LAR · RB · BYE 8</small></span><span class="n">2.01<small>Pick</small></span><span class="n">74<small>Value</small></span></div>
+  <div class="s"><span class="tag" style="background:#5972a0">WR</span><span><b>Garrett Wilson</b><small>NYJ · WR · BYE 9</small></span><span class="n">1.12<small>Pick</small></span><span class="n">79<small>Value</small></span></div>
+  <div class="s"><span class="tag" style="background:#97add3">TE</span><span class="e">Empty</span><span></span><span></span></div>
+  <div class="s"><span class="tag" style="background:#c97a7a">K</span><span class="e">Empty</span><span></span><span></span></div>
+</template>
+
+<template id="application" data-name="Application · keeper cost check in War Room style" data-w="560">
+  <style>
+    :host { display: block; background: #fff; font-family: var(--taste-sans); color: var(--taste-ink); padding: 22px; }
+    .hd { background: var(--taste-navy); color: #fff; border-radius: 6px 6px 0 0; padding: 14px 16px; display: flex; justify-content: space-between; align-items: baseline; }
+    .hd b { font: 800 italic 22px/1 var(--taste-display); text-transform: uppercase; } .hd span { font-size: 12px; opacity: .85; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; border: 1px solid var(--taste-line); border-top: 0; }
+    th { font: 600 12px/16px var(--taste-sans); padding: 8px; text-align: center; } th.l, td.l { text-align: left; } th.lit { background: var(--taste-blue); color: #fff; }
+    td { padding: 0 8px; height: 50px; text-align: center; border-top: 1px solid var(--taste-line); } td.lit { background: var(--taste-lit); font-weight: 600; }
+    td b { font-weight: 700; font-size: 15px; }
+    .pill { display: inline-block; width: 52px; height: 26px; line-height: 26px; border-radius: 999px; background: var(--taste-line); } .hi { background: #a8c8be; } .lo { background: #e7c7cb; }
+    button { font: 500 13px/1 var(--taste-sans); color: #fff; background: var(--taste-action); border: 0; border-radius: 6px; padding: 9px 14px; cursor: pointer; }
+    button.ghost { background: #fff; color: var(--taste-ink-soft); border: 1px solid #c8c8c8; }
+    button:focus-visible { outline: 2px solid var(--taste-action); outline-offset: 2px; }
+  </style>
+  <div class="hd"><b>Keeper Check</b><span>Cost = round drafted − 1</span></div>
+  <table>
+    <tr><th class="l">Player</th><th>Costs</th><th>ADP</th><th>Rounds saved</th><th class="lit">Value</th><th></th></tr>
+    <tr><td class="l"><b>Bucky Irving</b></td><td>7th</td><td>3.08</td><td><span class="pill hi">+4</span></td><td class="lit">82.4</td><td><button type="button">Keep</button></td></tr>
+    <tr><td class="l"><b>Ladd McConkey</b></td><td>5th</td><td>2.11</td><td><span class="pill hi">+3</span></td><td class="lit">71.0</td><td><button class="ghost" type="button">Keep</button></td></tr>
+    <tr><td class="l"><b>Tucker Kraft</b></td><td>12th</td><td>11.02</td><td><span class="pill lo">+1</span></td><td class="lit">38.7</td><td><button class="ghost" type="button">Keep</button></td></tr>
+  </table>
+</template>
+</body>
+</html>

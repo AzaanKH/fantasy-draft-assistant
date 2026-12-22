@@ -57,6 +57,24 @@ describe('transactional workspace', () => {
     expect(reloaded.workspace.draft.getState().shortlistedPlayerIds).toEqual(['queue']); reloaded.workspace.dispose();
   });
 
+  it('keeps three tabs\' changes when each saves without having seen the others, #54', async () => {
+    const { factory, workspace: a } = await setup();
+    const { workspace: b } = await setup(factory);
+    const { workspace: c } = await setup(factory);
+    // C opens first and never refreshes, so its later save starts from a state older than A's pick and B's lens.
+    await c.refresh();
+    expect(await a.send('recordProvisionalPick', pick(1, 'a'))).toBe(true);
+    await b.send('setDecisionLens', 'best-player');
+    expect(c.draft.getState().draftHistory).toEqual([]);
+    await c.send('togglePlayerShortlisted', 'queue');
+    for (const workspace of [a, b, c]) workspace.dispose();
+    const reloaded = await setup(factory); await reloaded.workspace.refresh();
+    const state = reloaded.workspace.draft.getState();
+    expect(state.draftHistory.map(pick => pick.playerId)).toEqual(['a']);
+    expect(state.decisionLens).toBe('best-player');
+    expect(state.shortlistedPlayerIds).toEqual(['queue']); reloaded.workspace.dispose();
+  });
+
   it('keeps local controls across durable commits and refresh without writing or broadcasting them', async () => {
     const { factory, database } = await setup();
     const channel = { postMessage: vi.fn(), addEventListener: vi.fn(), removeEventListener: vi.fn(), close: vi.fn() };
