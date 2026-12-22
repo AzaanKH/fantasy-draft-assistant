@@ -370,7 +370,7 @@ export function PracticeSettingsControl({
       ]} onValueChange={onChange} />
       <p className="text-xs leading-relaxed text-muted-foreground">
         {settingsProfile === 'quick-mock'
-          ? `${quickMockPreferences.reception === 1 ? 'Full PPR' : quickMockPreferences.reception === 0.5 ? 'Half PPR' : 'Standard scoring'}, ${String(quickMockPreferences.passingTouchdown)}-point passing touchdowns, no premiums or keepers. No Primary League setup required. Sleeper supplies picks, teams, and rounds; use at least 10 rounds.`
+          ? `${quickMockPreferences.reception === 1 ? 'Full PPR' : quickMockPreferences.reception === 0.5 ? 'Half PPR' : 'Standard scoring'}, ${String(quickMockPreferences.passingTouchdown)}-point passing touchdowns, ${quickMockPreferences.rushAttempt ? `+${String(quickMockPreferences.rushAttempt)} per rush, no TE premium` : 'no premiums'} or keepers. No Primary League setup required. Sleeper supplies picks, teams, and rounds; use at least 10 rounds.`
           : settingsProfile === 'primary-league-mock'
             ? 'Full PPR, +0.5 TE premium, +0.2 per rush, 4-point passing touchdowns, and Primary League keepers. Use a 10-team mock with at least 14 rounds.'
             : 'Use this for your actual league draft. Scoring, roster settings, and keepers must match the Primary League.'}

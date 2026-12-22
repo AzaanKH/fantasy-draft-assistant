@@ -8,7 +8,8 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { IS_DEMO } from '@/lib/demo-mode';
-import { DEFAULT_QUICK_MOCK } from '@fantasy-draft/shared/draft';
+import { DEFAULT_QUICK_MOCK, type RushAttemptPoints } from '@fantasy-draft/shared/draft';
+import { RUSH_ATTEMPT_OPTIONS } from '@/lib/scoring-label';
 import { useLeagueSetupStore, type LocalLeagueProfile } from '@/stores/leagueSetupStore';
 import { useDraftSetupActions } from '@/features/draft-room/draft-setup-actions';
 
@@ -79,13 +80,14 @@ export function LeagueSetupDialog({ open, onOpenChange, onConnectPrimary }: {
         {profile === 'quick-mock' ? <section className="space-y-4" aria-label="Quick mock settings">
           <div>
             <h3 className="text-sm font-semibold">Start with standard rules</h3>
-            <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{IS_DEMO ? 'No keepers, TE premium, or rush-attempt bonus.' : 'No keepers, TE premium, or rush-attempt bonus. Your Primary League configuration stays separate.'}</p>
+            <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{IS_DEMO ? 'No keepers or TE premium.' : 'No keepers or TE premium. Your Primary League configuration stays separate.'}</p>
           </div>
           <div className="grid grid-cols-2 gap-4">
             <label className="space-y-2 text-sm">Teams<Input type="number" min={2} max={20} value={connection ? config.totalTeams : preferences.totalTeams} disabled={!!connection} onChange={(event) => { setPreferences({ ...preferences, totalTeams: Number(event.target.value) }); }} /></label>
             <label className="space-y-2 text-sm">Rounds<Input type="number" min={10} max={30} value={rounds} disabled={!!connection} onChange={(event) => { setPreferences({ ...preferences, totalRounds: Number(event.target.value) }); }} /></label>
             <div><label htmlFor="mock-scoring" className="mb-2 block text-sm">Reception scoring</label><Select id="mock-scoring" className="w-full" value={String(preferences.reception)} onValueChange={(value) => { setPreferences({ ...preferences, reception: Number(value) as 0 | 0.5 | 1 }); }} options={[{ value: '1', label: 'Full PPR' }, { value: '0.5', label: 'Half PPR' }, { value: '0', label: 'Standard' }]} /></div>
             <div><label htmlFor="mock-passing" className="mb-2 block text-sm">Passing touchdown</label><Select id="mock-passing" className="w-full" value={String(preferences.passingTouchdown)} onValueChange={(value) => { setPreferences({ ...preferences, passingTouchdown: Number(value) as 4 | 6 }); }} options={[{ value: '4', label: '4 points' }, { value: '6', label: '6 points' }]} /></div>
+            <div><label htmlFor="mock-carry" className="mb-2 block text-sm">Points per carry</label><Select id="mock-carry" className="w-full" value={String(preferences.rushAttempt ?? 0)} onValueChange={(value) => { setPreferences({ ...preferences, rushAttempt: Number(value) as RushAttemptPoints }); }} options={RUSH_ATTEMPT_OPTIONS} /></div>
           </div>
           {connection ? <p className="text-xs text-muted-foreground">Sleeper supplies teams, rounds, picks, and draft order. Change the draft size in Sleeper.</p> : null}
           <p className="rounded-md bg-muted p-3 text-sm leading-relaxed">1 QB · 2 RB · 2 WR · 1 TE · 1 FLEX · 1 K · 1 DEF<br />{String(Math.max(1, rounds - 9))} bench spots · No keepers</p>

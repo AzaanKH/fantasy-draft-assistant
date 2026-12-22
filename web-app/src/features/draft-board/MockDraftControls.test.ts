@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Player } from '@fantasy-draft/shared/league';
 import { createDraftStore, type DraftSessionMode, type DraftStoreApi } from '@/stores/draftStore';
 import { useLeagueSetupStore } from '@/stores/leagueSetupStore';
-import { DEFAULT_QUICK_MOCK } from '@fantasy-draft/shared/draft';
+import { DEFAULT_QUICK_MOCK, createQuickMockSettings } from '@fantasy-draft/shared/draft';
 import { WorkspaceTestProvider } from '@/workspace/workspace-test-helpers';
 import { getDraftView } from '@/workspace/useDraftView';
 import { VISUAL_PLAYERS } from '@/visual/VisualApp';
@@ -139,6 +139,22 @@ describe('mock draft rules', () => {
     expect(useLeagueSetupStore.getState().quickMock.totalRounds).toBe(18);
     expect(store.getState().config.totalRounds).toBe(18);
     expect(store.getState().sessionMode).toBe('mock');
+  });
+
+  it('saves points per carry with the mock rules', () => {
+    store.getState().setSessionMode('setup');
+    render({ onBoard: true, sessionMode: 'setup' });
+    act(() => { button('Start mock').click(); });
+    const select = document.body.querySelector<HTMLSelectElement>('#mock-rules-carry');
+    if (!select) throw new Error('Missing points per carry');
+    expect(select.value).toBe('0');
+    act(() => {
+      select.value = '0.2';
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    const { quickMock } = useLeagueSetupStore.getState();
+    expect(quickMock.rushAttempt).toBe(0.2);
+    expect(createQuickMockSettings(quickMock).scoringRules.rushing.attemptBonus).toBe(0.2);
   });
 
   it('asks before Restart clears picks, then closes and lets the CPU draft again', () => {

@@ -139,8 +139,8 @@ export {
   type DerivedDraft,
 } from '../derive-draft.js';
 
-export { DEFAULT_QUICK_MOCK, createQuickMockSettings, isQuickMockPreferences, isLeagueSetupPreferences } from './quick-mock-settings.js';
-export type { QuickMockPreferences } from './quick-mock-settings.js';
+export { DEFAULT_QUICK_MOCK, RUSH_ATTEMPT_POINTS, createQuickMockSettings, isQuickMockPreferences, isLeagueSetupPreferences } from './quick-mock-settings.js';
+export type { QuickMockPreferences, RushAttemptPoints } from './quick-mock-settings.js';
 export { getNextOpenPickNumber, resolveDraftPickImports } from './draft-pick-imports.js';
 export type { DraftPickImportRejection, DraftPickImportResult } from './draft-pick-imports.js';
 export { evaluateWorkspaceDraftReadiness, blocksLiveRecommendations, blocksRecommendations } from './draft-readiness.js';
