@@ -11,10 +11,18 @@ async function wideTables(page: Page): Promise<readonly { readonly name: string;
     const table = wrapper.querySelector('table');
     const cells = table?.classList.contains('roster-table') ? [...table.querySelectorAll('td, thead th')] : [];
     const lines = (cell: Element): number => {
-      const range = document.createRange();
-      range.selectNodeContents(cell);
-      // Screen-reader-only text sits in its own 1px box, so only drawn text counts as a line.
-      return new Set([...range.getClientRects()].filter((box) => box.width > 1 && box.height > 1).map((box) => Math.round(box.top))).size;
+      const tops = new Set<number>();
+      const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+      while (walker.nextNode()) {
+        const node = walker.currentNode;
+        if (!node.textContent?.trim() || node.parentElement?.closest('.sr-only')) continue;
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        for (const box of range.getClientRects()) {
+          if (box.width > 1 && box.height > 1) tops.add(Math.round(box.top));
+        }
+      }
+      return tops.size;
     };
     return {
       name: table?.getAttribute('aria-label') ?? 'unnamed table',
@@ -50,6 +58,8 @@ export async function checkDraftReview(browser: Browser, width: number): Promise
     await assertNoPageOverflow(page, `${label}, Picks`);
 
     await page.getByRole('tab', { name: 'League', exact: true }).click();
+    // Enlarged reader text exercises table scrolling even with short position labels.
+    await page.locator('html').evaluate((root) => { root.style.fontSize = '200%'; });
     await page.getByRole('table', { name: 'Projected starter points by team and position' }).waitFor();
     await waitForPaint(page);
     await assertNoPageOverflow(page, `${label}, League`);
