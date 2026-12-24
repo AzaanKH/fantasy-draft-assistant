@@ -132,6 +132,31 @@ describe('getRecommendationExplanation', () => {
     expect(getRecommendationExplanation(withFactors)).toMatch(/value adds 2\.5 to his score/);
   });
 
+  it('says where the timing estimate comes from', () => {
+    const timing = (source: 'league-history' | 'heuristic'): string => getRecommendationExplanation(recommendation('RB', 3, 240, {
+      draftTiming: {
+        score: 0, minScore: 0, maxScore: 4, nextPickNumber: 13, returnProbability: asProbability(0.4), candidateValue: 0,
+        costOfWaiting: 0, source, materiallyChangedOrdering: false,
+      },
+    }));
+    expect(timing('league-history')).toContain("Primary League history calibrated to the current consensus market gives a 40% chance he's still there at pick #13");
+    expect(timing('heuristic')).toContain('The fallback timing estimate gives a 40% chance');
+  });
+
+  it('credits league scoring only when it moves the projection, and calls a bench pick bench depth', () => {
+    const base = factors(3, 240);
+    const explain = (scoringAdjustment: number, rosterScore: number, flexSlotsOpen: number): string => getRecommendationExplanation(
+      recommendation('RB', 3, 240, {
+        leagueValue: { ...base.leagueValue, scoringAdjustment },
+        rosterFit: { ...base.rosterFit, score: rosterScore, fixedStartersOpen: 0, flexSlotsOpen },
+      })
+    );
+    expect(explain(12, 4, 1)).toContain('including +12.0 from Primary League scoring');
+    expect(explain(12, 4, 1)).toContain('with 0 fixed starter spots and 1 FLEX spot open');
+    expect(explain(0.2, 1, 0)).not.toContain('Primary League scoring');
+    expect(explain(0.2, 1, 0)).toContain('Roster fit adds 1.0 for bench depth');
+  });
+
   it('leads a Best Player explanation with its rule when only diagnostics exist', () => {
     const explanation = getRecommendationExplanation(
       recommendation('WR', 1, 300, undefined, { tierRemaining: 2, nextPickSurvivalProbability: asProbability(0.4) }),
@@ -150,6 +175,7 @@ describe('getRecommendationExplanation', () => {
       nextPickSurvivalProbability: asProbability(0.14) }, [/last available player in WR Tier 1/, /\+127 pts/, /14%.*risky/]],
     ['the last player in a tier, with reasonable waiting', 'WR', { tierRemaining: 1, isLastInTier: true, valueOverReplacement: asVor(133),
       nextPickSurvivalProbability: asProbability(0.75) }, [/\+133 pts/, /75%.*reasonable/]],
+    ['a player whose return is uncertain', 'WR', { nextPickSurvivalProbability: asProbability(0.5) }, [/50%, so waiting carries some risk/]],
     ['one of several players left in a tier', 'RB', { tierRemaining: 2, nextPickSurvivalProbability: asProbability(0.85) },
       [/one of 2 players remaining in RB Tier 1/]],
   ] as const)('explains diagnostics alone for %s', (_label, position, diagnostics, patterns) => {

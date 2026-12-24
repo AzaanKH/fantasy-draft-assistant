@@ -1,7 +1,7 @@
 import { asProbability, asRank, asVor } from '../../units/brands.js';
 import { describe, expect, it } from 'vitest';
 import type { DecisionDivergenceFactor, Recommendation, RecommendationDecisionFactors } from '../../draft.js';
-import { createDraftDecisionOutput } from './draft-decision.js';
+import { createDraftDecisionOutput, getRecommendationPolicyLabel, type DraftDecisionOutput } from './draft-decision.js';
 
 function recommendation(
   playerId: string,
@@ -200,6 +200,45 @@ describe('createDraftDecisionOutput', () => {
     );
   });
 
+  describe('choosing which reason to give for a divergence', () => {
+    // Roster fit is the best pick's biggest edge (7 points); league value adds 2.
+    const decide = (change: (factors: RecommendationDecisionFactors) => RecommendationDecisionFactors): DraftDecisionOutput => {
+      const pick = policyRecommendation('pick', 'Roster Builder', 3, 'league-value', true);
+      const leader = policyRecommendation('leader', 'ECR Leader', 1, 'league-value', false);
+      const bestPick = { ...pick, decisionFactors: change(policyFactors('league-value', true)) };
+      return createDraftDecisionOutput({
+        draftNow: [bestPick, leader],
+        selection: { preferredPlayerId: 'pick', policy: 'primary-league-policy' },
+        bestAvailable: [leader],
+        rankedFit: [leader],
+      }, 'ranked-fit');
+    };
+
+    it('names the biggest edge when several factors changed the order', () => {
+      expect(decide((factors) => ({
+        ...factors, rosterFit: { ...factors.rosterFit, materiallyChangedOrdering: true },
+      })).decisionDivergenceFactor).toBe('roster-fit');
+    });
+
+    it('names a factor that changed the order over a bigger edge that did not', () => {
+      expect(decide((factors) => factors).decisionDivergenceFactor).toBe('league-value');
+    });
+
+    it('falls back to the biggest edge when no single factor changed the order', () => {
+      expect(decide((factors) => ({
+        ...factors, leagueValue: { ...factors.leagueValue, materiallyChangedOrdering: false },
+      })).decisionDivergenceFactor).toBe('roster-fit');
+    });
+
+    it('says the pick keeps a legal roster possible when that forced it', () => {
+      const output = decide((factors) => ({
+        ...factors, conservativeBoundary: { ...factors.conservativeBoundary, feasibilityException: true },
+      }));
+      expect(output.decisionDivergenceFactor).toBe('roster-fit');
+      expect(output.decisionDivergenceExplanation).toContain('keeps a legal roster possible with only 3 selections left');
+    });
+  });
+
   it('reports no divergence when Best Pick and Ranked Fit agree', () => {
     const player = recommendation('consensus', 'Consensus Player', 1);
     const output = createDraftDecisionOutput(
@@ -253,5 +292,15 @@ describe('createDraftDecisionOutput', () => {
 
     expect(output.selectedView.explanationByPlayerId.get('fit')).toMatch(/Fits my roster orders .* Best value analysis, which does not change this order: .*to his Best value score/);
     expect(output.bestPickView.explanationByPlayerId.get('fit')).toMatch(/value adds 2\.0 to his score/);
+    expect(output.bestPlayerView.explanationByPlayerId.get('fit')).toMatch(/^Best overall follows the rankings alone/);
   });
+});
+
+it.each([
+  ['roster-feasibility', 'Roster feasibility'],
+  ['primary-league-policy', 'Primary League policy'],
+  ['ecr-anchor', 'ECR anchor'],
+  ['ranked-fit', 'Ranked Fit'],
+] as const)('labels the %s order as %s', (policy, label) => {
+  expect(getRecommendationPolicyLabel({ policy })).toBe(label);
 });

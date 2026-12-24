@@ -97,6 +97,14 @@ describe('applyPositionTiers', () => {
     expect(players[3]?.tierDropoffPoints).toBe(26);
   });
 
+  it('stops at five tiers of startable players however many cliffs there are', () => {
+    // Pairs one point apart with a 30-point cliff after each pair.
+    const players = Array.from({ length: 16 }, (_, index) =>
+      createPlayer(`p${String(index + 1)}`, 500 - Math.floor(index / 2) * 31 - index % 2));
+
+    expect(Math.max(...applyPositionTiers(players).map((player) => player.tier))).toBe(5);
+  });
+
   it('labels ECR-derived projection proxies as a fallback', () => {
     const [player] = applyPositionTiers([
       createPlayer('wr1', 300, { predictionSource: 'heuristic' }),

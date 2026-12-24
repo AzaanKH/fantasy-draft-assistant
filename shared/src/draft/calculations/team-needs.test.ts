@@ -93,6 +93,16 @@ describe('calculateTeamNeeds', () => {
     });
   });
 
+  it('raises every open starter once the picks left only just cover the lineup', () => {
+    // Ten rounds for nine starters: an empty roster has no pick to spare by round 2.
+    const priority = (totalRounds: number) => calculateTeamNeeds(createRoster({}), DEFAULT_ROSTER_REQUIREMENTS, createScarcityScores({}), {
+      currentPick: 11, totalPicks: totalRounds * 10, totalRounds,
+    }).find((need) => need.position === 'QB')?.priority;
+
+    expect(priority(15)).toBe('medium');
+    expect(priority(10)).toBe('critical');
+  });
+
   describe('high priority', () => {
     it('returns high when below starter count with high scarcity (>= 7)', () => {
       const roster = createRoster({ RB: ['rb1'] }); // Need 2 RBs, have 1

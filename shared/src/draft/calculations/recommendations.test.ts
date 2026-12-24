@@ -300,6 +300,16 @@ describe('getRecommendations', () => {
       expect(result.draftNow.find((pick) => pick.playerId === 'rb-need')?.decisionFactors?.rosterFit.score).toBe(6);
     });
 
+    it('values an open starter more once few selections are left to fill the lineup', () => {
+      const rosterFit = (selectionsRemaining: number): number | undefined => getRecommendations([createPlayer('te', 'TE', 1)], [], 1, {
+        requirements: DEFAULT_ROSTER_REQUIREMENTS,
+        rosterCounts: { QB: 1, RB: 3, WR: 3, TE: 0, K: 1 },
+        selectionsRemaining,
+      }).draftNow[0]?.decisionFactors?.rosterFit.score;
+
+      expect(rosterFit(2)).toBeGreaterThan(rosterFit(6) ?? 0);
+    });
+
     it('lets a backup QB compete again once every offensive starter is filled', () => {
       const backupQuarterback = createPlayer('qb-a', 'QB', 100, 'Backup QB');
       const benchReceiver = createPlayer('wr-bench', 'WR', 120, 'Bench WR');
@@ -683,6 +693,7 @@ describe('getRecommendations', () => {
       });
       expect(factor?.nextPickNumber).toBeUndefined();
       expect(result.bestAvailable[0]?.playerId).toBe('ecr-anchor');
+      expect(result.bestAvailable[0]?.diagnostics?.nextPickSurvivalProbability).toBeUndefined();
     });
 
     it('does not let bounded league and roster factors reach past the ECR window', () => {
@@ -968,9 +979,10 @@ describe('getRecommendations', () => {
       );
       const needs = createNeeds([{ position: 'WR', priority: 'low' }]);
 
-      const { bestAvailable } = getRecommendations(players, needs, 5);
+      const { bestAvailable, rankedFit } = getRecommendations(players, needs, 5);
 
       expect(bestAvailable).toHaveLength(5);
+      expect(rankedFit).toHaveLength(5);
     });
 
     it('uses an ECR-only score for Best Player', () => {
