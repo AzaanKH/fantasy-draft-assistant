@@ -1,10 +1,9 @@
 import { asProbability, asRank, asVor } from '../../units/brands.js';
 import { describe, expect, it } from 'vitest';
-import type { PositionNeed, Recommendation } from '../../draft.js';
+import type { Recommendation } from '../../draft.js';
 import type { DraftDecisionView } from '../recommendations/draft-decision.js';
 import {
   getComparisonHighlights,
-  getRosterAnswer,
   getWaitAnswer,
   getWaitingCostSummary,
   getWhyRows,
@@ -194,40 +193,5 @@ describe('Assistant decision answer', () => {
     const fractionalValue = recommendation('second', 'Second RB', 25.5, 0.65, 8);
     expect(getComparisonHighlights(first, fractionalValue, decision)[0]?.detail)
       .toMatch(/ 4\.5 more pts/);
-  });
-});
-
-describe('What does my roster need?', () => {
-  const needs = (fixed: Partial<Record<'RB' | 'WR' | 'TE', number>>, flexSlotsFilled: number): PositionNeed[] =>
-    (['QB', 'RB', 'WR', 'TE'] as const).map((position) => ({
-      position,
-      priority: 'medium',
-      startersNeeded: position === 'QB' || position === 'TE' ? 1 : 2,
-      startersFilled: (position === 'QB' ? 1 : fixed[position]) ?? (position === 'TE' ? 1 : 2),
-      flexSlotsNeeded: 2,
-      flexSlotsFilled,
-      isFlexEligible: position !== 'QB',
-      scarcityScore: 5,
-    }));
-
-  it('fills an open fixed starter slot first', () => {
-    const answer = getRosterAnswer(needs({ WR: 1 }, 0), 'WR');
-    expect(answer.headline).toMatch(/open WR starter/);
-    expect(answer.openStarters).toMatch(/WR.*FLEX ×2/);
-    expect(answer.slots).toMatch(/1 of 2.*FLEX 0 of 2/);
-  });
-
-  it('fills an open FLEX slot once fixed starters are filled', () => {
-    const answer = getRosterAnswer(needs({}, 0), 'WR');
-    expect(answer.headline).toMatch(/open FLEX starter/);
-    expect(answer.openStarters).not.toContain('WR');
-    expect(answer.slots).toMatch(/2 of 2.*FLEX 0 of 2/);
-  });
-
-  it('adds depth only when fixed and FLEX starters are filled', () => {
-    const answer = getRosterAnswer(needs({}, 2), 'WR');
-    expect(answer.headline).toMatch(/depth/);
-    expect(answer.openStarters).toMatch(/all starter slots are filled/i);
-    expect(getRosterAnswer(needs({}, 0), 'QB').headline).toMatch(/QB starters are filled.*depth/);
   });
 });

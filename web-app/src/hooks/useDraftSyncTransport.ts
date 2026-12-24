@@ -16,15 +16,6 @@ function getSyncPath(provider: DraftProvider, draftId: string): string {
   return `/api/sync/${provider}/drafts/${encodeURIComponent(draftId)}`;
 }
 
-export function isRequestedDraftSnapshot(
-  snapshot: unknown,
-  provider: DraftProvider,
-  draftId: string
-): snapshot is DraftSyncSnapshot {
-  const decoded = decodeOrNull(decodeDraftSyncSnapshot, snapshot);
-  return decoded !== null && decoded.provider === provider && decoded.draftId === draftId;
-}
-
 export function applyDraftSyncHeartbeat(
   snapshot: DraftSyncSnapshot | null,
   heartbeat: Extract<DraftSyncUpdate, { type: 'heartbeat' }>,

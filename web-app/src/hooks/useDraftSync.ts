@@ -25,7 +25,7 @@ export type {
   DraftReconciliationSummary,
   DraftSyncController,
 } from '@/lib/draft-sync-state';
-export { isRequestedDraftSnapshot, applyDraftSyncHeartbeat } from './useDraftSyncTransport';
+export { applyDraftSyncHeartbeat } from './useDraftSyncTransport';
 
 /**
  * The draft to sync, or null when there is none. The static demo has no sync

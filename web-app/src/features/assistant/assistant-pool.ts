@@ -84,7 +84,7 @@ export function tierOf(entry: TierSource): number {
   return entry.recommendation?.diagnostics?.tier ?? entry.player?.tier ?? Number.POSITIVE_INFINITY;
 }
 
-/** "Tier first" keeps the given order inside each tier, like sortRecommendationsForPool. */
+/** "Tier first" keeps the given order inside each tier. */
 export function sortPoolEntries(entries: readonly PoolEntry[], sort: PoolSort): readonly PoolEntry[] {
   if (sort === 'recommendation') return entries;
   return entries
