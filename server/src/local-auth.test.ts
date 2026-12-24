@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { describe, expect, it } from 'vitest';
@@ -13,6 +13,10 @@ describe('local pairing capability', () => {
       expect(token).toMatch(/^[A-Za-z0-9_-]{43}$/);
       expect(getLocalSyncToken(path)).toBe(token);
       expect(statSync(path).mode & 0o777).toBe(0o600);
+      expect(readdirSync(dir), 'no copies of the token stay behind').toEqual(['sync-token']);
+      chmodSync(path, 0o644);
+      expect(getLocalSyncToken(path)).toBe(token);
+      expect(statSync(path).mode & 0o777).toBe(0o600);
       const target = join(dir, 'other-file');
       writeFileSync(target, 'unchanged');
       rmSync(path);
@@ -22,7 +26,9 @@ describe('local pairing capability', () => {
     } finally { rmSync(dir, { recursive: true, force: true }); }
   });
 
-  it('rejects weak configured tokens', () => {
+  it('uses a strong configured token and rejects a weak one', () => {
+    const configured = 'c'.repeat(43);
+    expect(getLocalSyncToken('/unused', configured)).toBe(configured);
     expect(() => getLocalSyncToken('/unused', 'replace-me')).toThrow('random base64url');
   });
 });

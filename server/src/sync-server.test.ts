@@ -694,6 +694,29 @@ describe('createSyncServer', () => {
     expect(staleFetchCalls).toBe(6);
   });
 
+  it('never evicts an idle session while its poll is running', async () => {
+    const baseFetch = createMockFetchJson();
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => { release = resolve; });
+    const fetchJson = vi.fn(async (url: string, signal: AbortSignal): Promise<unknown> => {
+      await held;
+      return baseFetch(url, signal);
+    });
+    const base = await listen(createSyncServer({ fetchJson, limits: { maxSessions: 1, idleSessionMs: 60_000 } }));
+    const request = (draftId: string) => fetch(`${base}/api/sync/drafts/${draftId}`,
+      { headers: { Origin: 'http://localhost:3000', 'X-Sync-Token': TOKEN } });
+
+    const polling = request('fixture-draft');
+    await vi.waitFor(() => { expect(fetchJson).toHaveBeenCalled(); });
+    vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 60_001);
+    try {
+      expect((await request('other-draft')).status).toBe(429);
+    } finally {
+      release();
+    }
+    expect((await polling).status).toBe(200);
+  });
+
   it('coalesces concurrent refreshes into fresh shared polls', async () => {
     const fixtureFetch = createMockFetchJson();
     let draftPolls = 0;

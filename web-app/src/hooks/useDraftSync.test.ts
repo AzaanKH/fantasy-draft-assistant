@@ -1,3 +1,4 @@
+import { clampName, MAX_PLAYER_NAME_LENGTH } from '@fantasy-draft/shared/units';
 import { describe, expect, it } from 'vitest';
 import type {
   Player,
@@ -214,6 +215,31 @@ describe('resolveDraftPickImports', () => {
       playerName: 'Terry McLaurin',
       position: 'WR',
     });
+  });
+
+  it('uses the team alias to pick between two players with one name', () => {
+    const result = resolveDraftPickImports(
+      [createPick({ playerName: 'Mike Williams', nflTeam: 'WSH', source: 'espn-extension' })],
+      [
+        createPlayer({ id: 'jets', name: 'Mike Williams', team: 'NYJ' }),
+        createPlayer({ id: 'commanders', name: 'Mike Williams', team: 'WAS' }),
+      ],
+      7, [], 0, 'snake'
+    );
+
+    expect(result.picks.map(({ playerId }) => playerId)).toEqual(['commanders']);
+  });
+
+  it('leaves a pick with a cut-off name unresolved instead of guessing', () => {
+    const visible = 'x'.repeat(MAX_PLAYER_NAME_LENGTH - 1);
+    const result = resolveDraftPickImports(
+      [createPick({ playerName: clampName(`${visible} Jones`, MAX_PLAYER_NAME_LENGTH), source: 'espn-extension' })],
+      [createPlayer({ name: visible })],
+      7, [], 0, 'snake'
+    );
+
+    expect(result.picks).toEqual([]);
+    expect(result.rejectedPicks).toHaveLength(1);
   });
 
   it('does not confuse an ESPN ID with an unrelated Sleeper player ID', () => {
