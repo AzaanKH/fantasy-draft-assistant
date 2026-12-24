@@ -5,14 +5,18 @@ import { sourceCondition } from '../source-condition.js';
 import react from '@vitejs/plugin-react-swc';
 import tailwindcss from '@tailwindcss/vite';
 import path from 'path';
-import { browserDataFiles } from '../shared/src/catalog/manifest';
+import { browserDataFiles, CATALOG, catalogPath } from '../shared/src/catalog/manifest';
 
 import { localApiSecurity } from '../server/src/vite-security';
+import { startupHints } from './startup-hints';
 import { noNodeInBrowserBundle } from '../scripts/no-node-in-browser-bundle';
 import { browserDataCandidates, resolveDataSource, type BrowserDataPhase } from './src/lib/browser-data-source';
 
 const BROWSER_DATA_FILES = browserDataFiles('local');
 const DEMO_BROWSER_DATA_FILES = browserDataFiles('demo');
+
+// The files every route asks for as soon as the app renders (useLivePlayerDataQuery's unconditional queries).
+const STARTUP_DATA = [CATALOG.snapshot, CATALOG.sleeper, CATALOG.environment, CATALOG.identities, CATALOG.policy].map(catalogPath);
 
 const { webPort, apiOrigin, webOrigin } = localDevPorts(process.env);
 
@@ -84,7 +88,7 @@ export default defineConfig({
   ...sourceCondition,
   publicDir: false,
   define: { 'import.meta.env.VITE_CANONICAL_WEB_ORIGIN': JSON.stringify(webOrigin) },
-  plugins: [noNodeInBrowserBundle(), localApiSecurity(), ...browserDataPlugins(), react(), tailwindcss()],
+  plugins: [noNodeInBrowserBundle(), localApiSecurity(), ...browserDataPlugins(), startupHints(STARTUP_DATA), react(), tailwindcss()],
   resolve: {
     ...sourceCondition.resolve,
     alias: {
