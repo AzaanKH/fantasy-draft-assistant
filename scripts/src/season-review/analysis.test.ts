@@ -142,7 +142,7 @@ describe('season review assembly', () => {
     const board = buildBestPickBoard(new Map(players.map((player) => [player.playerId, player])), new Map([['WR', 50]]));
     const timing = replayTiming(players[0]!, 10, 31, 12);
     expect(timing).toMatchObject({ nextPickNumber: 31, nextPickLabel: '3.07', picksUntilNextPick: 21 });
-    const result = getRecommendations(players.map((player) => ({ ...board.get(player.playerId)!, ...replayTiming(player, 10, 31, 12) })), [], 1, {
+    const result = getRecommendations(players.map((player) => ({ ...board.get(player.playerId)!, ...replayTiming(player, 10, 31, 12) })), 1, {
       currentPick: 10, totalPicks: 120, totalTeams: 12, isMyTurn: true,
     });
     const draftTiming = result.draftNow[0]?.decisionFactors?.draftTiming;

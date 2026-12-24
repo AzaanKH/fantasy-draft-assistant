@@ -26,7 +26,7 @@ import { resolveKeepers } from './resolve-keepers.js';
 import sleeperJson from '../../../data/sleeper-adp.json' with { type: 'json' };
 import survivalModelJson from '../../../data/league-history/survival-model.json' with { type: 'json' };
 import teamEnvironmentJson from '../../../data/team-environment.json' with { type: 'json' };
-import { calculateAllScarcityScores, getRecommendations, mergePlayerData, applyLeagueSurvivalModel, type LeagueSurvivalModel, calculateTeamNeeds, estimateMockSurvivalProbabilities, getKeeperAtPick, selectCpuPlayer, type MockDraftEngineConfig, type MockDraftPickLike, type MockKeeperAssignment, type MockLeagueHistoryModel } from '@fantasy-draft/shared/draft';
+import { getRecommendations, mergePlayerData, applyLeagueSurvivalModel, type LeagueSurvivalModel, estimateMockSurvivalProbabilities, getKeeperAtPick, selectCpuPlayer, type MockDraftEngineConfig, type MockDraftPickLike, type MockKeeperAssignment, type MockLeagueHistoryModel } from '@fantasy-draft/shared/draft';
 
 // The web app's display context outside Vite, where demo mode is never set.
 const DRAFT_DISPLAY = createDraftDisplayContext(false);
@@ -621,19 +621,8 @@ function runDraft(input: {
     const available = leagueAdjusted.filter((player) => !drafted.has(player.id));
     const roster = createRoster(myRosterIds, playersById);
     const counts = rosterCounts(roster);
-    const needs = calculateTeamNeeds(
-      roster,
-      config.rosterRequirements,
-      calculateAllScarcityScores(available),
-      {
-        currentPick: pickNumber,
-        totalPicks,
-        totalRounds: config.totalRounds,
-      }
-    );
     const recommendations = getRecommendations(
       available,
-      needs,
       available.length,
       {
         currentPick: pickNumber,

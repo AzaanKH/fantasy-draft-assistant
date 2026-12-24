@@ -188,8 +188,6 @@ export interface Recommendation {
     readonly expertRank: Rank;
     readonly marketRank: number;
     readonly marketDelta: number;
-    /** Picks paid ahead of the league-adjusted market price at the current pick. */
-    readonly marketReachCost?: number;
     readonly projectedPoints: number;
     readonly valueOverReplacement: Vor;
     readonly tier: number;
@@ -215,23 +213,6 @@ export interface Recommendation {
     readonly expectedNextPickAlternativeValue?: number;
     readonly expectedNextPickAlternative?: ExpectedNextPickAlternative;
     readonly nextPickCostOfWaiting?: number;
-  };
-  readonly subScores?: {
-    readonly expertRankScore: number;
-    readonly marketValueScore: number;
-    readonly projectionScore: number;
-    readonly replacementScore: number;
-    readonly upsideScore: number;
-    readonly tierUrgencyScore: number;
-    readonly survivalScore: number;
-    readonly rosterNeedScore?: number;
-    readonly scarcityScore?: number;
-    readonly draftStateScore?: number;
-    readonly riskPenalty: number;
-    readonly uncertaintyPenalty: number;
-    readonly needMultiplier?: number;
-    readonly scarcityMultiplier?: number;
-    readonly tePremiumBoost?: number;
   };
 }
 

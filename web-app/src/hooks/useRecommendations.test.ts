@@ -26,9 +26,6 @@ const data = vi.hoisted(() => ({ playersLoading: false, readinessPending: false 
 vi.mock('./usePlayerData', () => ({
   usePlayerDataQuery: () => ({ players: catalog, isLoading: data.playersLoading, isReadinessPending: data.readinessPending, dataInfo: {} }),
 }));
-vi.mock('./useTeamNeeds', () => ({
-  useTeamNeeds: () => ({ needs: [], isLoading: false }),
-}));
 
 const player: Player = {
   id: 'qb', name: 'Quarterback', position: 'QB', team: 'BAL', byeWeek: 7,

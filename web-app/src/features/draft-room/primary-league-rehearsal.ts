@@ -18,8 +18,6 @@ import {
 import * as React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import {
-  calculateAllScarcityScores,
-  calculateTeamNeeds,
   getRecommendations,
   createDraftDecisionOutput,
 } from '@fantasy-draft/shared/draft';
@@ -385,17 +383,6 @@ function rehearsePrimaryLeague(workspace: Workspace, now: number): PrimaryLeague
       (player) => !state.draftedPlayerIds.has(player.id)
     );
     const managerIsOnTheClock = state.isMyTurn;
-    const scarcity = calculateAllScarcityScores(availablePlayers);
-    const needs = calculateTeamNeeds(
-      state.myRoster,
-      config.rosterRequirements,
-      scarcity,
-      {
-        currentPick: state.currentPick,
-        totalPicks: TOTAL_PICKS,
-        totalRounds: TOTAL_ROUNDS,
-      }
-    );
     const rosterPlayers = (Object.values(state.myRoster) as string[][]).flatMap((ids) =>
       ids.flatMap((id) => {
         const player = playersById.get(id);
@@ -409,7 +396,7 @@ function rehearsePrimaryLeague(workspace: Workspace, now: number): PrimaryLeague
           : [];
       })
     );
-    const recommendations = getRecommendations(availablePlayers, needs, 10, {
+    const recommendations = getRecommendations(availablePlayers, 10, {
       currentPick: state.currentPick,
       totalPicks: TOTAL_PICKS,
       totalTeams: TOTAL_TEAMS,

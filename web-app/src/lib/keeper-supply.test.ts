@@ -6,7 +6,6 @@ import {
 } from '@fantasy-draft/shared/league';
 import {
   createSlotSequence,
-  type PositionNeed,
 } from '@fantasy-draft/shared/draft';
 import {
   DEFAULT_ROSTER_REQUIREMENTS,
@@ -80,21 +79,6 @@ function createPlayer(
   };
 }
 
-function createNeeds(
-  needsConfig: Array<{ position: Player['position']; priority: PositionNeed['priority'] }>
-): PositionNeed[] {
-  return needsConfig.map(({ position, priority }) => ({
-    position,
-    priority,
-    startersFilled: priority === 'critical' ? 0 : 1,
-    startersNeeded: position === 'QB' ? 1 : 2,
-    flexSlotsFilled: 0,
-    flexSlotsNeeded: 0,
-    isFlexEligible: false,
-    scarcityScore: priority === 'critical' ? 9 : 5,
-  }));
-}
-
 function buildPrimaryLeaguePool(): Player[] {
   const keepers = KEEPER_FIXTURE.map((keeper, index) =>
     createPlayer(`keeper-${String(index)}`, keeper.position, 5 + index * 3, keeper.playerName)
@@ -148,11 +132,7 @@ describe('Primary League keeper supply end-to-end', () => {
   };
 
   const decisionOutputForBothLenses = () => {
-    const needs = createNeeds([
-      { position: 'RB', priority: 'critical' },
-      { position: 'WR', priority: 'critical' },
-    ]);
-    const bestPick = getRecommendations(availablePlayers(), needs, 10, {
+    const bestPick = getRecommendations(availablePlayers(), 10, {
       currentPick: deriveDraftState(draftStore.getState()).currentPick,
       totalPicks: TOTAL_TEAMS * TOTAL_ROUNDS,
       totalTeams: TOTAL_TEAMS,

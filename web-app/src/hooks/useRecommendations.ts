@@ -19,7 +19,6 @@ import {
 } from '@fantasy-draft/shared/draft';
 import { useLeagueTimingEvidence } from './useLeagueTimingEvidence';
 import { usePlayerDataQuery } from './usePlayerData';
-import { useTeamNeeds } from './useTeamNeeds';
 
 const EMPTY_SELECTION: RecommendationSelection = {
   policy: 'league-aware-score',
@@ -27,12 +26,8 @@ const EMPTY_SELECTION: RecommendationSelection = {
 
 const EMPTY_RECOMMENDATIONS: RecommendationResult = {
   draftNow: [],
-  rbIntentionalReaches: [],
   bestAvailable: [],
   rankedFit: [],
-  marketValues: [],
-  marketStashes: [],
-  byNeed: [],
   selection: EMPTY_SELECTION,
 };
 
@@ -55,12 +50,8 @@ interface PositionRecommendationDecision {
 
 export function useRecommendations(limit: number = 5, enabled: boolean = true): {
   draftNow: readonly Recommendation[];
-  rbIntentionalReaches: readonly Recommendation[];
   bestAvailable: readonly Recommendation[];
   rankedFit: readonly Recommendation[];
-  marketValues: readonly Recommendation[];
-  marketStashes: readonly Recommendation[];
-  byNeed: readonly Recommendation[];
   selection: RecommendationSelection;
   positionRecommendationStates: Readonly<Record<Position, PositionRecommendationDecision>>;
   topPick: Recommendation | null;
@@ -69,7 +60,6 @@ export function useRecommendations(limit: number = 5, enabled: boolean = true): 
   isLoading: boolean;
 } {
   const { players, isLoading: playersLoading, isReadinessPending } = usePlayerDataQuery();
-  const { needs, isLoading: needsLoading } = useTeamNeeds();
   const available = useDraftView((view) => view.available);
   const config = useDraftState((state) => state.config);
   const currentPick = useDraftView((view) => view.currentPick);
@@ -178,7 +168,6 @@ export function useRecommendations(limit: number = 5, enabled: boolean = true): 
     }
     const board = getRecommendationBoard(
       availablePlayers,
-      needs,
       limit,
       recommendationContext,
       DRAFT_DISPLAY
@@ -196,10 +185,9 @@ export function useRecommendations(limit: number = 5, enabled: boolean = true): 
       recommendations: board.overall,
       positionRecommendationStates: decisions,
     };
-  }, [availablePlayers, recommendationsEnabled, needs, limit, recommendationContext]);
+  }, [availablePlayers, recommendationsEnabled, limit, recommendationContext]);
 
   const topPick = recommendations.draftNow[0]
-    ?? recommendations.byNeed[0]
     ?? recommendations.bestAvailable[0]
     ?? null;
 
@@ -210,7 +198,7 @@ export function useRecommendations(limit: number = 5, enabled: boolean = true): 
     nextPickAvailabilityById,
     // Disabled because readiness has no data yet is still loading: only a settled failure may show the blocked notice.
     isLoading: enabled
-      ? playersLoading || needsLoading || timingEvidence.isLoading
-      : playersLoading || needsLoading || isReadinessPending,
+      ? playersLoading || timingEvidence.isLoading
+      : playersLoading || isReadinessPending,
   };
 }

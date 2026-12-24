@@ -5,9 +5,6 @@ import {
   type Player,
 } from '@fantasy-draft/shared/league';
 import {
-  type PositionNeed,
-} from '@fantasy-draft/shared/draft';
-import {
   DEFAULT_ROSTER_REQUIREMENTS,
 } from '@fantasy-draft/shared/league';
 import { getRecommendationBoard } from '@fantasy-draft/shared/draft';
@@ -50,16 +47,6 @@ const players: Player[] = Array.from({ length: 600 }, (_, index) => {
     highlightLevel: 'neutral',
   };
 });
-const needs: PositionNeed[] = POSITIONS.map((position) => ({
-  position,
-  priority: 'medium',
-  startersFilled: 0,
-  startersNeeded: 1,
-  flexSlotsFilled: 0,
-  flexSlotsNeeded: 0,
-  isFlexEligible: false,
-  scarcityScore: 5,
-}));
 const context = {
   currentPick: 55,
   totalPicks: 150,
@@ -72,7 +59,7 @@ const context = {
 
 function runFullAndPositions(): number {
   const start = performance.now();
-  getRecommendationBoard(players, needs, 5, context, DRAFT_DISPLAY);
+  getRecommendationBoard(players, 5, context, DRAFT_DISPLAY);
   return performance.now() - start;
 }
 

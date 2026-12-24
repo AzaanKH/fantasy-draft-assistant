@@ -1,18 +1,13 @@
 import { asVor, type Vor } from '../../units/brands.js';
 import { LIVE_DRAFT_DISPLAY, type DraftDisplayContext } from '../display-context.js';
 import { POSITIONS, type Position, type Player } from '../../player.js';
-import type { NeedPriority, PositionNeed, Recommendation, RosterRequirements } from '../../draft.js';
+import type { Recommendation, RosterRequirements } from '../../draft.js';
 import type { LineupPlayer } from '../../lineup-utility.js';
-import { calculateAllScarcityScores } from './scarcity.js';
 import {
   calculateTierAvailability,
   getTierKey,
   type TierAvailability,
 } from './tiers.js';
-import {
-  isSpecialTeamsPosition,
-  shouldDeferSpecialTeams,
-} from './draft-stage.js';
 import {
   BEST_PICK_ECR_NEIGHBORHOOD,
   evaluateBestPickPolicy,
@@ -24,7 +19,6 @@ import {
 import { orderLiveRankedFit } from './ranked-fit.js';
 
 type RecommendationDiagnostics = NonNullable<Recommendation['diagnostics']>;
-type RecommendationSubScores = NonNullable<Recommendation['subScores']>;
 
 export interface RecommendationContext {
   readonly currentPick?: number;
@@ -43,18 +37,10 @@ export interface RecommendationContext {
 export interface RecommendationResult {
   /** Roster-aware answer to "Who should I draft right now?" */
   readonly draftNow: readonly Recommendation[];
-  /** Best legal RB choices, with an explicit price for intentionally drafting ahead of market. */
-  readonly rbIntentionalReaches: readonly Recommendation[];
   /** Best Player ordering: the available-player ECR anchor, with no policy adjustments. */
   readonly bestAvailable: readonly Recommendation[];
   /** Ranked Fit ordering: the ECR anchor limited to players who keep a legal completed roster possible. */
   readonly rankedFit: readonly Recommendation[];
-  /** Draftable contributors with a meaningful Sleeper market discount */
-  readonly marketValues: readonly Recommendation[];
-  /** Discounted replacement-level players hidden from Best Value by default */
-  readonly marketStashes: readonly Recommendation[];
-  /** Players recommended based on team needs and scarcity */
-  readonly byNeed: readonly Recommendation[];
   /** Canonical policy decision that ordered the Draft Now list. */
   readonly selection: RecommendationSelection;
 }
@@ -78,39 +64,11 @@ export interface RecommendationSelection {
   readonly feasibilityException?: boolean;
 }
 
-const NEED_SCORES: Record<NeedPriority, number> = {
-  critical: 34,
-  high: 24,
-  medium: 14,
-  low: 4,
-  defer: -24,
-  filled: -18,
-};
-
-const PROJECTION_BASELINES: Record<Player['position'], number> = {
-  QB: 295,
-  RB: 245,
-  WR: 240,
-  TE: 205,
-  K: 130,
-  DEF: 130,
-};
 const SPECIAL_TEAMS_MAX_VOR = 20;
-const MIN_ACTIONABLE_MARKET_DISCOUNT = 5;
-const MIN_ACTIONABLE_MARKET_VOR = 1;
-
-function round(value: number, digits: number = 1): number {
-  return Number(value.toFixed(digits));
-}
-
 function getGuardedValueOverReplacement(player: Player): Vor {
   return player.position === 'K' || player.position === 'DEF'
     ? asVor(Math.min(player.valueOverReplacement, SPECIAL_TEAMS_MAX_VOR))
     : player.valueOverReplacement;
-}
-
-function isSpecialTeams(player: Player): boolean {
-  return isSpecialTeamsPosition(player.position);
 }
 
 function getDiagnostics(
@@ -149,120 +107,6 @@ function getDiagnostics(
     leagueAdjustedMarketRank: player.leagueAdjustedMarketRank,
     leagueMarketDelta: player.leagueMarketDelta,
     leaguePositionTendency: player.leaguePositionTendency,
-  };
-}
-
-function getTierReason(
-  player: Player,
-  tierAvailability: TierAvailability | undefined
-): string {
-  if (!tierAvailability) return `${player.position} T${String(player.tier)}`;
-  if (
-    tierAvailability.remaining === 1 &&
-    tierAvailability.nextTier !== undefined &&
-    tierAvailability.isMeaningfulCliff
-  ) {
-    return `last ${player.position} T${String(player.tier)}, ${tierAvailability.dropoffPoints.toFixed(1)} point cliff`;
-  }
-  return `${String(tierAvailability.remaining)} left in ${player.position} T${String(player.tier)}`;
-}
-
-function getBaseSubScores(player: Player): RecommendationSubScores {
-  const predictionSourceBoost = player.predictionSource === 'model'
-    ? 5
-    : player.predictionSource === 'fantasypros'
-      ? 2
-      : 0;
-
-  return {
-    expertRankScore: Math.max(0, 120 - player.ecrRank),
-    marketValueScore: player.valueScore * 0.75,
-    projectionScore: Math.max(0, (player.projectedPoints - PROJECTION_BASELINES[player.position]) * 0.18) + predictionSourceBoost,
-    replacementScore: getGuardedValueOverReplacement(player) * 3.75,
-    upsideScore: player.upsideScore * 1.8,
-    tierUrgencyScore: player.tierDropoffScore * 8,
-    survivalScore: (1 - player.nextPickSurvivalProbability) * 18,
-    riskPenalty: player.injuryRiskScore,
-    uncertaintyPenalty: round(player.uncertaintyScore * 0.35),
-  };
-}
-
-function sumBaseSubScores(subScores: RecommendationSubScores): number {
-  return (
-    subScores.expertRankScore +
-    subScores.marketValueScore +
-    subScores.projectionScore +
-    subScores.replacementScore +
-    subScores.upsideScore +
-    subScores.tierUrgencyScore +
-    subScores.survivalScore +
-    (subScores.rosterNeedScore ?? 0) +
-    (subScores.scarcityScore ?? 0) +
-    (subScores.draftStateScore ?? 0) -
-    subScores.riskPenalty -
-    subScores.uncertaintyPenalty
-  );
-}
-
-function formatMarketDelta(valueScore: number): string {
-  if (valueScore > 0) {
-    return `Steal +${String(valueScore)}`;
-  }
-  if (valueScore < 0) {
-    return `Reach ${String(valueScore)}`;
-  }
-  return 'Market even';
-}
-
-function getMarketReachCost(
-  player: Player,
-  context: RecommendationContext | undefined
-): number {
-  const marketPrice = player.leagueAdjustedMarketRank ?? player.marketRank;
-  if (context?.currentPick !== undefined) {
-    return round(Math.max(0, marketPrice - context.currentPick));
-  }
-  return round(Math.max(0, -player.valueScore));
-}
-
-function buildRbIntentionalReachRecommendation(
-  player: Player,
-  need: PositionNeed | undefined,
-  poolScarcityScore: number,
-  context: RecommendationContext | undefined,
-  tierAvailability: TierAvailability | undefined
-): Recommendation {
-  const subScores: RecommendationSubScores = {
-    ...getBaseSubScores(player),
-    rosterNeedScore: NEED_SCORES[need?.priority ?? 'low'],
-    scarcityScore: round(poolScarcityScore * 2.1 + player.tierDropoffScore * 5),
-    draftStateScore: round(context?.isMyTurn
-      ? (1 - player.nextPickSurvivalProbability) * 4
-      : 0),
-  };
-  const marketReachCost = getMarketReachCost(player, context);
-  const survivalPercent = Math.round(player.nextPickSurvivalProbability * 100);
-  const label = marketReachCost > 0
-    ? 'Over market price, but correct for roster/scarcity'
-    : 'At market price and correct for roster/scarcity';
-
-  return {
-    playerId: player.id,
-    playerName: player.name,
-    position: player.position,
-    score: round(sumBaseSubScores(subScores)),
-    subScores,
-    reason: [
-      label,
-      `custom VOR ${getGuardedValueOverReplacement(player).toFixed(1)}`,
-      getTierReason(player, tierAvailability),
-      `${String(survivalPercent)}% to next pick`,
-      `market reach cost ${marketReachCost.toFixed(1)} picks`,
-    ].join(' · '),
-    diagnostics: {
-      ...getDiagnostics(player, tierAvailability),
-      marketReachCost,
-    },
   };
 }
 
@@ -363,109 +207,22 @@ function buildRankedFitRecommendation(
   };
 }
 
-function buildMarketValueRecommendation(
-  player: Player,
-  tierAvailability: TierAvailability | undefined,
-  isLateRoundStash: boolean = false
-): Recommendation {
-  const subScores = getBaseSubScores(player);
-  const diagnostics = getDiagnostics(player, tierAvailability);
-
-  return {
-    playerId: player.id,
-    playerName: player.name,
-    position: player.position,
-    reason: [
-      ...(isLateRoundStash ? ['Late-round stash'] : []),
-      formatMarketDelta(player.valueScore),
-      `FP #${String(player.ecrRank)} vs ADP #${String(player.marketRank)}`,
-      `${String(Math.round(player.nextPickSurvivalProbability * 100))}% to next pick`,
-    ].join(' · '),
-    score: player.valueScore,
-    diagnostics,
-    subScores,
-  };
-}
-
-function hasMaterialMarketDiscount(player: Player): boolean {
-  return player.valueScore >= MIN_ACTIONABLE_MARKET_DISCOUNT;
-}
-
-function isActionableMarketValue(player: Player): boolean {
-  return (
-    hasMaterialMarketDiscount(player) &&
-    getGuardedValueOverReplacement(player) >= MIN_ACTIONABLE_MARKET_VOR
-  );
-}
-
-function isLateRoundStash(player: Player): boolean {
-  return (
-    hasMaterialMarketDiscount(player) &&
-    getGuardedValueOverReplacement(player) < MIN_ACTIONABLE_MARKET_VOR
-  );
-}
-
-function sortByMarketDiscount(a: Recommendation, b: Recommendation): number {
-  return (
-    b.score - a.score ||
-    (a.diagnostics?.expertRank ?? Number.MAX_SAFE_INTEGER) -
-      (b.diagnostics?.expertRank ?? Number.MAX_SAFE_INTEGER)
-  );
-}
-
-function buildNeedRecommendation(
-  player: Player,
-  need: PositionNeed,
-  tierAvailability: TierAvailability | undefined
-): Recommendation {
-  const baseSubScores = getBaseSubScores(player);
-  const needMultiplier = need.priority === 'critical' ? 2 : 1.5;
-  const scarcityMultiplier = 1 + need.scarcityScore / 20;
-  const tePremiumBoost = player.position === 'TE' ? 1.15 : 1;
-
-  const subScores: RecommendationSubScores = {
-    ...baseSubScores,
-    needMultiplier,
-    scarcityMultiplier,
-    tePremiumBoost,
-  };
-
-  return {
-    playerId: player.id,
-    playerName: player.name,
-    position: player.position,
-    reason: [
-      `${need.priority} need`,
-      `FP #${String(player.ecrRank)} vs ADP #${String(player.marketRank)}`,
-      formatMarketDelta(player.valueScore),
-      `${String(Math.round(player.nextPickSurvivalProbability * 100))}% to next pick`,
-    ].join(' · '),
-    score: sumBaseSubScores(baseSubScores) * needMultiplier * scarcityMultiplier * tePremiumBoost,
-    diagnostics: getDiagnostics(player, tierAvailability),
-    subScores,
-  };
-}
-
 /**
- * Six recommendation lists:
+ * Three recommendation lists:
  * 1. Draft Now: Combined roster-aware ranking for the current pick
- * 2. Best RB / Intentional Reach: RB-only roster/scarcity choice with explicit market cost
- * 3. Best Player: Trusted ECR order regardless of roster need or draft timing
- * 4. Best Value: Actionable Sleeper market discounts above replacement level
- * 5. By Need: Position-filtered view for urgent roster gaps
- * 6. Market Stashes: Discounted replacement-level players hidden from Best Value by default
+ * 2. Best Player: Trusted ECR order regardless of roster need or draft timing
+ * 3. Ranked Fit: ECR order among players who keep a legal completed roster possible
  *
  * @example
- * const { bestAvailable, byNeed } = getRecommendations(available, needs, 5);
+ * const { draftNow, bestAvailable } = getRecommendations(available, 5);
  */
 export function getRecommendations(
   availablePlayers: readonly Player[],
-  teamNeeds: readonly PositionNeed[],
   limit: number = 10,
   context?: RecommendationContext,
   display: DraftDisplayContext = LIVE_DRAFT_DISPLAY
 ): RecommendationResult {
-  return calculateRecommendations(availablePlayers, teamNeeds, limit, context, undefined, undefined, display);
+  return calculateRecommendations(availablePlayers, limit, context, undefined, undefined, display);
 }
 
 function getLegalPlayers(
@@ -484,7 +241,6 @@ function getLegalPlayers(
 /** Build the overall and position decisions with one legal pool and timing index. */
 export function getRecommendationBoard(
   availablePlayers: readonly Player[],
-  teamNeeds: readonly PositionNeed[],
   limit: number = 10,
   context?: RecommendationContext,
   display: DraftDisplayContext = LIVE_DRAFT_DISPLAY
@@ -505,7 +261,6 @@ export function getRecommendationBoard(
   }
   const overall = calculateRecommendations(
     availablePlayers,
-    teamNeeds,
     limit,
     context,
     draftTimingAlternatives,
@@ -516,7 +271,6 @@ export function getRecommendationBoard(
   for (const position of POSITIONS) {
     byPosition[position] = calculateRecommendations(
       playersByPosition[position],
-      teamNeeds,
       limit,
       context,
       draftTimingAlternatives,
@@ -529,20 +283,13 @@ export function getRecommendationBoard(
 
 function calculateRecommendations(
   availablePlayers: readonly Player[],
-  teamNeeds: readonly PositionNeed[],
   limit: number,
   context?: RecommendationContext,
   draftTimingAlternatives?: DraftTimingAlternatives,
   preparedLegalPlayers?: readonly Player[],
   display: DraftDisplayContext = LIVE_DRAFT_DISPLAY
 ): RecommendationResult {
-  const needsByPosition = new Map(teamNeeds.map((need) => [need.position, need]));
-  const scarcityScores = calculateAllScarcityScores(availablePlayers);
   const legalPlayers = preparedLegalPlayers ?? getLegalPlayers(availablePlayers, context);
-  const hasOffensivePlayers = legalPlayers.some((player) => !isSpecialTeams(player));
-  const recommendationPool = shouldDeferSpecialTeams(context) && hasOffensivePlayers
-    ? legalPlayers.filter((player) => !isSpecialTeams(player))
-    : legalPlayers;
   const tierAvailability = calculateTierAvailability(legalPlayers);
   const availableTierAvailability = calculateTierAvailability(availablePlayers);
   const getPlayerTierAvailability = (player: Player): TierAvailability | undefined =>
@@ -577,21 +324,6 @@ function calculateRecommendations(
     )
     .slice(0, limit);
 
-  const rbIntentionalReaches = [...recommendationPool]
-    .filter((player) => player.position === 'RB')
-    .map((player) => {
-      const availability = getPlayerTierAvailability(player);
-      return buildRbIntentionalReachRecommendation(
-        player,
-        needsByPosition.get(player.position),
-        scarcityScores.get(player.position) ?? 5,
-        context,
-        availability
-      );
-    })
-    .sort((a, b) => b.score - a.score)
-    .slice(0, limit);
-
   const bestAvailable = [...availablePlayers]
     .map((player) => buildBestAvailableRecommendation(
       player,
@@ -616,62 +348,10 @@ function calculateRecommendations(
       display
     ));
 
-  const marketValues = [...recommendationPool]
-    .filter(isActionableMarketValue)
-    .map((player) => buildMarketValueRecommendation(
-      player,
-      getPlayerTierAvailability(player)
-    ))
-    .sort(sortByMarketDiscount)
-    .slice(0, limit);
-
-  const marketStashes = [...recommendationPool]
-    .filter(isLateRoundStash)
-    .map((player) => buildMarketValueRecommendation(
-      player,
-      getPlayerTierAvailability(player),
-      true
-    ))
-    .sort(sortByMarketDiscount)
-    .slice(0, limit);
-
-  const criticalPositions = teamNeeds
-    .filter((n) => n.priority === 'critical' || n.priority === 'high')
-    .map((n) => n.position);
-
-  const targetPositions = criticalPositions.length > 0
-    ? criticalPositions
-    : teamNeeds
-        .filter((n) => n.priority === 'medium')
-        .map((n) => n.position);
-
-  const byNeed: Recommendation[] = recommendationPool
-    .filter((p) => targetPositions.includes(p.position))
-    .map((player) => {
-      const need = teamNeeds.find((n) => n.position === player.position);
-
-      if (!need) {
-        return null;
-      }
-
-      return buildNeedRecommendation(
-        player,
-        need,
-        getPlayerTierAvailability(player)
-      );
-    })
-    .filter((r): r is Recommendation => r !== null)
-    .sort((a, b) => b.score - a.score)
-    .slice(0, limit);
-
   return {
     draftNow,
-    rbIntentionalReaches,
     bestAvailable,
     rankedFit,
-    marketValues,
-    marketStashes,
-    byNeed,
     selection: {
       preferredPlayerId: bestPickPolicy.preferredPlayerId ?? draftNow[0]?.playerId,
       policy: bestPickPolicy.feasibilityException
