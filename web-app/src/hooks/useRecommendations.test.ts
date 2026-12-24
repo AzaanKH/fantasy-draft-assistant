@@ -134,6 +134,29 @@ describe('recommendation timing by league profile', () => {
     expect(result.topPick?.diagnostics?.survivalModelSampleSize).toBeUndefined();
   });
 
+  it('uses the mock simulation odds for a league mock and skips picks a keeper fills', () => {
+    setup.profile = 'primary-league';
+    store.getState().setConfig({ totalTeams: 10, totalRounds: 14 });
+    render();
+    expect(result.topPick?.diagnostics).toMatchObject({ nextPickNumber: 20 });
+
+    store.getState().preloadKeepers([{ playerId: 'kept', playerName: 'Kept', position: 'TE', teamIndex: 0, round: 2, isMyKeeper: true }]);
+    store.setState({ sessionMode: 'mock', mockSurvivalProbabilities: { qb: asProbability(0.42) } });
+    render();
+    expect(result.topPick?.diagnostics).toMatchObject({ nextPickNumber: 21, nextPickSurvivalProbability: 0.42 });
+  });
+
+  it('scores roster fit from the players already drafted and the picks left', () => {
+    const rosterFit = () => {
+      render();
+      return result.topPick?.decisionFactors?.rosterFit;
+    };
+    const before = rosterFit();
+    expect(before?.selectionsRemaining).toBe(15);
+    store.getState().markPlayerDrafted('my-qb', 'My QB', 'QB', 0, 'My Team');
+    expect(rosterFit()).toMatchObject({ selectionsRemaining: 14, fixedStartersOpen: (before?.fixedStartersOpen ?? 0) - 1 });
+  });
+
   it('does not load history while recommendations are disabled', () => {
     setup.profile = 'primary-league';
     enabled = false;

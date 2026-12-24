@@ -88,10 +88,11 @@ function getNextUserPick(
   myPickPosition: number,
   totalTeams: number,
   totalRounds: number,
-  draftType: DraftType
+  draftType: DraftType,
+  keeperPickNumbers: ReadonlySet<number>
 ): number | null {
   return createSlotSequence({ type: draftType, teams: totalTeams, rounds: totalRounds })
-    .nextForTeam(myPickPosition - 1, currentPick + 1)?.pick ?? null;
+    .nextForTeam(myPickPosition - 1, currentPick + 1, keeperPickNumbers)?.pick ?? null;
 }
 
 export function MockDraftControls({
@@ -117,6 +118,7 @@ export function MockDraftControls({
   const draftedPlayerIds = useDraftView((view) => view.draftedPlayerIds);
   const preloadedKeepers = useDraftState((state) => state.preloadedKeepers);
   const effectiveKeepers = useDraftView((view) => view.effectiveKeepers);
+  const keeperPickNumbers = useDraftView((view) => view.keeperPickNumbers);
   const currentPick = useDraftView((view) => view.currentPick);
   const config = useDraftState((state) => state.config);
   const mockSettings = useDraftState((state) => state.mockSettings);
@@ -250,7 +252,8 @@ export function MockDraftControls({
     config.myPickPosition,
     config.totalTeams,
     config.totalRounds,
-    config.draftType
+    config.draftType,
+    keeperPickNumbers
   );
   const survivalLeaders = players
     .filter((player) => !draftedPlayerIds.has(player.id))

@@ -4,6 +4,7 @@ import { type Player } from '../player.js';
 import { OFFENSIVE_POSITIONS, isFlexEligible, type Position } from '../league/positions.js';
 import { asProbability, type Probability } from '../units/brands.js';
 import { type RosterRequirements } from '../draft.js';
+import { getKeeperPickNumber } from './keeper-supply.js';
 
 type MockPickSource = 'manual' | 'cpu' | 'keeper' | 'sync' | 'provisional';
 
@@ -493,7 +494,12 @@ export function estimateMockSurvivalProbabilities(input: {
   readonly iterationOffset?: number;
 }): Readonly<Record<string, Probability>> {
   const order = createSlotSequence({ type: input.config.draftType, teams: input.config.totalTeams, rounds: input.config.totalRounds });
-  const nextUserPick = order.nextForTeam(input.config.myPickPosition - 1, input.currentPick + 1)?.pick ?? null;
+  const userTeamIndex = input.config.myPickPosition - 1;
+  // A pick the user's own keeper fills is not a turn, so survival runs to the pick after it.
+  const userKeeperPicks = new Set(input.keepers
+    .filter((keeper) => keeper.teamIndex === userTeamIndex)
+    .map((keeper) => getKeeperPickNumber(keeper, input.config.totalTeams, input.config.draftType)));
+  const nextUserPick = order.nextForTeam(userTeamIndex, input.currentPick + 1, userKeeperPicks)?.pick ?? null;
   const availablePlayers = input.players.filter((player) =>
     !input.draftedPlayerIds.has(player.id)
   );
@@ -509,8 +515,7 @@ export function estimateMockSurvivalProbabilities(input: {
     for (let pickNumber = input.currentPick; pickNumber < nextUserPick; pickNumber += 1) {
       if (
         pickNumber === input.currentPick &&
-        order.at(pickNumber).teamIndex ===
-          input.config.myPickPosition - 1
+        order.at(pickNumber).teamIndex === userTeamIndex
       ) {
         continue;
       }
