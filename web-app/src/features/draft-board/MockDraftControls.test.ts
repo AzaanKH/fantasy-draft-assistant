@@ -6,7 +6,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Player } from '@fantasy-draft/shared/league';
 import { createDraftStore, type DraftSessionMode, type DraftStoreApi } from '@/stores/draftStore';
 import { useLeagueSetupStore } from '@/stores/leagueSetupStore';
-import { DEFAULT_QUICK_MOCK, createQuickMockSettings } from '@fantasy-draft/shared/draft';
+import {
+  DEFAULT_QUICK_MOCK, createQuickMockSettings, estimateMockSurvivalProbabilities, simulateCpuDraft,
+  type MockDraftEngineConfig, type MockLeagueHistoryModel,
+} from '@fantasy-draft/shared/draft';
 import { WorkspaceTestProvider } from '@/workspace/workspace-test-helpers';
 import { getDraftView } from '@/workspace/useDraftView';
 import { VISUAL_PLAYERS } from '@/visual/VisualApp';
@@ -20,10 +23,12 @@ function player(index: number): Player {
   return { ...base, id: `wr-${String(index)}`, name: `Receiver ${String(index)}`, position: 'WR', ecrRank: asRank(index) };
 }
 
-const players = Array.from({ length: 40 }, (_, index) => player(index + 1));
+const receivers = Array.from({ length: 40 }, (_, index) => player(index + 1));
+let players: readonly Player[] = receivers;
+let historyModel: MockLeagueHistoryModel | null = null;
 
 vi.mock('@/hooks/useLeagueTimingEvidence', () => ({
-  useLeagueTimingEvidence: () => ({ model: null }),
+  useLeagueTimingEvidence: () => ({ model: historyModel }),
 }));
 vi.mock('@/hooks/usePlayerData', () => ({
   usePlayerDataQuery: () => ({ players, isLoading: false }),
@@ -53,6 +58,8 @@ function render({ onBoard, sessionMode = 'mock' }: { readonly onBoard: boolean; 
 beforeEach(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
+  players = receivers;
+  historyModel = null;
   store = createDraftStore();
   useLeagueSetupStore.setState({ profile: 'quick-mock', quickMock: DEFAULT_QUICK_MOCK });
   store.getState().setConfig({ totalTeams: 4, myPickPosition: 3 });
@@ -438,5 +445,83 @@ describe('mock draft auto-advance', () => {
     act(() => { button('Settings').click(); });
     advance(3000);
     expect(store.getState().draftHistory).toEqual([]);
+  });
+});
+
+describe('what the mock hands to the engine', () => {
+  const mixed = receivers.map((item, index): Player => ({
+    ...item, position: index % 2 === 0 ? 'RB' : 'WR', marketAdp: index + 1, leagueAdjustedMarketRank: undefined,
+  }));
+  const runsOnReceivers: MockLeagueHistoryModel = { positions: { WR: { top50RateDelta: 0.5 } } };
+  const engineConfig = (): MockDraftEngineConfig => {
+    const { config, mockSettings } = store.getState();
+    return {
+      totalTeams: config.totalTeams, totalRounds: config.totalRounds, myPickPosition: config.myPickPosition, draftType: config.draftType,
+      rosterRequirements: config.rosterRequirements, randomness: mockSettings.randomness, seed: mockSettings.seed,
+    };
+  };
+
+  beforeEach(() => {
+    players = mixed;
+    historyModel = runsOnReceivers;
+  });
+
+  it('drafts CPU picks with the board randomness, seed, and league history', () => {
+    store.getState().setMockSettings({ randomness: 1, seed: 7 });
+    const expected = (config: Partial<MockDraftEngineConfig>, model: MockLeagueHistoryModel | null): string[] => simulateCpuDraft({
+      players, keepers: [], config: { ...engineConfig(), ...config }, historyModel: model, freshSelectionLimit: 2,
+    }).map((pick) => pick.playerId);
+    render({ onBoard: false });
+    advance(3000);
+
+    const drafted = store.getState().draftHistory.map((pick) => pick.playerId);
+    expect(drafted).toEqual(expected({}, historyModel));
+    // Each setting matters here, so leaving one out would change the picks.
+    expect(drafted).not.toEqual(expected({ randomness: 0 }, historyModel));
+    expect(drafted).not.toEqual(expected({ seed: 8 }, historyModel));
+    expect(drafted).not.toEqual(expected({}, null));
+  });
+
+  it('saves the odds of one full simulation, with keepers and league history, though it runs in small batches', () => {
+    store.getState().preloadKeepers([
+      { playerId: 'kept-cpu', playerName: 'Kept', position: 'TE', teamIndex: 1, round: 1, isMyKeeper: false },
+    ]);
+    const survival = (keepers: Parameters<typeof estimateMockSurvivalProbabilities>[0]['keepers'], model: MockLeagueHistoryModel | null) =>
+      estimateMockSurvivalProbabilities({
+        players, draftedPlayerIds: getDraftView(store).draftedPlayerIds, history: [], keepers, currentPick: 1,
+        config: engineConfig(), historyModel: model, iterations: 25,
+      });
+    // Paused at pick 1, so the estimate under test is for an untouched board.
+    store.getState().setMockAutoAdvancePaused(true);
+    render({ onBoard: true });
+    advance(1000);
+
+    const saved = store.getState().mockSurvivalProbabilities;
+    const keepers = getDraftView(store).effectiveKeepers;
+    const expected = survival(keepers, historyModel);
+    expect(Object.keys(saved)).toHaveLength(players.length);
+    for (const [playerId, probability] of Object.entries(expected)) expect(saved[playerId]).toBeCloseTo(probability, 5);
+    expect(expected).not.toEqual(survival([], historyModel));
+    expect(expected).not.toEqual(survival(keepers, null));
+  });
+
+  it('names the pick after a kept one as the survival target', () => {
+    // Slot 3 of 4 picks 3, 6, and 11; the keeper takes pick 6.
+    store.getState().preloadKeepers([
+      { playerId: 'kept-mine', playerName: 'Kept', position: 'TE', teamIndex: 2, round: 2, isMyKeeper: true },
+    ]);
+    render({ onBoard: true });
+    advance(3000);
+    expect(getDraftView(store).currentPick).toBe(3);
+    act(() => { button('Settings').click(); });
+    expect(document.body.textContent).toContain('Survival to 3.03');
+  });
+
+  it('pauses when no CPU candidate is left to draft', () => {
+    players = mixed.slice(0, 1);
+    render({ onBoard: false });
+    advance(3000);
+    expect(store.getState().draftHistory).toHaveLength(1);
+    expect(store.getState().mockAutoAdvance.paused).toBe(true);
   });
 });

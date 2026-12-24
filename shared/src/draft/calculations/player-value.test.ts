@@ -101,6 +101,38 @@ describe('mergePlayerData', () => {
     expect(players[0]?.newsStatus).toBe('out');
   });
 
+  it.each([
+    ['PUP', 8],
+    ['NFI', 8],
+    ['Questionable', 6.5],
+    ['Active', 2],
+  ])('rates a Sleeper status of %s as injury risk %d', (status, risk) => {
+    const [player] = mergePlayerData([createEcrPlayer()], [], [], [createSleeperPlayer({ status })], teamEnvironment);
+    expect(player?.injuryRiskScore).toBe(risk);
+  });
+
+  it.each([' Jr.', ' Jr', ' Sr.', ' II', ' III'])('matches a name whose%s suffix only one source has', (suffix) => {
+    const [player] = mergePlayerData([createEcrPlayer({ name: `Test Player${suffix}` })], [], [], [createSleeperPlayer()], teamEnvironment);
+    expect(player?.id).toBe('123');
+  });
+
+  it('never guesses between two players who share a name and position', () => {
+    const namesakes = ['1', '2'].map((playerId) => createSleeperPlayer({ playerId, team: 'SEA' }));
+    const [player] = mergePlayerData([createEcrPlayer()], [], [], namesakes, teamEnvironment);
+    expect(player?.id).toBe('ecr-1');
+  });
+
+  it('joins a model prediction by player ID ahead of a matching name', () => {
+    const prediction = { position: 'WR' as const, team: 'DET' as const, source: 'model' as const };
+    const [player] = mergePlayerData([createEcrPlayer()], [], [], [createSleeperPlayer()], teamEnvironment, {
+      modelPredictions: [
+        { ...prediction, playerId: '999', name: 'Test Player', projectedPoints: 100 },
+        { ...prediction, playerId: '123', name: 'T. Player', projectedPoints: 241.5 },
+      ],
+    });
+    expect(player?.projectedPoints).toBe(241.5);
+  });
+
   it('lets explicit out news override active sleeper status for injury risk', () => {
     const players = mergePlayerData(
       [createEcrPlayer()],

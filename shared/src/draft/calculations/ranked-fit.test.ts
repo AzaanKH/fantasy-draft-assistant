@@ -137,6 +137,13 @@ describe('live Ranked Fit', () => {
     expect(ids(orderLiveRankedFit([...pool, player('def', 'DEF', 5)], context))).toEqual(['k']);
   });
 
+  it('orders kickers by ECR', () => {
+    const context = {
+      requirements: DEFAULT_ROSTER_REQUIREMENTS, rosterCounts: { QB: 1, RB: 3, WR: 3, TE: 1 }, selectionsRemaining: 1,
+    };
+    expect(ids(orderLiveRankedFit([player('second-k', 'K', 9), player('first-k', 'K', 8)], context))).toEqual(['first-k', 'second-k']);
+  });
+
   it('rejects a kicker that would leave an open offensive starter unfillable', () => {
     // Two FLEX slots open with two picks left: drafting the kicker now leaves one pick for two slots.
     const context = {

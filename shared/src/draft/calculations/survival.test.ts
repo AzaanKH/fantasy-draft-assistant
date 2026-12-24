@@ -419,4 +419,34 @@ describe('estimateLeagueSurvivalProbability', () => {
     expect(result.picksUntilNextPick).toBeUndefined();
     expect(result.survivalModelSource).toBe('heuristic');
   });
+
+  describe('with too few past picks at the position to build a curve', () => {
+    const context = { draftType: 'snake' as const, currentPick: 2, myPickPosition: 2, totalTeams: 10, totalRounds: 14 };
+    // The market expects this QB at pick 40; this league takes QBs 15 picks early and more often in the top 50.
+    const player = createPlayer();
+    const expectedPick = (overrides: Partial<LeagueSurvivalModel>): number | undefined =>
+      estimateLeagueSurvivalProbability(player, { ...model, ...overrides }, context).historicalExpectedPick;
+
+    it('moves the market pick by the league premium and early-pick rate', () => {
+      expect(expectedPick({ historicalPickNumbers: undefined })).toBe(22.6);
+      expect(expectedPick({ historicalPickNumbers: { QB: [1, 2, 3, 4, 5, 6, 7] } })).toBe(22.6);
+    });
+
+    it('prefers the rate for the matching ADP range over the overall one', () => {
+      const bucket = (minPick: number, maxPick: number, rateDelta: number) => {
+        const rate = { leaguePickRate: rateDelta, sleeperPickRate: 0, rateDelta };
+        return { label: 'range', minPick, maxPick, positions: { QB: rate, RB: rate, WR: rate, TE: rate, K: rate, DEF: rate } };
+      };
+      expect(expectedPick({ historicalPickNumbers: undefined, adpBuckets: [bucket(1, 30, 0.9), bucket(31, 50, 0.5)] })).toBe(20);
+    });
+  });
+
+  it('uses market ADP when consensus ADP is missing, and does not treat missing Sleeper timing as an early pick', () => {
+    const context = { draftType: 'snake' as const, currentPick: 2, myPickPosition: 2, totalTeams: 10, totalRounds: 14 };
+    const estimate = (overrides: Partial<Player>): Player =>
+      estimateLeagueSurvivalProbability(createPlayer({ marketAdp: 40, marketRank: 90, ...overrides }), model, context);
+
+    expect(estimate({ consensusAdp: undefined }).consensusMarketPick).toBe(40);
+    expect(estimate({ sleeperAdp: 0 }).leagueAdjustedMarketRank).toBe(estimate({ sleeperAdp: 40 }).leagueAdjustedMarketRank);
+  });
 });
