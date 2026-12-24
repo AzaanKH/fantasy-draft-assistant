@@ -1,7 +1,7 @@
 import { EventEmitter } from 'node:events';
 import type { ServerResponse } from 'node:http';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { writeBoundedEvent } from './http-security.js';
+import { RequestBudget, writeBoundedEvent } from './http-security.js';
 
 function slowResponse() {
   const events = new EventEmitter();
@@ -39,5 +39,17 @@ describe('SSE backpressure limits', () => {
     writeBoundedEvent(response as unknown as ServerResponse, 'snapshot', 100);
     expect(response.write).not.toHaveBeenCalled();
     expect(response.destroy).toHaveBeenCalledOnce();
+  });
+});
+
+describe('request budget', () => {
+  it('refills once a minute and still limits the minutes after the first', () => {
+    const budget = new RequestBudget(2);
+    const take = (now: number) => [budget.take(now), budget.take(now), budget.take(now)];
+    const start = Date.now();
+    expect(take(start)).toEqual([true, true, false]);
+    expect(take(start + 61_000)).toEqual([true, true, false]);
+    expect(budget.take(start + 120_999)).toBe(false);
+    expect(budget.take(start + 121_000)).toBe(true);
   });
 });

@@ -1,49 +1,25 @@
-import { asProbability, asRank, asVor } from '@fantasy-draft/shared/units';
 import { describe, expect, it } from 'vitest';
-import type { Recommendation } from '@fantasy-draft/shared/draft';
-import { sortRecommendationsForPool } from '@fantasy-draft/shared/draft';
+import { sortPoolEntries, type PoolEntry } from './assistant-pool';
 
-function recommendation(
-  playerId: string,
-  tier: number,
-  score: number
-): Recommendation {
-  return {
-    playerId,
-    playerName: playerId,
-    position: 'WR',
-    reason: 'Test recommendation',
-    score,
-    diagnostics: {
-      expertRank: asRank(1),
-      marketRank: 1,
-      projectedPoints: 250,
-      valueOverReplacement: asVor(100),
-      marketDelta: 0,
-      nextPickSurvivalProbability: asProbability(0.5),
-      tier,
-      tierRemaining: 2,
-      isLastInTier: false,
-    },
-  };
-}
+const entry = (playerId: string, tier: number | undefined): PoolEntry => ({
+  playerId,
+  playerName: playerId,
+  position: 'WR',
+  team: 'DET',
+  player: undefined,
+  recommendation: { playerId, playerName: playerId, position: 'WR', reason: 'Test', score: 0, diagnostics: tier === undefined ? undefined : { tier } } as PoolEntry['recommendation'],
+  modelRank: undefined,
+});
 
-describe('sortRecommendationsForPool', () => {
-  const ranked = [
-    recommendation('model-first', 3, 100),
-    recommendation('tier-one-lower-score', 1, 80),
-    recommendation('tier-one-higher-score', 1, 90),
-  ];
+describe('sortPoolEntries', () => {
+  const ranked = [entry('tier-three', 3), entry('no-tier', undefined), entry('tier-one-first', 1), entry('tier-one-second', 1)];
 
-  it('preserves model recommendation order by default', () => {
-    expect(sortRecommendationsForPool(ranked, 'recommendation')).toEqual(ranked);
+  it('keeps the model order by default', () => {
+    expect(sortPoolEntries(ranked, 'recommendation')).toEqual(ranked);
   });
 
-  it('groups lower tier numbers first and preserves model order within each tier', () => {
-    expect(sortRecommendationsForPool(ranked, 'tier').map((item) => item.playerId)).toEqual([
-      'tier-one-lower-score',
-      'tier-one-higher-score',
-      'model-first',
-    ]);
+  it('puts lower tiers first, keeps the model order inside a tier, and lists players without a tier last', () => {
+    expect(sortPoolEntries(ranked, 'tier').map(({ playerId }) => playerId))
+      .toEqual(['tier-one-first', 'tier-one-second', 'tier-three', 'no-tier']);
   });
 });

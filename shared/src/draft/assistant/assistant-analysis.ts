@@ -2,8 +2,7 @@ import { LIVE_DRAFT_DISPLAY, type DraftDisplayContext } from '../display-context
 import { toWholePercent, type Percent } from '../../units/brands.js';
 import { type DraftDecisionView } from '../recommendations/draft-decision.js';
 import { formatSignedNumber } from '../format.js';
-import { type DecisionLens, type ExpectedNextPickAlternative, type PositionNeed, type Recommendation } from '../../draft.js';
-import { type Position } from '../../player.js';
+import { type DecisionLens, type ExpectedNextPickAlternative, type Recommendation } from '../../draft.js';
 
 export type PoolSort = 'recommendation' | 'tier';
 type SignalTone = 'positive' | 'caution' | 'urgent' | 'neutral';
@@ -23,22 +22,6 @@ export function hasNearZeroValue(recommendation: Pick<Recommendation, 'diagnosti
 export function survivalPercent(recommendation: Recommendation): Percent | null {
   const probability = recommendation.diagnostics?.nextPickSurvivalProbability;
   return typeof probability === 'number' ? toWholePercent(probability) : null;
-}
-
-export function sortRecommendationsForPool(
-  recommendations: readonly Recommendation[],
-  sort: PoolSort
-): readonly Recommendation[] {
-  if (sort === 'recommendation') return recommendations;
-
-  return recommendations
-    .map((recommendation, modelIndex) => ({ recommendation, modelIndex }))
-    .sort((first, second) => {
-      const tierDifference = (first.recommendation.diagnostics?.tier ?? Number.POSITIVE_INFINITY)
-        - (second.recommendation.diagnostics?.tier ?? Number.POSITIVE_INFINITY);
-      return tierDifference !== 0 ? tierDifference : first.modelIndex - second.modelIndex;
-    })
-    .map(({ recommendation }) => recommendation);
 }
 
 export function getAvailabilitySignal(survival: Percent | null): {
@@ -202,49 +185,6 @@ export function getWaitAnswer(recommendation: Recommendation): {
         tone: timing.fallback ? 'neutral' : 'caution',
       },
     ],
-  };
-}
-
-/**
- * What does my roster need? for one position. A FLEX-eligible player fills an open FLEX starter
- * slot once the position's fixed starters are filled; only then does the pick add depth.
- */
-export function getRosterAnswer(needs: readonly PositionNeed[], position: Position): {
-  readonly headline: string;
-  readonly openStarters: string;
-  readonly slots: string;
-} {
-  const selectedNeed = needs.find((need) => need.position === position);
-  const fixedOpen = needs
-    .filter((need) => need.startersFilled < need.startersNeeded && need.position !== 'K' && need.position !== 'DEF')
-    .map((need) => {
-      const open = need.startersNeeded - need.startersFilled;
-      return open > 1 ? `${need.position} ×${String(open)}` : need.position;
-    });
-  const flexNeed = needs.find((need) => need.isFlexEligible);
-  const flexOpen = flexNeed ? Math.max(0, flexNeed.flexSlotsNeeded - flexNeed.flexSlotsFilled) : 0;
-  const open = flexOpen > 0 ? [...fixedOpen, flexOpen > 1 ? `FLEX ×${String(flexOpen)}` : 'FLEX'] : fixedOpen;
-  const hasFlex = selectedNeed?.isFlexEligible === true && selectedNeed.flexSlotsNeeded > 0;
-
-  const headline = !selectedNeed
-    ? `Roster context for ${position} is unavailable.`
-    : selectedNeed.startersFilled < selectedNeed.startersNeeded
-      ? `Fills an open ${position} starter slot.`
-      : hasFlex && selectedNeed.flexSlotsFilled < selectedNeed.flexSlotsNeeded
-        ? 'Fills an open FLEX starter slot.'
-        : `${position}${hasFlex ? ' and FLEX' : ''} starters are filled. This adds depth.`;
-  const slots = !selectedNeed
-    ? 'Roster context is unavailable.'
-    : [
-        `${String(selectedNeed.startersFilled)} of ${String(selectedNeed.startersNeeded)} filled`,
-        ...(hasFlex ? [`FLEX ${String(selectedNeed.flexSlotsFilled)} of ${String(selectedNeed.flexSlotsNeeded)} filled`] : []),
-        `${selectedNeed.priority} need`,
-      ].join(' · ');
-
-  return {
-    headline,
-    openStarters: open.length > 0 ? open.join(', ') : 'All starter slots are filled.',
-    slots,
   };
 }
 

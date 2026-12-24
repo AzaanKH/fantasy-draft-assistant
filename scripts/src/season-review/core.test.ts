@@ -15,7 +15,6 @@ import {
   classifyStrategy,
   expectedValueBySlot,
   leagueProjection,
-  nextSnakePick,
   normalizeName,
   parseCsv,
   pickupStints,
@@ -110,12 +109,6 @@ describe('rank statistics', () => {
 });
 
 describe('draft structure', () => {
-  it('finds the same slot in the next snake round', () => {
-    expect(nextSnakePick(5, 10, 14)).toBe(16);
-    expect(nextSnakePick(16, 10, 14)).toBe(25);
-    expect(nextSnakePick(136, 10, 14)).toBeNull();
-  });
-
   it('labels builds from early-round positions', () => {
     expect(classifyStrategy(['WR', 'RB', 'WR', 'WR', 'WR', 'QB'])).toEqual(['wr-heavy']);
     expect(classifyStrategy(['RB', 'TE', 'WR', 'QB', 'RB'])).toEqual(['balanced', 'early-qb', 'early-te']);

@@ -211,22 +211,6 @@ export function meanAbsoluteRankError(predicted: readonly number[], actual: read
   return round2(p.reduce((sum, value, index) => sum + Math.abs(value - (a[index] ?? 0)), 0) / p.length);
 }
 
-/** Draft slot (1-based) that owns an overall pick in a snake draft. */
-export function snakeSlot(pickNo: number, teams: number): number {
-  const round = Math.ceil(pickNo / teams);
-  const inRound = pickNo - (round - 1) * teams;
-  return round % 2 === 1 ? inRound : teams + 1 - inRound;
-}
-
-/** The manager's next overall pick after `pickNo` in a snake draft, or null after the last round. */
-export function nextSnakePick(pickNo: number, teams: number, rounds: number): number | null {
-  const slot = snakeSlot(pickNo, teams);
-  for (let candidate = pickNo + 1; candidate <= teams * rounds; candidate += 1) {
-    if (snakeSlot(candidate, teams) === slot) return candidate;
-  }
-  return null;
-}
-
 /** Same survival curve the recommendation backtest uses for the Best Pick replay. */
 export function conditionalSurvival(marketRank: number, currentPick: number, nextPick: number): number {
   const scale = marketRank <= 60 ? 7 : 11;

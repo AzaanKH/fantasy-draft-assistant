@@ -30,7 +30,7 @@
     "docs:check": "pnpm --filter scripts exec tsx ../scripts/generate-docs.mjs --check",
     "lint": "pnpm check:local-data && pnpm docs:check && pnpm check:tracked-leaks && pnpm check:tracked-data && node scripts/check-workspace-gates.mjs && pnpm run -r lint",
     "test": "pnpm check:local-data && vitest run --project '!scripts-contract'",
-    "verify": "pnpm typecheck && pnpm lint && pnpm tokens:check && pnpm test && pnpm build",
+    "verify": "pnpm --silent --filter scripts verify",
     "tokens:check": "node scripts/design-tokens.mjs",
     "tokens:write": "node scripts/design-tokens.mjs --write",
     "browser:gate": "pnpm --filter scripts browser:gate",

@@ -8,7 +8,7 @@
   },
   "scripts": {
     "build": "vite build",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit --incremental --tsBuildInfoFile node_modules/.cache/typecheck.tsbuildinfo",
     "lint": "node ../scripts/lint.mjs cli",
     "test": "vitest run --config ../vitest.config.js --project cli",
     "clean": "rm -rf dist"

@@ -123,7 +123,10 @@ describe('Sleeper sync ingress and reconciliation', () => {
     stream.onmessage?.({ data: '{bad-json' } as MessageEvent<string>);
     sendUpdate({ type: 'snapshot', snapshot: {} });
     sendUpdate({ type: 'heartbeat', provider: 'yahoo', draftId: 'other', lastPolledAt: 200, lastSuccessfulSyncAt: 200 });
-    expect(warning).toHaveBeenCalledTimes(3);
+    sendUpdate({ type: 'snapshot', snapshot: { ...newerSnapshot, provider: 'yahoo' } });
+    sendUpdate({ type: 'snapshot', snapshot: { ...newerSnapshot, draftId: 'other' } });
+    expect(warning).toHaveBeenCalledTimes(5);
+    expect(liveSnapshot()).toBeNull();
     expect(mocks.queryClient?.getQueryData(queryKey)).toBeUndefined();
     mounted.cleanup();
     warning.mockRestore();
@@ -242,6 +245,26 @@ describe('Sleeper sync ingress and reconciliation', () => {
       await result.refresh();
       expect(liveSnapshot()).toEqual(failed);
       expect(mocks.queryClient?.getQueryData(queryKey)).toEqual(failed);
+    } finally {
+      cleanup();
+    }
+  });
+
+  it.each([
+    ['another provider', { ...mocks.snapshot, provider: 'yahoo' }],
+    ['another draft', { ...mocks.snapshot, draftId: 'other' }],
+    ['malformed picks', { ...mocks.snapshot, picks: [{}] }],
+    ['no snapshot', null],
+  ])('rejects a fetched or refreshed snapshot with %s', async (_label, body) => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const { result, cleanup } = renderDraft('Draft_1-abc');
+    const options = mocks.query.mock.calls[0]?.[0] as { queryFn: () => Promise<unknown> };
+    fetcher.mockImplementation(async () => Response.json(body));
+    try {
+      await expect(options.queryFn()).rejects.toThrow('invalid draft snapshot');
+      await expect(result.refresh()).rejects.toThrow('invalid draft snapshot');
+      expect(liveSnapshot()).toBeNull();
+      expect(mocks.queryClient?.getQueryData(queryKey)).toBeUndefined();
     } finally {
       cleanup();
     }

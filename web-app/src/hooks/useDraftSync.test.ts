@@ -1,3 +1,4 @@
+import { clampName, MAX_PLAYER_NAME_LENGTH } from '@fantasy-draft/shared/units';
 import { describe, expect, it } from 'vitest';
 import type {
   Player,
@@ -14,7 +15,6 @@ import {
   getDraftSynchronizationState,
   getNextOpenPickNumber,
   getSyncedDraftId,
-  isRequestedDraftSnapshot,
   resolveDraftPickImports,
 } from './useDraftSync';
 
@@ -215,6 +215,31 @@ describe('resolveDraftPickImports', () => {
       playerName: 'Terry McLaurin',
       position: 'WR',
     });
+  });
+
+  it('uses the team alias to pick between two players with one name', () => {
+    const result = resolveDraftPickImports(
+      [createPick({ playerName: 'Mike Williams', nflTeam: 'WSH', source: 'espn-extension' })],
+      [
+        createPlayer({ id: 'jets', name: 'Mike Williams', team: 'NYJ' }),
+        createPlayer({ id: 'commanders', name: 'Mike Williams', team: 'WAS' }),
+      ],
+      7, [], 0, 'snake'
+    );
+
+    expect(result.picks.map(({ playerId }) => playerId)).toEqual(['commanders']);
+  });
+
+  it('leaves a pick with a cut-off name unresolved instead of guessing', () => {
+    const visible = 'x'.repeat(MAX_PLAYER_NAME_LENGTH - 1);
+    const result = resolveDraftPickImports(
+      [createPick({ playerName: clampName(`${visible} Jones`, MAX_PLAYER_NAME_LENGTH), source: 'espn-extension' })],
+      [createPlayer({ name: visible })],
+      7, [], 0, 'snake'
+    );
+
+    expect(result.picks).toEqual([]);
+    expect(result.rejectedPicks).toHaveLength(1);
   });
 
   it('does not confuse an ESPN ID with an unrelated Sleeper player ID', () => {
@@ -433,33 +458,6 @@ describe('formatDraftSyncAge', () => {
     expect(formatDraftSyncAge(12_900)).toBe('12s ago');
     expect(formatDraftSyncAge(120_000)).toBe('2m ago');
     expect(formatDraftSyncAge(7_200_000)).toBe('2h ago');
-  });
-});
-
-describe('requested draft snapshot validation', () => {
-  const snapshot: DraftSyncSnapshot = {
-    provider: 'sleeper',
-    draftId: 'draft-123',
-    draft: null,
-    picks: [],
-    status: 'synced',
-    lastPolledAt: 100,
-    lastSuccessfulSyncAt: 100,
-    lastError: null,
-  };
-
-  it('accepts only the requested provider and draft identity', () => {
-    expect(isRequestedDraftSnapshot(snapshot, 'sleeper', 'draft-123')).toBe(true);
-    expect(isRequestedDraftSnapshot(snapshot, 'yahoo', 'draft-123')).toBe(false);
-    expect(isRequestedDraftSnapshot(snapshot, 'sleeper', 'other-draft')).toBe(false);
-  });
-
-  it('rejects malformed snapshots even when the requested identity matches', () => {
-    expect(isRequestedDraftSnapshot({
-      ...snapshot,
-      picks: [{}],
-    }, 'sleeper', 'draft-123')).toBe(false);
-    expect(isRequestedDraftSnapshot(null, 'sleeper', 'draft-123')).toBe(false);
   });
 });
 

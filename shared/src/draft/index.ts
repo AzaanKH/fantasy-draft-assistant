@@ -14,13 +14,11 @@ export {
   type AssistantAnswerRow,
   getAvailabilitySignal,
   getComparisonHighlights,
-  getRosterAnswer,
   getWaitAnswer,
   getWaitingCostSummary,
   hasNearZeroValue,
   getWhyRows,
   type PoolSort,
-  sortRecommendationsForPool,
   survivalPercent,
 } from './assistant/assistant-analysis.js';
 export {
