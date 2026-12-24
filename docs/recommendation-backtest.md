@@ -1,6 +1,6 @@
 # Recommendation Backtest
 
-Generated: 2026-12-21T23:51:33.625Z
+Generated: 2026-12-24T21:56:18.044Z
 
 This replay is roster-aware and walk-forward. Promotion requires both the
 feature-family gate and the ECR release gate; a failure keeps the model experimental.
@@ -139,7 +139,7 @@ written.
 ```json
 {
   "version": 3,
-  "policySourceHash": "sha256:25960cffb87fa8371218a53cbbc7cf19942002233d4fa1b942e1938d47d0007f",
+  "policySourceHash": "sha256:d87b531f47d638b1ff122bde328d7724a1f789e2b9a9e55d68264edbaf6fc103",
   "folds": [
     {
       "season": 2022,

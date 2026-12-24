@@ -28,8 +28,6 @@ import {
   getRecommendationBoard,
   type RecommendationResult,
   applyLeagueSurvivalModel,
-  calculateAllScarcityScores,
-  calculateTeamNeeds,
 } from '@fantasy-draft/shared/draft';
 
 afterEach(() => {
@@ -132,9 +130,7 @@ describe('live Best Pick and Best Player demo boards', () => {
       totalRounds: 15,
       draftType: state.draftType,
     }).filter((player) => !drafted.has(player.id));
-    const needs = calculateTeamNeeds(roster, DEFAULT_ROSTER_REQUIREMENTS,
-      calculateAllScarcityScores(available), { currentPick: state.currentPick, totalPicks: 150, totalRounds: 15 });
-    const board = getRecommendationBoard(available, needs, 5, {
+    const board = getRecommendationBoard(available, 5, {
       currentPick: state.currentPick,
       totalPicks: 150,
       totalTeams: 10,
@@ -147,7 +143,7 @@ describe('live Best Pick and Best Player demo boards', () => {
     const lines: string[] = [];
     const record = (scope: string, result: RecommendationResult): void => {
       lines.push(serialize({ scope, selection: result.selection }));
-      for (const lens of ['draftNow', 'bestAvailable', 'rbIntentionalReaches', 'marketValues', 'marketStashes', 'byNeed'] as const) {
+      for (const lens of ['draftNow', 'bestAvailable'] as const) {
         result[lens].forEach((recommendation, rank) => {
           lines.push(serialize({ scope, lens, rank: rank + 1, ...recommendation }));
         });

@@ -859,7 +859,7 @@ export function buildSeasonReview(inputs: SeasonReviewInputs): SeasonReview {
         ...replayTiming(player, pick.pickNo, nextPick, teams),
       }] : [];
     });
-    const result = getRecommendations(boardPlayers, [], 1, {
+    const result = getRecommendations(boardPlayers, 1, {
       currentPick: pick.pickNo,
       totalPicks: teams * rounds,
       totalTeams: teams,

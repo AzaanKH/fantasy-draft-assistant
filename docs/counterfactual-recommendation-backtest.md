@@ -1,6 +1,6 @@
 # Counterfactual Recommendation Backtest
 
-Generated: 2026-12-21T23:51:33.625Z
+Generated: 2026-12-24T21:56:18.044Z
 
 This companion to the [fixed-board replay](./recommendation-backtest.md) gives
 each strategy its own draft room. Results are means with 95% Monte Carlo

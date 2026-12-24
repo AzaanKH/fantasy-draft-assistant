@@ -131,7 +131,6 @@ export function useShadowRecommendationLogging(
         );
         const shadowRecommendations = getRecommendations(
           availableModel,
-          needs,
           5,
           {
             currentPick,

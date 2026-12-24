@@ -1,7 +1,7 @@
 import { asProbability, asRank, asVor } from '../../units/brands.js';
 import { describe, it, expect } from 'vitest';
 import { getRecommendationBoard, getRecommendations } from './recommendations.js';
-import { DEFAULT_ROSTER_REQUIREMENTS, type PositionNeed } from '../../draft.js';
+import { DEFAULT_ROSTER_REQUIREMENTS } from '../../draft.js';
 import { DEFAULT_SCORING_RULES, calculateLeagueProjection } from '../../league/scoring.js';
 import { POSITIONS, type Player } from '../../player.js';
 import { type FantasyProsProjection } from '../../fantasypros.js';
@@ -42,25 +42,6 @@ function createPlayer(
     stackPartnerTeam: 'DET',
     highlightLevel: 'neutral',
   };
-}
-
-function createNeeds(
-  needsConfig: Array<{
-    position: Player['position'];
-    priority: PositionNeed['priority'];
-    scarcityScore?: number;
-  }>
-): PositionNeed[] {
-  return needsConfig.map(({ position, priority, scarcityScore = 5 }) => ({
-    position,
-    priority,
-    startersFilled: priority === 'critical' ? 0 : 1,
-    startersNeeded: position === 'QB' ? 1 : 2,
-    flexSlotsFilled: 0,
-    flexSlotsNeeded: 0,
-    isFlexEligible: false,
-    scarcityScore,
-  }));
 }
 
 describe('getRecommendations', () => {
@@ -116,7 +97,7 @@ describe('getRecommendations', () => {
         },
       ];
 
-      const result = getRecommendations(players, [], 10, {
+      const result = getRecommendations(players, 10, {
         requirements: DEFAULT_ROSTER_REQUIREMENTS,
         rosterCounts: {},
         selectionsRemaining: 14,
@@ -171,7 +152,6 @@ describe('getRecommendations', () => {
       };
       const result = getRecommendations(
         [backupQuarterback, flexReceiver],
-        [],
         10,
         {
           requirements: DEFAULT_ROSTER_REQUIREMENTS,
@@ -202,7 +182,6 @@ describe('getRecommendations', () => {
       const runningBack = createPlayer('rb-need', 'RB', 75, 'Needed RB');
       const result = getRecommendations(
         [...quarterbacks, benchReceiver, runningBack],
-        [],
         85,
         {
           requirements: DEFAULT_ROSTER_REQUIREMENTS,
@@ -239,7 +218,7 @@ describe('getRecommendations', () => {
         valueOverReplacement: asVor(0),
         tier: 2,
       };
-      const result = getRecommendations([backupQuarterback, benchReceiver, nextTierReceiver], [], 95, {
+      const result = getRecommendations([backupQuarterback, benchReceiver, nextTierReceiver], 95, {
         requirements: DEFAULT_ROSTER_REQUIREMENTS,
         rosterCounts: { QB: 1, RB: 1, WR: 5, TE: 0, K: 0, DEF: 0 },
         selectionsRemaining: 7,
@@ -260,7 +239,7 @@ describe('getRecommendations', () => {
       };
 
       // Four ranks back, inside the window: the RB2 bonus (6) over the bench bonus (1) covers the rank gap.
-      const near = getRecommendations([benchReceiver, nearBack], [], 85, context);
+      const near = getRecommendations([benchReceiver, nearBack], 85, context);
       expect(near.draftNow[0]?.playerId).toBe('rb-near');
       expect(near.draftNow[0]?.decisionFactors?.rosterFit.score).toBe(6);
 
@@ -269,18 +248,18 @@ describe('getRecommendations', () => {
         benchReceiver,
         createPlayer('rb-8', 'RB', 72, 'Eight Back RB'),
         createPlayer('rb-9', 'RB', 73, 'Nine Back RB'),
-      ], [], 85, context);
+      ], 85, context);
       const boundary = (id: string) => edge.draftNow.find((pick) => pick.playerId === id)
         ?.decisionFactors?.conservativeBoundary.withinBoundary;
       expect(boundary('rb-8')).toBe(true);
       expect(boundary('rb-9')).toBe(false);
 
       // Ten ranks back is outside it: the 12-rank starter window lost to roster-aware ECR in the backtest.
-      const outside = getRecommendations([benchReceiver, neededBack], [], 85, context);
+      const outside = getRecommendations([benchReceiver, neededBack], 85, context);
       expect(outside.draftNow[0]?.playerId).toBe('wr-bench');
 
       // The backtest replays the rejected weights through the tuning override.
-      const rejected = getRecommendations([benchReceiver, neededBack], [], 85, {
+      const rejected = getRecommendations([benchReceiver, neededBack], 85, {
         ...context,
         bestPickTuning: { starterEcrNeighborhood: 12, lateStarterWeight: 2 },
       });
@@ -291,7 +270,7 @@ describe('getRecommendations', () => {
     it('keeps the starter bonus at its base weight through the first five selections', () => {
       const benchReceiver = createPlayer('wr-bench', 'WR', 30, 'Bench WR');
       const neededBack = createPlayer('rb-need', 'RB', 38, 'Needed RB');
-      const result = getRecommendations([benchReceiver, neededBack], [], 40, {
+      const result = getRecommendations([benchReceiver, neededBack], 40, {
         requirements: DEFAULT_ROSTER_REQUIREMENTS,
         rosterCounts: { QB: 0, RB: 1, WR: 3, TE: 0, K: 0, DEF: 0 },
         selectionsRemaining: 11,
@@ -301,7 +280,7 @@ describe('getRecommendations', () => {
     });
 
     it('values an open starter more once few selections are left to fill the lineup', () => {
-      const rosterFit = (selectionsRemaining: number): number | undefined => getRecommendations([createPlayer('te', 'TE', 1)], [], 1, {
+      const rosterFit = (selectionsRemaining: number): number | undefined => getRecommendations([createPlayer('te', 'TE', 1)], 1, {
         requirements: DEFAULT_ROSTER_REQUIREMENTS,
         rosterCounts: { QB: 1, RB: 3, WR: 3, TE: 0, K: 1 },
         selectionsRemaining,
@@ -315,7 +294,6 @@ describe('getRecommendations', () => {
       const benchReceiver = createPlayer('wr-bench', 'WR', 120, 'Bench WR');
       const result = getRecommendations(
         [backupQuarterback, benchReceiver],
-        [],
         110,
         {
           requirements: DEFAULT_ROSTER_REQUIREMENTS,
@@ -331,7 +309,6 @@ describe('getRecommendations', () => {
     it('still offers a quarterback when only quarterbacks are left', () => {
       const result = getRecommendations(
         [createPlayer('qb-a', 'QB', 60, 'Backup QB A')],
-        [],
         85,
         {
           requirements: DEFAULT_ROSTER_REQUIREMENTS,
@@ -368,7 +345,6 @@ describe('getRecommendations', () => {
 
       const result = getRecommendations(
         [bestPlayer, depthRunningBack],
-        [],
         10,
         {
           requirements: DEFAULT_ROSTER_REQUIREMENTS,
@@ -418,7 +394,6 @@ describe('getRecommendations', () => {
       };
       const result = getRecommendations(
         [ecrAnchor, lastRunningBack, nextTierRunningBack],
-        [],
         10,
         {
           requirements: DEFAULT_ROSTER_REQUIREMENTS,
@@ -486,7 +461,7 @@ describe('getRecommendations', () => {
           tier: 2,
         },
       ];
-      const result = getRecommendations(players, [], 10, {
+      const result = getRecommendations(players, 10, {
         requirements: DEFAULT_ROSTER_REQUIREMENTS,
         rosterCounts: {},
         selectionsRemaining: 14,
@@ -523,7 +498,6 @@ describe('getRecommendations', () => {
       };
       const result = getRecommendations(
         [ecrAnchor, currentTierRunningBack, nextTierRunningBack],
-        [],
         10,
         {
           requirements: DEFAULT_ROSTER_REQUIREMENTS,
@@ -584,11 +558,10 @@ describe('getRecommendations', () => {
         selectionsRemaining: 14,
       };
 
-      const result = getRecommendations(players, [], 10, context);
+      const result = getRecommendations(players, 10, context);
       const urgent = result.draftNow.find((pick) => pick.playerId === 'urgent-rb');
       const afterFallbackPick = getRecommendations(
         players.filter((player) => player.id !== 'fallback-one'),
-        [],
         10,
         context
       );
@@ -641,13 +614,12 @@ describe('getRecommendations', () => {
         rosterCounts: { TE: DEFAULT_ROSTER_REQUIREMENTS.TE.max },
         selectionsRemaining: 8,
       };
-      const board = getRecommendationBoard(players, [], 10, context);
+      const board = getRecommendationBoard(players, 10, context);
 
-      expect(board.overall).toEqual(getRecommendations(players, [], 10, context));
+      expect(board.overall).toEqual(getRecommendations(players, 10, context));
       for (const position of POSITIONS) {
         expect(board.byPosition[position]).toEqual(getRecommendations(
           players.filter((player) => player.position === position),
-          [],
           10,
           context
         ));
@@ -675,7 +647,6 @@ describe('getRecommendations', () => {
           },
           noHorizon,
         ],
-        [],
         10,
         {
           requirements: DEFAULT_ROSTER_REQUIREMENTS,
@@ -716,7 +687,6 @@ describe('getRecommendations', () => {
       };
       const result = getRecommendations(
         [ecrAnchor, outsideRunningBack, nextTierRunningBack],
-        [],
         10,
         {
           requirements: DEFAULT_ROSTER_REQUIREMENTS,
@@ -751,7 +721,6 @@ describe('getRecommendations', () => {
             tier: 2,
           },
         ],
-        [],
         10,
         {
           requirements: DEFAULT_ROSTER_REQUIREMENTS,
@@ -777,7 +746,6 @@ describe('getRecommendations', () => {
       const requiredKicker = createPlayer('required-k', 'K', 30, 'Required Kicker');
       const result = getRecommendations(
         [maxedTightEnd, boundedReceiver, requiredKicker],
-        [],
         10,
         {
           currentPick: 140,
@@ -816,10 +784,6 @@ describe('getRecommendations', () => {
     it('removes positions disabled by user requirements from policy lists without redefining Best Player', () => {
       const result = getRecommendations(
         [createPlayer('defense', 'DEF', 1), createPlayer('receiver', 'WR', 20)],
-        createNeeds([
-          { position: 'DEF', priority: 'filled' },
-          { position: 'WR', priority: 'critical' },
-        ]),
         10,
         {
           currentPick: 130,
@@ -832,9 +796,7 @@ describe('getRecommendations', () => {
 
       const allRecommendations = [
         ...result.draftNow,
-        ...result.marketValues,
-        ...result.marketStashes,
-        ...result.byNeed,
+        ...result.rankedFit,
       ];
       expect(allRecommendations.some((recommendation) =>
         recommendation.position === 'DEF'
@@ -855,12 +817,7 @@ describe('getRecommendations', () => {
         },
         createPlayer('rb1', 'RB', 45),
       ];
-      const needs = createNeeds([
-        { position: 'K', priority: 'critical', scarcityScore: 8 },
-        { position: 'RB', priority: 'medium', scarcityScore: 5 },
-      ]);
-
-      const draftNow = getRecommendations(players, needs, 10, {
+      const draftNow = getRecommendations(players, 10, {
         currentPick: 125,
         totalPicks: 150,
       }).draftNow;
@@ -869,7 +826,7 @@ describe('getRecommendations', () => {
       expect(kicker?.diagnostics?.valueOverReplacement).toBe(20);
     });
 
-    it('defers special teams from the need list while Best Player stays ECR-only', () => {
+    it('keeps Best Player in ECR order when special teams have outsized market and VOR numbers', () => {
       const players = [
         {
           ...createPlayer('k1', 'K', 186),
@@ -890,14 +847,7 @@ describe('getRecommendations', () => {
         createPlayer('rb1', 'RB', 8),
         createPlayer('wr1', 'WR', 12),
       ];
-      const needs = createNeeds([
-        { position: 'K', priority: 'critical', scarcityScore: 10 },
-        { position: 'DEF', priority: 'critical', scarcityScore: 10 },
-        { position: 'RB', priority: 'critical', scarcityScore: 5 },
-        { position: 'WR', priority: 'critical', scarcityScore: 5 },
-      ]);
-
-      const recommendations = getRecommendations(players, needs, 10, {
+      const recommendations = getRecommendations(players, 10, {
         currentPick: 7,
         totalPicks: 150,
       });
@@ -908,8 +858,6 @@ describe('getRecommendations', () => {
         'K',
         'DEF',
       ]);
-      expect(recommendations.byNeed.some((rec) => rec.position === 'K')).toBe(false);
-      expect(recommendations.byNeed.some((rec) => rec.position === 'DEF')).toBe(false);
     });
 
   });
@@ -918,8 +866,7 @@ describe('getRecommendations', () => {
     it('orders legal players by ECR and keeps the Best Pick analysis of each player', () => {
       // One selection left and the TE slot open: only the TE keeps the roster legal.
       const players = [createPlayer('qb', 'QB', 1), createPlayer('wr', 'WR', 2), createPlayer('te', 'TE', 40)];
-      const needs = createNeeds([{ position: 'TE', priority: 'critical' }]);
-      const result = getRecommendations(players, needs, 10, {
+      const result = getRecommendations(players, 10, {
         currentPick: 100,
         totalPicks: 150,
         requirements: { ...DEFAULT_ROSTER_REQUIREMENTS, FLEX: { starters: 0, eligiblePositions: [] }, K: { starters: 0, max: 0 }, BENCH: { spots: 0 } },
@@ -940,8 +887,7 @@ describe('getRecommendations', () => {
 
     it('is the ECR order when every player keeps the roster legal', () => {
       const players = [createPlayer('wr', 'WR', 3), createPlayer('qb', 'QB', 2), createPlayer('rb', 'RB', 1)];
-      const needs = createNeeds([{ position: 'RB', priority: 'critical' }]);
-      const result = getRecommendations(players, needs, 10, {
+      const result = getRecommendations(players, 10, {
         currentPick: 1,
         totalPicks: 150,
         requirements: DEFAULT_ROSTER_REQUIREMENTS,
@@ -959,13 +905,7 @@ describe('getRecommendations', () => {
         createPlayer('p1', 'QB', 10),
         createPlayer('p2', 'RB', 20),
       ];
-      const needs = createNeeds([
-        { position: 'QB', priority: 'low' },
-        { position: 'RB', priority: 'low' },
-        { position: 'WR', priority: 'low' },
-      ]);
-
-      const { bestAvailable } = getRecommendations(players, needs, 10);
+      const { bestAvailable } = getRecommendations(players, 10);
 
       expect(bestAvailable[0]?.playerName).toBe('Player p1');
       expect(bestAvailable[0]?.reason).toContain('Trusted ECR Anchor #10');
@@ -977,9 +917,7 @@ describe('getRecommendations', () => {
       const players = Array.from({ length: 20 }, (_, i) =>
         createPlayer(`p${String(i + 1)}`, 'WR', i + 1)
       );
-      const needs = createNeeds([{ position: 'WR', priority: 'low' }]);
-
-      const { bestAvailable, rankedFit } = getRecommendations(players, needs, 5);
+      const { bestAvailable, rankedFit } = getRecommendations(players, 5);
 
       expect(bestAvailable).toHaveLength(5);
       expect(rankedFit).toHaveLength(5);
@@ -987,12 +925,9 @@ describe('getRecommendations', () => {
 
     it('uses an ECR-only score for Best Player', () => {
       const players = [createPlayer('p1', 'QB', 15)];
-      const needs = createNeeds([{ position: 'QB', priority: 'low' }]);
-
-      const { bestAvailable } = getRecommendations(players, needs);
+      const { bestAvailable } = getRecommendations(players);
 
       expect(bestAvailable[0]?.score).toBe(-15);
-      expect(bestAvailable[0]?.subScores).toBeUndefined();
       expect(bestAvailable[0]?.diagnostics?.marketRank).toBe(15);
     });
 
@@ -1013,14 +948,8 @@ describe('getRecommendations', () => {
         predictionSource: 'heuristic' as const,
         injuryRiskScore: 0,
       };
-      const needs = createNeeds([
-        { position: 'TE', priority: 'filled' },
-        { position: 'WR', priority: 'critical' },
-      ]);
-
       const result = getRecommendations(
         [policyFavorite, ecrLeader],
-        needs,
         10,
         {
           currentPick: 100,
@@ -1041,68 +970,11 @@ describe('getRecommendations', () => {
     });
   });
 
-  it.each([
-    ['the league-adjusted market price when one is available', 24, 4],
-    ['the Sleeper market price otherwise', undefined, 10],
-  ])('measures RB reach cost from %s', (_label, leagueAdjustedMarketRank, cost) => {
-    const rb = { ...createPlayer('league-rb', 'RB', 12), marketRank: 30, marketAdp: 30, leagueAdjustedMarketRank };
-    const { rbIntentionalReaches } = getRecommendations([rb], createNeeds([{ position: 'RB', priority: 'critical' }]), 5,
-      { currentPick: 20, totalPicks: 150, totalTeams: 10 });
-    expect(rbIntentionalReaches[0]?.diagnostics?.marketReachCost).toBe(cost);
-  });
-
-  describe('byNeed', () => {
-    it('filters to critical and high priority positions', () => {
-      const players = [
-        createPlayer('p1', 'QB', 10),
-        createPlayer('p2', 'RB', 15),
-        createPlayer('p3', 'WR', 5),
-      ];
-      const needs = createNeeds([
-        { position: 'QB', priority: 'critical' },
-        { position: 'RB', priority: 'low' },
-        { position: 'WR', priority: 'filled' },
-      ]);
-
-      const { byNeed } = getRecommendations(players, needs);
-
-      expect(byNeed).toHaveLength(1);
-      expect(byNeed[0]?.position).toBe('QB');
-    });
-
-    it('falls back to medium priority when no critical/high needs', () => {
-      const players = [
-        createPlayer('p1', 'QB', 10),
-        createPlayer('p2', 'RB', 15),
-      ];
-      const needs = createNeeds([
-        { position: 'QB', priority: 'medium' },
-        { position: 'RB', priority: 'low' },
-      ]);
-
-      const { byNeed } = getRecommendations(players, needs);
-
-      expect(byNeed).toHaveLength(1);
-      expect(byNeed[0]?.position).toBe('QB');
-    });
-
-  });
-
   describe('edge cases', () => {
     it('handles empty players array', () => {
-      const needs = createNeeds([{ position: 'QB', priority: 'critical' }]);
-      const { draftNow, bestAvailable, byNeed } = getRecommendations([], needs);
+      const { draftNow, bestAvailable, rankedFit } = getRecommendations([]);
 
-      expect([draftNow, bestAvailable, byNeed]).toEqual([[], [], []]);
-    });
-
-    it('handles empty needs array', () => {
-      const players = [createPlayer('p1', 'QB', 10)];
-
-      const { bestAvailable, byNeed } = getRecommendations(players, []);
-
-      expect(bestAvailable).toHaveLength(1);
-      expect(byNeed).toHaveLength(0);
+      expect([draftNow, bestAvailable, rankedFit]).toEqual([[], [], []]);
     });
   });
 

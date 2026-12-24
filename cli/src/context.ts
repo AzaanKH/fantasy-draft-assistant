@@ -143,6 +143,6 @@ export function adviceBoard(context: SessionContext, data: DraftData) {
     rosterCounts: Object.fromEntries(POSITIONS.map(position => [position, context.roster[position].length])),
   };
   const hasDecision = currentPick <= context.totalPicks && selectionsRemaining > 0;
-  const recommendations = getRecommendations(hasDecision ? available : [], needs, Math.max(1, available.length), recommendationContext);
+  const recommendations = getRecommendations(hasDecision ? available : [], Math.max(1, available.length), recommendationContext);
   return { recommendations, needs, selectionsRemaining, hasDecision };
 }

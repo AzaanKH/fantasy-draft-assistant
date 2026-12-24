@@ -139,7 +139,7 @@ describe('roster-aware backtest helpers', () => {
     const roster = backtestInternals.createRoster();
     const backtestOrder = backtestInternals.rankEcr(rows, roster, rules, 10).map((row) => row.sleeper_player_id);
     const livePlayers = [...backtestInternals.buildBestPickBoard(rows).values()].reverse();
-    const live = getRecommendations(livePlayers, [], 10, {
+    const live = getRecommendations(livePlayers, 10, {
       currentPick: 1,
       totalPicks: 120,
       requirements: backtestInternals.pickEvRequirements(rules),

@@ -483,7 +483,7 @@ function chooseBestPick(
         }]
       : [];
   });
-  const result = getRecommendations(players, [], 1, {
+  const result = getRecommendations(players, 1, {
     currentPick,
     totalPicks,
     totalTeams,

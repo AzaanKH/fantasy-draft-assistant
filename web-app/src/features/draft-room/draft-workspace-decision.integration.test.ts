@@ -5,7 +5,6 @@ import * as React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Player } from '@fantasy-draft/shared/league';
-import type { PositionNeed } from '@fantasy-draft/shared/draft';
 import {
   calculateTeamNeeds,
   filterDrafted,
@@ -66,29 +65,6 @@ const PLAYERS: readonly Player[] = [
   player('next-wr', 'Next Receiver', 'WR', 3, 12),
 ];
 
-const NEEDS: readonly PositionNeed[] = [
-  {
-    position: 'RB',
-    priority: 'critical',
-    startersFilled: 0,
-    startersNeeded: 2,
-    flexSlotsFilled: 0,
-    flexSlotsNeeded: 2,
-    isFlexEligible: true,
-    scarcityScore: 9,
-  },
-  {
-    position: 'WR',
-    priority: 'low',
-    startersFilled: 2,
-    startersNeeded: 2,
-    flexSlotsFilled: 2,
-    flexSlotsNeeded: 2,
-    isFlexEligible: true,
-    scarcityScore: 2,
-  },
-];
-
 function calculateFromDraftState(players: readonly Player[] = PLAYERS) {
   const state = draftStore.getState();
   const rosterSize = (Object.values(deriveDraftState(state).myRoster) as string[][]).reduce(
@@ -100,7 +76,7 @@ function calculateFromDraftState(players: readonly Player[] = PLAYERS) {
     deriveDraftState(state).draftedPlayerIds,
     state.draftHistory
   );
-  const recommendations = getRecommendations(availablePlayers, NEEDS, 10, {
+  const recommendations = getRecommendations(availablePlayers, 10, {
     currentPick: deriveDraftState(state).currentPick,
     totalPicks: state.config.totalTeams * state.config.totalRounds,
     totalTeams: state.config.totalTeams,
