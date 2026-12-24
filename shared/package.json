@@ -42,9 +42,9 @@
   },
   "scripts": {
     "build": "tsc -b tsconfig.build.json --force",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit --incremental --tsBuildInfoFile node_modules/.cache/typecheck.tsbuildinfo",
     "lint": "node ../scripts/lint.mjs shared",
-    "test": "vitest run --config ../vitest.config.js --project shared",
+    "test": "vitest run --config ../vitest.config.js --project shared --project shared-process",
     "clean": "rm -rf dist"
   },
   "devDependencies": {

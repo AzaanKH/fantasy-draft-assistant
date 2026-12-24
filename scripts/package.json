@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "verify": "tsx --conditions=@fantasy-draft/source src/verify.ts",
     "dev": "tsx --conditions=@fantasy-draft/source src/dev.ts",
     "refresh:fantasypros-snapshot": "tsx --conditions=@fantasy-draft/source src/refresh-fantasypros-snapshot.ts",
     "refresh:contracts": "tsx --conditions=@fantasy-draft/source src/refresh-contracts.ts",
@@ -36,7 +37,7 @@
     "model:dataset": "tsx --conditions=@fantasy-draft/source src/build-prediction-dataset.ts",
     "model:snapshots": "tsx --conditions=@fantasy-draft/source src/build-historical-snapshots.ts",
     "test": "vitest run --config ../vitest.config.js --project scripts",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit --incremental --tsBuildInfoFile node_modules/.cache/typecheck.tsbuildinfo",
     "lint": "node ../scripts/lint.mjs scripts",
     "clean": "rm -rf dist",
     "browser:gate": "tsx --conditions=@fantasy-draft/source src/browser-gate.ts",

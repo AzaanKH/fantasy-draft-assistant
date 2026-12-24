@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite build --watch",
     "build": "vite build",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit --incremental --tsBuildInfoFile node_modules/.cache/typecheck.tsbuildinfo",
     "lint": "node ../scripts/lint.mjs extension",
     "test": "vitest run --config ../vitest.config.js --project extension",
     "test:watch": "vitest --config ../vitest.config.js --project extension",

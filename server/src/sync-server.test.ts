@@ -53,7 +53,14 @@ function shutdown(server: SyncServer): Promise<void> {
   return new Promise((resolve, reject) => { server.shutdown(error => { if (error) reject(error); else resolve(); }); });
 }
 
-afterEach(async () => { await Promise.all([...running].map(shutdown)); });
+afterEach(async () => {
+  await Promise.all([...running].map(server => {
+    const stopped = shutdown(server);
+    // The assertions are done, and fetch otherwise holds its idle sockets open for four more seconds.
+    server.closeAllConnections();
+    return stopped;
+  }));
+});
 
 function createMockFetchJson(): FixtureFetchJson {
   return async (url: string): Promise<unknown> => {

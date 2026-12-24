@@ -7,12 +7,12 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit --incremental --tsBuildInfoFile node_modules/.cache/typecheck.tsbuildinfo",
     "lint": "node ../scripts/lint.mjs web-app",
-    "test": "vitest run --config ../vitest.config.js --project web-app",
+    "test": "vitest run --config ../vitest.config.js --project web-app --project web-app-process",
     "rehearse:primary-league": "tsx --conditions=@fantasy-draft/source src/features/draft-room/run-primary-league-rehearsal.ts",
     "profile:recommendations": "tsx --conditions=@fantasy-draft/source src/lib/calculations/profile-recommendations.ts",
-    "test:watch": "vitest --config ../vitest.config.js --project web-app",
+    "test:watch": "vitest --config ../vitest.config.js --project web-app --project web-app-process",
     "clean": "rm -rf dist node_modules/.vite"
   },
   "dependencies": {
