@@ -108,6 +108,7 @@
       "cross-spawn@7": "^7.1.0",
       "ws@8": "^8.23.0",
       "semver@7": "^7.8.6",
+      "es-toolkit@1": "^1.53.1",
       "@swc/core": "1.16.2"
     },
     "auditConfig": {
