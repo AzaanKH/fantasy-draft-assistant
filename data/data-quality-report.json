@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-09-26T23:03:08.731Z",
+  "generatedAt": "2026-12-26T05:15:10.550Z",
   "season": 2026,
   "status": "warn",
   "summary": {
-    "passed": 50,
+    "passed": 52,
     "warnings": 2,
     "failures": 0
   },
@@ -49,6 +49,11 @@
       "message": "recommendation-policy.json is valid JSON."
     },
     {
+      "id": "json.recommendation-evaluation.json",
+      "status": "pass",
+      "message": "recommendation-evaluation.json is valid JSON."
+    },
+    {
       "id": "json.league-history/survival-model.json",
       "status": "pass",
       "message": "league-history/survival-model.json is valid JSON."
@@ -79,28 +84,28 @@
       "id": "fantasypros.rankings.count",
       "status": "pass",
       "message": "FantasyPros rankings meets the minimum usable count.",
-      "actual": 533,
+      "actual": 530,
       "expected": ">= 350"
     },
     {
       "id": "fantasypros.adp.count",
       "status": "pass",
       "message": "FantasyPros adp meets the minimum usable count.",
-      "actual": 583,
+      "actual": 590,
       "expected": ">= 300"
     },
     {
       "id": "fantasypros.projections.count",
       "status": "pass",
       "message": "FantasyPros projections meets the minimum usable count.",
-      "actual": 594,
+      "actual": 595,
       "expected": ">= 400"
     },
     {
       "id": "fantasypros.news.count",
       "status": "pass",
       "message": "FantasyPros news is present.",
-      "actual": 105,
+      "actual": 120,
       "expected": "> 0"
     },
     {
@@ -114,14 +119,14 @@
       "id": "fantasypros.projections.freshness",
       "status": "pass",
       "message": "FantasyPros projections are no more than 14 days old.",
-      "actual": 0,
+      "actual": 13.43,
       "expected": "<= 14 days"
     },
     {
       "id": "fantasypros.projections.component-stats",
       "status": "pass",
       "message": "FantasyPros projections retain component stats used by sportsbook markets.",
-      "actual": 0.8889,
+      "actual": 0.8857,
       "expected": ">= 0.8"
     },
     {
@@ -156,7 +161,7 @@
       "id": "sleeper.count",
       "status": "pass",
       "message": "Sleeper player map meets the minimum usable count.",
-      "actual": 900,
+      "actual": 928,
       "expected": ">= 800"
     },
     {
@@ -198,7 +203,7 @@
       "id": "historical-snapshots.seasons",
       "status": "pass",
       "message": "Historical draft-morning snapshots cover the stored league drafts.",
-      "actual": 4,
+      "actual": 5,
       "expected": ">= 4"
     },
     {
@@ -212,7 +217,7 @@
       "id": "predictions.count",
       "status": "pass",
       "message": "Prediction output meets the minimum usable count.",
-      "actual": 893,
+      "actual": 928,
       "expected": ">= 800"
     },
     {
@@ -240,7 +245,7 @@
       "id": "predictions.snap-ngs.coverage",
       "status": "pass",
       "message": "Snap-share and Next Gen Stats adjust a usable set of current predictions.",
-      "actual": 820,
+      "actual": 854,
       "expected": ">= 100"
     },
     {
@@ -250,13 +255,18 @@
     },
     {
       "id": "dependencies.predictions",
-      "status": "warn",
-      "message": "The prediction artifact (2026-09-05T15:17:24.662Z) is older than Trusted rankings (2026-09-26T23:03:05.137Z)."
+      "status": "pass",
+      "message": "Predictions are newer than all current input snapshots."
     },
     {
-      "id": "dependencies.recommendation-policy",
+      "id": "dependencies.recommendation-evaluation",
       "status": "pass",
-      "message": "Recommendation policy is newer than the prediction artifact."
+      "message": "Recommendation evaluation is newer than the prediction artifact."
+    },
+    {
+      "id": "dependencies.contract-evaluation",
+      "status": "warn",
+      "message": "Contract-year evaluation is newer than the upstream nflverse contracts release."
     },
     {
       "id": "recommendation-policy.decision",
@@ -264,9 +274,9 @@
       "message": "The 2026 recommendation policy keeps live ordering ECR-anchored."
     },
     {
-      "id": "recommendation-policy.promotion-gates",
+      "id": "recommendation-evaluation.promotion-gates",
       "status": "pass",
-      "message": "Recommendation policy records both sequential promotion gates and the combined decision."
+      "message": "Historical evaluation records both sequential promotion gates and the combined decision."
     },
     {
       "id": "recommendation-policy.shadow-logging",
@@ -281,12 +291,12 @@
     {
       "id": "recommendation-policy.architecture",
       "status": "pass",
-      "message": "Recommendation policy selects the ECR-anchored PickEV architecture."
+      "message": "Runtime policy matches the live Best Pick implementation."
     },
     {
-      "id": "recommendation-policy.pick-ev-override",
+      "id": "recommendation-evaluation.pick-ev-override",
       "status": "pass",
-      "message": "PickEV overrides are enabled only when the recorded hybrid gate passes."
+      "message": "Historical PickEV evaluation records its threshold and gate result."
     },
     {
       "id": "experimental.contract-signal",
@@ -297,14 +307,14 @@
       "id": "contracts.current-context",
       "status": "pass",
       "message": "Contract-year context is populated from nflverse.",
-      "actual": 262,
+      "actual": 341,
       "expected": ">= 50"
     },
     {
       "id": "contracts.source-freshness",
       "status": "pass",
       "message": "The upstream nflverse contracts release is no more than 30 days old.",
-      "actual": 21.49,
+      "actual": 0.93,
       "expected": "<= 30 days"
     },
     {
