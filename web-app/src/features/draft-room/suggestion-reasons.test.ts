@@ -122,15 +122,15 @@ describe('getPlainSuggestionSummary', () => {
 
   it('leads with the end of a tier and a position run, which set a card apart more than the value gap', () => {
     const lastInTier = { ...recommendation, diagnostics: { valueOverReplacement: 90, tier: 2, isLastInTier: true, tierDropoffPoints: 19.6 } as never };
-    expect(getPlainSuggestionSummary({ recommendation: lastInTier, gap: { vorDelta: -24, versus: 1 }, run: null })).toBe('Last RB in Tier 2 · 24 pts behind #1');
-    expect(getPlainSuggestionSummary({ recommendation, gap: { vorDelta: -3, versus: 1 }, run: { count: 4, window: 5 } })).toBe('RB run: 4 of last 5 picks · 3 pts behind #1');
+    expect(getPlainSuggestionSummary({ recommendation: lastInTier, gap: { vorDelta: -24, versus: 1 }, run: null })).toBe('Last RB in Tier 2. 24 pts behind #1');
+    expect(getPlainSuggestionSummary({ recommendation, gap: { vorDelta: -3, versus: 1 }, run: { count: 4, window: 5 } })).toBe('RB run: 4 of last 5 picks. 3 pts behind #1');
     expect(getPlainSuggestionSummary({ recommendation: lastInTier, gap: { vorDelta: -3, versus: 1 }, run: { count: 4, window: 5 } }))
-      .toBe('Last RB in Tier 2 · RB run: 4 of last 5 picks');
+      .toBe('Last RB in Tier 2. RB run: 4 of last 5 picks');
   });
 
   it('mentions a coming tier drop after the comparison', () => {
     const withDrop = { ...recommendation, decisionFactors: { tierSupply: { dropoffPoints: 12.4 } } as never };
-    expect(getPlainSuggestionSummary({ recommendation: withDrop, gap: { vorDelta: -5, versus: 1 }, run: null })).toBe('5 pts behind #1 · Next RB tier −12 pts');
+    expect(getPlainSuggestionSummary({ recommendation: withDrop, gap: { vorDelta: -5, versus: 1 }, run: null })).toBe('5 pts behind #1. Next RB tier −12 pts');
   });
 
   it('says nothing rather than a filler line when there is nothing to compare', () => {
@@ -151,7 +151,7 @@ describe('a pick worth about nothing over a fill-in starter', () => {
   it('says only that he is level with a fill-in starter when there is no other reason, keeping the other facts', () => {
     expect(getPlainSuggestionSummary({ recommendation: zero(), gap: null, run: null })).toBe('About even with a fill-in DEF');
     expect(getPlainSuggestionSummary({ recommendation: zero({ tierDropoffPoints: 20 }), gap: null, run: null }))
-      .toBe('About even with a fill-in DEF · Next DEF tier −20 pts');
+      .toBe('About even with a fill-in DEF. Next DEF tier −20 pts');
   });
   it('leaves a normal value alone', () => {
     expect(getPlainSuggestionSummary({ recommendation: zero({ valueOverReplacement: 40 }), gap: null, run: null })).toBeNull();
@@ -173,8 +173,8 @@ describe('separateSuggestionSummaries: every card states a fact the other three 
     return cards.map(({ playerId }) => summaries.get(playerId)?.text ?? null);
   };
   const uniqueFacts = (texts: readonly (string | null)[]) => texts.map((text, index) => {
-    const others = texts.flatMap((other, otherIndex) => otherIndex === index || !other ? [] : other.split(' · '));
-    return (text ?? '').split(' · ').some((part) => part !== '' && !others.includes(part));
+    const others = texts.flatMap((other, otherIndex) => otherIndex === index || !other ? [] : other.split('. '));
+    return (text ?? '').split('. ').some((part) => part !== '' && !others.includes(part));
   });
 
   it('four near-zero kickers with the same open slot, run and tier drop each get a line of their own', () => {
@@ -185,16 +185,16 @@ describe('separateSuggestionSummaries: every card states a fact the other three 
     // Two kickers share 138 projected points, so the expert rank tells them apart.
     expect(texts).toEqual([
       // Only #1 is compared with #2, so that comparison is already its own.
-      'Fills your open K starter spot · Even with #2',
-      'Fills your open K starter spot · Expert rank #171',
-      'Fills your open K starter spot · Expert rank #175',
-      'Fills your open K starter spot · Projects 131 pts',
+      'Fills your open K starter spot. Even with #2',
+      'Fills your open K starter spot. Expert rank #171',
+      'Fills your open K starter spot. Expert rank #175',
+      'Fills your open K starter spot. Projects 131 pts',
     ]);
   });
 
-  it('late kickers that all read "Even with #1 · Next K tier −11 pts" keep one shared fact and add their own', () => {
+  it('late kickers that all read "Even with #1. Next K tier −11 pts" keep one shared fact and add their own', () => {
     const texts = lines([kicker('a', 150, 150, { valueOverReplacement: 20 }), kicker('b', 141, 161, { valueOverReplacement: 20 }), kicker('c', 139, 166, { valueOverReplacement: 20 }), kicker('d', 137, 170, { valueOverReplacement: 20 })]);
-    expect(texts.slice(1)).toEqual(['Even with #1 · Projects 141 pts', 'Even with #1 · Projects 139 pts', 'Even with #1 · Projects 137 pts']);
+    expect(texts.slice(1)).toEqual(['Even with #1. Projects 141 pts', 'Even with #1. Projects 139 pts', 'Even with #1. Projects 137 pts']);
     expect(uniqueFacts(texts)).toEqual([true, true, true, true]);
   });
 

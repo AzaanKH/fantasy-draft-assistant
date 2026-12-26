@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { DraftIcon, DraftMark } from './DraftIcon';
+import { DraftMark } from './DraftIcon';
 import { ThemeMenu } from '@/features/theme/ThemeMenu';
 import type { AppRoute } from '@/lib/app-route';
 import { cn } from '@/lib/utils';
@@ -57,7 +57,7 @@ export function DraftHeader({
                   : 'text-muted-foreground hover:text-foreground'
               )}
             >
-              <DraftIcon name="draft" /> Draft workspace
+              Draft workspace
             </button>
             <button
               type="button"
@@ -70,12 +70,12 @@ export function DraftHeader({
                   : 'text-muted-foreground hover:text-foreground'
               )}
             >
-              <DraftIcon name="assistant" /> Assistant
+              Assistant
             </button>
           </nav>
         </div>
         <div className="draft-header-context" data-route={route}>
-          <DraftSessionStatus keeperStatus={keeperStatus} onManageLeagueSettings={onManageLeagueSettings} compact={route === 'draft'} />
+          <DraftSessionStatus keeperStatus={keeperStatus} onManageLeagueSettings={onManageLeagueSettings} />
           {route === 'draft' ? <DraftTurnBanner /> : null}
           {secondaryControls ? <div className="draft-header-mobile-controls">{secondaryControls}</div> : null}
         </div>

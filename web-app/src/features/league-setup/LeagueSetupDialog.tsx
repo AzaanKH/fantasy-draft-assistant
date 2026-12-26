@@ -70,7 +70,7 @@ export function LeagueSetupDialog({ open, onOpenChange, onConnectPrimary }: {
       }}>
         <DialogHeader>
           <DialogTitle>League setup</DialogTitle>
-          <DialogDescription>{IS_DEMO ? 'Choose the teams, rounds, and scoring for this mock draft.' : 'Choose the rules for this draft. Quick mocks work without a Primary League connection.'}</DialogDescription>
+          <DialogDescription className="sr-only">Choose draft rules and scoring.</DialogDescription>
         </DialogHeader>
         {IS_DEMO ? null : <div className="grid grid-cols-2 gap-3" role="group" aria-label="League setup path">
           {(['quick-mock', 'primary-league'] as const).map((value) => <Button key={value} variant={profile === value ? 'secondary' : 'outline'} aria-pressed={profile === value} onClick={() => { setProfile(value); }}>
@@ -78,10 +78,6 @@ export function LeagueSetupDialog({ open, onOpenChange, onConnectPrimary }: {
           </Button>)}
         </div>}
         {profile === 'quick-mock' ? <section className="space-y-4" aria-label="Quick mock settings">
-          <div>
-            <h3 className="text-sm font-semibold">Start with standard rules</h3>
-            <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{IS_DEMO ? 'No keepers or TE premium.' : 'No keepers or TE premium. Your Primary League configuration stays separate.'}</p>
-          </div>
           <div className="grid grid-cols-2 gap-4">
             <label className="space-y-2 text-sm">Teams<Input type="number" min={2} max={20} value={connection ? config.totalTeams : preferences.totalTeams} disabled={!!connection} onChange={(event) => { setPreferences({ ...preferences, totalTeams: Number(event.target.value) }); }} /></label>
             <label className="space-y-2 text-sm">Rounds<Input type="number" min={10} max={30} value={rounds} disabled={!!connection} onChange={(event) => { setPreferences({ ...preferences, totalRounds: Number(event.target.value) }); }} /></label>
@@ -89,13 +85,12 @@ export function LeagueSetupDialog({ open, onOpenChange, onConnectPrimary }: {
             <div><label htmlFor="mock-passing" className="mb-2 block text-sm">Passing touchdown</label><Select id="mock-passing" className="w-full" value={String(preferences.passingTouchdown)} onValueChange={(value) => { setPreferences({ ...preferences, passingTouchdown: Number(value) as 4 | 6 }); }} options={[{ value: '4', label: '4 points' }, { value: '6', label: '6 points' }]} /></div>
             <div><label htmlFor="mock-carry" className="mb-2 block text-sm">Points per carry</label><Select id="mock-carry" className="w-full" value={String(preferences.rushAttempt ?? 0)} onValueChange={(value) => { setPreferences({ ...preferences, rushAttempt: Number(value) as RushAttemptPoints }); }} options={RUSH_ATTEMPT_OPTIONS} /></div>
           </div>
-          {connection ? <p className="text-xs text-muted-foreground">Sleeper supplies teams, rounds, picks, and draft order. Change the draft size in Sleeper.</p> : null}
-          <p className="rounded-md bg-muted p-3 text-sm leading-relaxed">1 QB · 2 RB · 2 WR · 1 TE · 1 FLEX · 1 K · 1 DEF<br />{String(Math.max(1, rounds - 9))} bench spots · No keepers</p>
+          {connection ? <p className="text-xs text-muted-foreground">Change the draft size in Sleeper.</p> : null}
+          <p className="rounded-md bg-muted p-3 text-sm leading-relaxed">1 QB, 2 RB, 2 WR, 1 TE, 1 flex, 1 K, 1 defense<br />{String(Math.max(1, rounds - 9))} bench spots. No keepers.</p>
           <Button variant="ghost" size="sm" onClick={() => { setPreferences(DEFAULT_QUICK_MOCK); }}>Restore defaults</Button>
         </section> : <section className="space-y-4" aria-label="Primary League setup">
-          <h3 className="text-sm font-semibold">Review your Primary League rules</h3>
-          <p className="rounded-md bg-muted p-3 text-sm leading-6">10 teams · 14 rounds · Snake<br />Full PPR · +0.5 TE premium · +0.2 per rush · 4-point passing touchdowns<br />1 QB · 2 RB · 2 WR · 1 TE · 2 FLEX · 1 K · 5 bench<br />Confirmed Primary League keepers</p>
-          <p className="text-sm leading-relaxed text-muted-foreground">For practice, use these rules with the Primary League keeper list. For your real draft, connect Sleeper to verify its scoring and roster settings.</p>
+          <p className="rounded-md bg-muted p-3 text-sm leading-6">10 teams, 14 rounds, snake draft<br />Full PPR, +0.5 per TE reception, +0.2 per rush, 4 points per passing touchdown<br />1 QB, 2 RB, 2 WR, 1 TE, 2 flex, 1 K, 5 bench<br />Confirmed Primary League keepers</p>
+          <p className="text-sm leading-relaxed text-muted-foreground">Connect Sleeper to verify the rules for your live draft.</p>
           <Button variant="outline" className="w-full" disabled={localDraftInProgress} onClick={() => {
             save('primary-league', savedQuickMock);
             sendWorkspaceCommand(workspace, 'connection.setPrimaryLeagueSettings', false);

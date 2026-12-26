@@ -209,7 +209,7 @@ export function getAlertSignals({
     player.byeWeek > 0 &&
     rostered.byeWeek === player.byeWeek
   );
-  if (sameBye) signals.push(`Bye ${String(player.byeWeek)} · same as ${sameBye.name}`);
+  if (sameBye) signals.push(`Bye ${String(player.byeWeek)} matches ${sameBye.name}`);
 
   const adp = player.consensusAdp;
   if (typeof adp === 'number' && adp > 0) {
@@ -218,7 +218,7 @@ export function getAlertSignals({
   }
 
   const run = getPositionRun(player.position, recentPicks);
-  if (run) signals.push(`${player.position} run · ${String(run.count)} of last ${String(run.window)} picks`);
+  if (run) signals.push(`${player.position} run, ${String(run.count)} of last ${String(run.window)} picks`);
   return signals;
 }
 
@@ -257,17 +257,17 @@ export function getSyncStatus({
   readonly totalTeams: number;
   readonly draftType: DraftType;
 }): { readonly tone: SyncTone; readonly label: string } {
-  if (mode === 'mock') return { tone: 'local', label: 'Local mock · no provider sync' };
-  if (mode === 'preview') return { tone: 'local', label: 'Preview · no draft connected' };
+  if (mode === 'mock') return { tone: 'local', label: 'Mock draft' };
+  if (mode === 'preview') return { tone: 'local', label: 'Preview' };
   const name = getProviderName(provider);
-  if (mode === 'manual-continuity') return { tone: 'lost', label: `${name} sync unavailable · picks are provisional` };
+  if (mode === 'manual-continuity') return { tone: 'lost', label: `${name} sync unavailable. Picks are provisional` };
   const age = formatDraftSyncAge(lastSyncAgeMs);
   const lastPick = lastConfirmedPickNumber > 0
-    ? ` · last pick ${createSlotSequence({ type: draftType, teams: totalTeams, rounds: Math.ceil(lastConfirmedPickNumber / totalTeams) }).label(lastConfirmedPickNumber)}`
+    ? `, last pick ${createSlotSequence({ type: draftType, teams: totalTeams, rounds: Math.ceil(lastConfirmedPickNumber / totalTeams) }).label(lastConfirmedPickNumber)}`
     : '';
   if (synchronizationState === 'reconciling') return { tone: 'pending', label: `Syncing latest ${name} picks` };
-  if (synchronizationState === 'delayed') return { tone: 'warn', label: `${name} delayed · last sync ${age}` };
+  if (synchronizationState === 'delayed') return { tone: 'warn', label: `${name} delayed. Last sync ${age}` };
   if (synchronizationState === 'disconnected') return { tone: 'lost', label: `${name} disconnected` };
   if (synchronizationState === 'complete') return { tone: 'ok', label: `${name} draft complete` };
-  return { tone: 'ok', label: `Synced with ${name}${lastPick} · ${age}` };
+  return { tone: 'ok', label: `Synced with ${name}${lastPick ? `${lastPick},` : ''} ${age}` };
 }

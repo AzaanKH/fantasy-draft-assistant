@@ -1121,10 +1121,10 @@ export async function checkCompareLabelsFit(browser: Browser): Promise<void> {
           lineHeights: [...new Set([...element.querySelectorAll('tbody th')].map((cell) => getComputedStyle(cell).lineHeight))],
         };
       });
-      const expected = COMPARE_DEFAULT_PHONE.tableHeight[view][data];
+      const expected: readonly number[] = COMPARE_DEFAULT_PHONE.tableHeights[view][data];
       if (geometry.lineHeights.some((lineHeight) => lineHeight !== COMPARE_DEFAULT_PHONE.labelLineHeight)) failures.push(`${label}: row labels' line-height ${geometry.lineHeights.join('/')}, main's is ${COMPARE_DEFAULT_PHONE.labelLineHeight}`);
-      if (Math.abs(geometry.height - expected) > 0.5) failures.push(`${label}: the table is ${String(geometry.height)}px tall, main's is ${String(expected)}px`);
-      console.log(`  ${label}: table ${String(geometry.height)}px (main ${String(expected)}px), labels' line-height ${geometry.lineHeights.join('/')}`);
+      if (!expected.some((height) => Math.abs(geometry.height - height) <= 0.5)) failures.push(`${label}: the table is ${String(geometry.height)}px tall, main's is ${expected.join(' or ')}px`);
+      console.log(`  ${label}: table ${String(geometry.height)}px (main ${expected.join(' or ')}px), labels' line-height ${geometry.lineHeights.join('/')}`);
     }
     for (const width of COMPARE_LABEL_WIDTHS) for (const view of ['suggestions', 'drawer'] as const) for (const data of LARGE_TEXT_DATASETS) {
       const label = `Compare labels @ ${String(width)}px, ${LARGE_TEXT_ROOT} text, ${view === 'drawer' ? 'tier drawer' : 'analysis'}, ${data} data`;

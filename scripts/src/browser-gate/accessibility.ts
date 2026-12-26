@@ -45,6 +45,8 @@ export async function checkAssistantAxe(browser: Browser, theme: GateTheme, view
     await page.locator('.rec-tier-row:not([data-drafted="true"]) .rec-tier-identity').first().click();
     await page.locator('.rec-tiers-analysis').waitFor();
     await waitForAnimations(page);
+    // Selecting a row scrolls the page. axe scans all of it from any offset, but measures a button half under the sticky header as too small.
+    await page.evaluate(() => { window.scrollTo(0, 0); });
     const tiers = await blockingViolations(page);
     const failures = [...suggestions.blocking.map((line) => `Suggestions: ${line}`), ...tiers.blocking.map((line) => `Tiers: ${line}`)];
     assert(failures.length === 0, `${label}: serious or critical violations: ${failures.join('; ')}`);

@@ -156,7 +156,7 @@ describe('AssistantPage after the draft', () => {
     expect(panel.textContent).toMatch(/starters: /);
     expect(panel.textContent).toMatch(/Best other team: Team \d+, [\d,]+ points\./);
     // Every team's points are in the expansion, since the bars are hover-only decoration.
-    expect(panel.textContent).toMatch(/Every team: ((You|Team \d+) [\d,]+( · )?){10}$/);
+    expect(panel.textContent).toMatch(/Every team: ((You|Team \d+) [\d,]+(, )?){10}$/);
     const bars = toggle.querySelectorAll('.review-bars [data-tip]');
     expect(bars.length).toBe(10);
     expect(bars[0]?.getAttribute('data-tip')).toMatch(/^(You|Team \d+): [\d,]+ points$/);

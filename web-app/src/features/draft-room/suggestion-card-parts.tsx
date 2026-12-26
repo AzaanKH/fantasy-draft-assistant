@@ -31,7 +31,7 @@ export const HEADSHOT = 'size-14 rounded-lg border border-border/70';
 export const ROW_HEADSHOT = 'suggestion-headshot rounded-md border border-border/70';
 export const NAME = 'mt-1 truncate text-sm font-bold';
 export const FACTS = 'mt-3 flex flex-wrap gap-1.5 text-2xs tabular-nums';
-export const FACT = 'rounded-md bg-muted/55 px-2 py-1 font-mono';
+export const FACT = 'rounded-md bg-muted/55 px-2 py-1 tabular-nums';
 export const ACTIONS = 'mt-auto flex gap-2 pt-3';
 
 export interface SuggestionCardProps {
@@ -126,7 +126,7 @@ export function CardFlagChip({ flag, player }: { readonly flag: CardFlag | null;
   return <ReasonChips chips={[flag.chip]} />;
 }
 
-/** "WR3 · DAL · Bye 7 · ADP 14": the card's facts as one quiet line beside the name, the position in its color. */
+/** "WR3 DAL Bye 7 ADP 14": the card's facts as one quiet line beside the name, the position in its color. */
 export function SuggestionMeta({ recommendation, player }: Pick<SuggestionCardProps, 'recommendation' | 'player'>): React.ReactElement {
   const rest = [
     player?.team,
@@ -136,7 +136,7 @@ export function SuggestionMeta({ recommendation, player }: Pick<SuggestionCardPr
   return (
     <span className="suggestion-meta">
       <PositionLabel position={recommendation.position} label={player ? formatPositionRank(player) : recommendation.position} />
-      {rest.length > 0 ? ` · ${rest.join(' · ')}` : null}
+      {rest.map((fact) => <span key={fact} className="ml-1"> {fact}</span>)}
     </span>
   );
 }
@@ -191,7 +191,7 @@ export function PlayerStatusFacts({ player, className }: { readonly player: Play
   return (
     <span className={cn('player-status-facts', className)}>
       <InjuryTag status={player.newsStatus} />
-      <RiskChip player={player} />
+      <RiskChip player={player} minimum="elevated" />
       <span>ADP {formatAdp(getPlayerAdp(player))}</span>
       <span>Bye {formatBye(player.byeWeek)}</span>
     </span>
@@ -256,7 +256,7 @@ export function SuggestionFacts({ diagnostics }: { readonly diagnostics: Recomme
     <dl className={FACTS}>
       <div className={FACT}>
         <dt className="sr-only">Tier</dt>
-        <dd>Tier {String(diagnostics?.tier ?? '—')} · {String(diagnostics?.tierRemaining ?? '—')} left</dd>
+        <dd>Tier {String(diagnostics?.tier ?? '—')}, {String(diagnostics?.tierRemaining ?? '—')} left</dd>
       </div>
     </dl>
   );
@@ -268,18 +268,14 @@ export function hasPrimaryAction({ action, player, positionFull }: Pick<Suggesti
 }
 
 /** Draft on your turn in a mock, Record pick during Manual Continuity, or a disabled Draft at the position limit. */
-export function SuggestionPrimaryAction({ recommendation, player, action, positionFull, pickInFlight, draftStatus, onDraft, onRecord, quiet = false }: Pick<
+export function SuggestionPrimaryAction({ recommendation, player, action, positionFull, pickInFlight, draftStatus, onDraft, onRecord }: Pick<
   SuggestionCardProps, 'recommendation' | 'player' | 'action' | 'positionFull' | 'pickInFlight' | 'draftStatus' | 'onDraft' | 'onRecord'
-> & {
-  /** Outlined, on the Assistant's rows: the call above holds the page's one filled action. */
-  readonly quiet?: boolean;
-}): React.ReactElement | null {
+>): React.ReactElement | null {
   const name = recommendation.playerName;
-  const resting = quiet ? 'outline' : 'default';
   if (action === 'draft' && player) {
     const state = draftStatus?.state;
     return (
-      <Button size="sm" className="flex-1 pointer-coarse:h-11" variant={state === 'failed' ? 'destructive' : resting}
+      <Button size="sm" className="flex-1 pointer-coarse:h-11" variant={state === 'failed' ? 'destructive' : 'outline'}
         disabled={state === 'pending' || pickInFlight} aria-busy={state === 'pending' || undefined}
         aria-describedby={state === 'failed' ? getSuggestionIds(recommendation.playerId).error : undefined}
         aria-label={state === 'failed' ? `Retry drafting ${name}` : `Draft ${name}`}
@@ -290,32 +286,30 @@ export function SuggestionPrimaryAction({ recommendation, player, action, positi
   }
   if (action === 'record') {
     return (
-      <Button size="sm" className="flex-1 pointer-coarse:h-11" variant={resting} disabled={pickInFlight} aria-label={`Record ${name} as a provisional pick`} onClick={() => { onRecord(recommendation.playerId); }}>
+      <Button size="sm" className="flex-1 pointer-coarse:h-11" variant="outline" disabled={pickInFlight} aria-label={`Record ${name} as a provisional pick`} onClick={() => { onRecord(recommendation.playerId); }}>
         Record pick
       </Button>
     );
   }
   if (positionFull) {
-    return <Button size="sm" className="flex-1 pointer-coarse:h-11" variant={resting} disabled title={`${recommendation.position} limit reached`} aria-label={`Draft ${name}`}>Draft</Button>;
+    return <Button size="sm" className="flex-1 pointer-coarse:h-11" variant="outline" disabled title={`${recommendation.position} limit reached`} aria-label={`Draft ${name}`}>Draft</Button>;
   }
   return null;
 }
 
 /** Queue toggle: the primary action when the card has no Draft or Record; otherwise secondary (an icon, on a row). */
-export function SuggestionQueueButton({ playerId, name, isQueued, primary, compact, quiet = false, onToggleQueue }: {
+export function SuggestionQueueButton({ playerId, name, isQueued, primary, compact, onToggleQueue }: {
   readonly playerId: string;
   readonly name: string;
   readonly isQueued: boolean;
   readonly primary: boolean;
   /** The Assistant row shows the secondary Queue as an icon button. */
   readonly compact: boolean;
-  /** Outlined even as the card's primary action: the Assistant's call holds the page's one filled button. */
-  readonly quiet?: boolean;
   readonly onToggleQueue: (playerId: string) => void;
 }): React.ReactElement {
   const iconOnly = compact && !primary;
   return (
-    <Button variant={isQueued ? 'secondary' : primary && !quiet ? 'default' : 'outline'} size={iconOnly ? 'icon-sm' : 'sm'} className={cn(primary && 'flex-1', !iconOnly && 'pointer-coarse:h-11')}
+    <Button variant={isQueued ? 'secondary' : 'outline'} size={iconOnly ? 'icon-sm' : 'sm'} className={cn(primary && 'flex-1', !iconOnly && 'pointer-coarse:h-11')}
       aria-pressed={isQueued}
       aria-label={isQueued ? `Remove ${name} from queue` : `Add ${name} to queue`}
       title={iconOnly ? (isQueued ? 'Remove from queue' : 'Add to queue') : undefined}

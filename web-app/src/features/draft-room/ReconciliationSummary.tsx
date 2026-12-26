@@ -22,8 +22,8 @@ function PickLocation({
   readonly draftType: DraftType;
 }): React.ReactElement {
   return (
-    <span className="font-mono tabular-nums">
-      {createSlotSequence({ type: draftType, teams: totalTeams, rounds: Math.ceil(pickNumber / totalTeams) }).label(pickNumber)} · #{String(pickNumber)}
+    <span className="tabular-nums">
+      {createSlotSequence({ type: draftType, teams: totalTeams, rounds: Math.ceil(pickNumber / totalTeams) }).label(pickNumber)} (#{String(pickNumber)})
     </span>
   );
 }
@@ -91,7 +91,7 @@ export function ReconciliationSummary({
             <div className="mt-3">
               <h3 className="flex items-center gap-1.5 text-xs font-bold text-success">
                 <BadgeCheck className="size-3.5" aria-hidden="true" />
-                Confirmed · {String(summary.confirmations.length)}
+                Confirmed: {String(summary.confirmations.length)}
               </h3>
               <ul className="mt-1 space-y-1" aria-label="Confirmed Provisional Picks">
                 {summary.confirmations.map((confirmation) => (
@@ -101,13 +101,13 @@ export function ReconciliationSummary({
                   >
                     <span className="font-semibold">{confirmation.playerName}</span>
                     <span className="text-muted-foreground">
-                      {' '}· {confirmation.position} · Pick{' '}
+                      {', '}{confirmation.position}, Pick{' '}
                       <PickLocation
                         pickNumber={confirmation.pickNumber}
                         totalTeams={totalTeams}
                         draftType={draftType}
                       />
-                      {' '}· {confirmation.teamName}
+                      {', '}{confirmation.teamName}
                     </span>
                   </li>
                 ))}
@@ -119,7 +119,7 @@ export function ReconciliationSummary({
             <div className="mt-3">
               <h3 className="flex items-center gap-1.5 text-xs font-bold text-warning">
                 <RefreshCw className="size-3.5" aria-hidden="true" />
-                Corrected · {String(summary.corrections.length)}
+                Corrected: {String(summary.corrections.length)}
               </h3>
               <ul className="mt-1 space-y-1" aria-label="Corrected draft picks">
                 {summary.corrections.map((correction) => (
@@ -133,7 +133,7 @@ export function ReconciliationSummary({
                       totalTeams={totalTeams}
                       draftType={draftType}
                     />
-                    <span className="text-muted-foreground"> · </span>
+                    <span className="text-muted-foreground">: </span>
                     <span className="font-semibold">
                       {correction.previous.playerName}
                     </span>
@@ -142,7 +142,7 @@ export function ReconciliationSummary({
                       {correction.provider.playerName}
                     </span>
                     <span className="text-muted-foreground">
-                      {' '}· {correction.provider.position} · {correction.provider.teamName}
+                      {', '}{correction.provider.position}, {correction.provider.teamName}
                     </span>
                   </li>
                 ))}
@@ -154,7 +154,7 @@ export function ReconciliationSummary({
             <div className="mt-3">
               <h3 className="flex items-center gap-1.5 text-xs font-bold text-warning">
                 <Trash className="size-3.5" aria-hidden="true" />
-                Removed · {String(summary.removals.length)}
+                Removed: {String(summary.removals.length)}
               </h3>
               <ul className="mt-1 space-y-1" aria-label="Removed draft picks">
                 {summary.removals.map((removal) => {
@@ -170,13 +170,13 @@ export function ReconciliationSummary({
                     >
                       <span className="font-semibold">{removal.playerName}</span>
                       <span className="text-muted-foreground">
-                        {' '}· Pick{' '}
+                        {', '}Pick{' '}
                         <PickLocation
                           pickNumber={removal.pickNumber}
                           totalTeams={totalTeams}
                           draftType={draftType}
                         />
-                        {' '}· {sourceLabel} not in the provider's picks
+                        {': '}{sourceLabel} not in the provider's picks
                       </span>
                     </li>
                   );
@@ -189,7 +189,7 @@ export function ReconciliationSummary({
             <div className="mt-3">
               <h3 className="flex items-center gap-1.5 text-xs font-bold text-red-800 dark:text-red-300">
                 <CircleExclamationPoint className="size-3.5" aria-hidden="true" />
-                Unresolved identities · {String(summary.unresolvedIdentities.length)}
+                Unresolved identities: {String(summary.unresolvedIdentities.length)}
               </h3>
               <ul className="mt-1 space-y-1" aria-label="Unresolved provider identities">
                 {summary.unresolvedIdentities.map((pick) => (
@@ -199,13 +199,13 @@ export function ReconciliationSummary({
                   >
                     <span className="font-semibold">{pick.playerName}</span>
                     <span className="text-muted-foreground">
-                      {' '}· Pick{' '}
+                      {', '}Pick{' '}
                       <PickLocation
                         pickNumber={pick.pickNumber}
                         totalTeams={totalTeams}
                         draftType={draftType}
                       />
-                      {pick.nflTeam ? ` · ${pick.nflTeam}` : ''} · Provider ID{' '}
+                      {pick.nflTeam ? `, ${pick.nflTeam}` : ''}, Provider ID{' '}
                       <span className="font-mono">{pick.playerId}</span>
                     </span>
                   </li>

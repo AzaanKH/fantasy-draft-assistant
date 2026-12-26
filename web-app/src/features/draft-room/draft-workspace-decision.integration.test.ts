@@ -368,9 +368,9 @@ describe('Draft Workspace decision integration', () => {
       })
     );
     expect(summaryMarkup).toContain('Synced picks checked');
-    expect(summaryMarkup).toContain('Confirmed · 1');
+    expect(summaryMarkup).toContain('Confirmed: 1');
     expect(summaryMarkup).toContain('ECR Leader');
-    expect(summaryMarkup).toContain('1.05 · #5');
+    expect(summaryMarkup).toContain('1.05 (#5)');
     expect(summaryMarkup).toContain('My Team');
 
     const historyAfterConfirmation = reconciled.draftHistory;
@@ -521,10 +521,10 @@ describe('Draft Workspace decision integration', () => {
         onDismiss: () => undefined,
       })
     );
-    expect(summaryMarkup).toContain('Confirmed · 1');
-    expect(summaryMarkup).toContain('Corrected · 2');
-    expect(summaryMarkup).toContain('Removed · 1');
-    expect(summaryMarkup).toContain('Unresolved identities · 1');
+    expect(summaryMarkup).toContain('Confirmed: 1');
+    expect(summaryMarkup).toContain('Corrected: 2');
+    expect(summaryMarkup).toContain('Removed: 1');
+    expect(summaryMarkup).toContain('Unresolved identities: 1');
     expect(summaryMarkup).toContain('Provider ID');
     expect(summaryMarkup).toContain('unmapped-player-7');
 

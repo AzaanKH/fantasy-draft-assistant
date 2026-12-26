@@ -1,3 +1,4 @@
+import { useViewParam } from '@/lib/use-view-param';
 import { POSITIONS, type Position } from '@fantasy-draft/shared/league';
 import * as React from 'react';
 import { Scale } from 'lucide-react';
@@ -17,13 +18,28 @@ export type PositionFilter = 'ALL' | Position;
 
 const POSITION_FILTERS: readonly PositionFilter[] = ['ALL', ...POSITIONS];
 
+export const panelTitle: Record<SidePanelView, string> = {
+  draft: 'Fantasy Draft', compare: 'Compare players', assistant: 'Assistant', roster: 'My roster',
+};
+
+export function usePanelFilters(): {
+  view: SidePanelView;
+  setView: (view: SidePanelView) => void;
+  positionFilter: PositionFilter;
+  setPositionFilter: (position: PositionFilter) => void;
+} {
+  const [view, setView] = useViewParam<SidePanelView>('panel', 'draft', ['draft', 'compare', 'assistant', 'roster']);
+  const [positionFilter, setPositionFilter] = useViewParam<PositionFilter>('panelPosition', 'ALL', POSITION_FILTERS);
+  return { view, setView, positionFilter, setPositionFilter };
+}
+
 /** Card geometry shared by loaded and loading panels. */
-export const PANEL_CARD = 'rounded-xl border border-border/80 bg-card p-3 shadow-sm';
-export const HERO_CARD = 'rounded-xl border border-border/80 bg-card p-4 shadow-sm';
-export const PANEL_LABEL = 'px-1 text-2xs font-bold uppercase tracking-[0.12em] text-muted-foreground';
+export const PANEL_CARD = 'rounded-xl bg-card p-3';
+export const HERO_CARD = 'rounded-xl bg-card p-4';
+export const PANEL_LABEL = 'px-1 text-sm font-semibold';
 /** Provider and current pick share the first row; turn status gets its own full-width row so it never clips. */
-export const STATUS_CARD = 'grid grid-cols-[minmax(0,1fr)_auto] items-center overflow-hidden rounded-xl border border-border/80 bg-card text-2xs shadow-xs';
-export const STATUS_TURN_ROW = 'col-span-2 flex min-w-0 border-t border-border/70 p-1.5';
+export const STATUS_CARD = 'grid grid-cols-[minmax(0,1fr)_auto] items-center overflow-hidden rounded-xl bg-card text-2xs';
+export const STATUS_TURN_ROW = 'col-span-2 flex min-w-0 p-1.5';
 
 export function SidePanelFrame({
   header,
@@ -77,7 +93,7 @@ export function PositionFilters({
 }): React.ReactElement {
   return (
     <div
-      className="grid grid-cols-7 overflow-hidden rounded-xl border border-border/80 bg-card shadow-xs"
+      className="grid grid-cols-7 overflow-hidden rounded-xl bg-card"
       role="group"
       aria-label="Filter recommendations by position"
     >
@@ -89,13 +105,13 @@ export function PositionFilters({
           disabled={!onChange}
           onClick={() => { onChange?.(position); }}
           className={cn(
-            'h-11 border-r border-border/70 text-2xs font-bold transition-colors last:border-r-0 focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+            'h-10 text-xs font-semibold transition-colors focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
             position === value
-              ? 'bg-primary text-primary-foreground'
+              ? 'bg-primary/10 text-primary'
               : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground'
           )}
         >
-          {position}
+          {position === 'ALL' ? 'All' : position}
         </button>
       ))}
     </div>
@@ -143,24 +159,26 @@ export function SidePanelNavigation({
 }
 
 /**
- * "Open local workspace" as the status card's own footer row: a secondary action inside the card, so it never
+ * "Open draft workspace" as the status card's own footer row: a secondary action inside the card, so it never
  * floats above the header. The loading and loaded cards share it, so it is reachable before data arrives.
  */
 export function StatusCardAction({ onOpenWorkspace }: { readonly onOpenWorkspace?: (() => void) | undefined }): React.ReactElement | null {
   if (!onOpenWorkspace) return null;
   return (
     <div className={cn(STATUS_TURN_ROW, 'justify-end')}>
-      <Button size="sm" variant="ghost" onClick={onOpenWorkspace}>Open local workspace</Button>
+      <Button size="sm" variant="ghost" onClick={onOpenWorkspace}>Open draft workspace</Button>
     </div>
   );
 }
 
-/** Loading state for the side panel's Draft view: the real frame, header, filters and navigation, with placeholders for data. */
+/** Loading state for the selected side panel view: the real frame, header, filters and navigation, with placeholders for data. */
 export function SidePanelSkeleton({ onOpenWorkspace }: { readonly onOpenWorkspace?: (() => void) | undefined } = {}): React.ReactElement {
+  const { view, positionFilter } = usePanelFilters();
+  const comparing = view === 'compare' || view === 'draft';
   return (
     <SidePanelFrame
-      header={<SidePanelHeader title="Fantasy Draft" />}
-      navigation={<SidePanelNavigation view="draft" />}
+      header={<SidePanelHeader title={panelTitle[view]} />}
+      navigation={<SidePanelNavigation view={view} />}
     >
       <LoadingStatus label="Loading draft recommendations" />
       <div className={STATUS_CARD}>
@@ -168,17 +186,12 @@ export function SidePanelSkeleton({ onOpenWorkspace }: { readonly onOpenWorkspac
           <span><SkeletonText className="w-20" /></span>
           <span className="text-2xs"><SkeletonText className="w-16" /></span>
         </div>
-        <div className="flex h-14 items-center justify-center border-l border-border/70 px-4" aria-hidden="true"><SkeletonText className="w-8" /></div>
-        <div className={STATUS_TURN_ROW} aria-hidden="true"><SkeletonBlock className="h-10 w-full" /></div>
+        <div className="flex h-14 items-center justify-center px-4" aria-hidden="true"><SkeletonText className="w-8" /></div>
         <StatusCardAction onOpenWorkspace={onOpenWorkspace} />
       </div>
-      <PositionFilters value="ALL" />
+      {comparing ? <PositionFilters value={positionFilter} /> : null}
       <section className={HERO_CARD} aria-hidden="true">
-        <div className="flex items-center justify-between gap-2">
-          <div className="text-2xs font-bold uppercase tracking-[0.12em] text-muted-foreground">Your best pick</div>
-          <SkeletonBlock className="h-[18px] w-16" />
-        </div>
-        <div className="mt-2 flex items-center gap-2.5">
+        <div className="flex items-center gap-2.5">
           <SkeletonBlock className="size-11 rounded-lg" />
           <div className="min-w-0 flex-1">
             <div className="text-base leading-6"><SkeletonText className="w-40" /></div>
@@ -187,18 +200,15 @@ export function SidePanelSkeleton({ onOpenWorkspace }: { readonly onOpenWorkspac
         </div>
         <div className="mt-2 text-xs"><SkeletonText className="w-56" /></div>
         <p className="mt-2 text-xs leading-5"><SkeletonText className="w-full" /></p>
-        <div className="mt-2.5 grid grid-cols-2 gap-2">
-          <SkeletonBlock className="h-8" />
-          <SkeletonBlock className="h-8" />
-        </div>
+        <SkeletonBlock className="mt-2.5 h-8 w-full" />
       </section>
-      <section className={PANEL_CARD} aria-hidden="true">
-        <div className={PANEL_LABEL}>Compare available</div>
+      {comparing ? <section className={PANEL_CARD} aria-hidden="true">
+        <div className={PANEL_LABEL}>Select two players</div>
         <div className="mt-1.5 space-y-1.5 pt-[26px]">
           {Array.from({ length: 3 }, (_, index) => <SkeletonBlock key={index} className="h-[54px] rounded-lg" />)}
         </div>
-        <SkeletonBlock className="mt-3 h-9" />
-      </section>
+        {view === 'draft' ? <SkeletonBlock className="mt-3 h-9" /> : null}
+      </section> : null}
     </SidePanelFrame>
   );
 }

@@ -1,11 +1,15 @@
-:root { font-family: system-ui, sans-serif; color-scheme: light dark; }
+:root { font-family: var(--font-sans); color: var(--color-foreground); background: var(--color-background); color-scheme: light dark; }
 body { margin: 0; padding: 32px 20px; }
 main { max-width: 480px; margin: auto; }
 h1 { font-size: 1.5rem; }
 p { line-height: 1.6; }
 form { display: grid; gap: 12px; margin-top: 24px; }
 input, button { font: inherit; padding: 10px 12px; border-radius: 6px; }
-input { border: 1px solid #888; min-width: 0; }
-button { cursor: pointer; }
+input { border: 1px solid var(--color-muted-foreground); min-width: 0; }
+button, summary { cursor: pointer; }
+summary { color: var(--color-primary); }
+button { border: 0; color: var(--color-primary-foreground); background: var(--color-primary); font-weight: 600; }
+#forget-pairing { background: transparent; color: var(--color-danger); padding-inline: 0; }
+:focus-visible { outline: 2px solid var(--color-ring); outline-offset: 3px; }
 button:disabled { cursor: wait; opacity: .6; }
 #pair-status { min-height: 24px; }

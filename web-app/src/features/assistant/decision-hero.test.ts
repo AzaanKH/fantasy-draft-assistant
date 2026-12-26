@@ -180,8 +180,8 @@ describe('getHeroReason', () => {
   });
 
   it('says what Ranked Fit and Best Player rank by, with the overall rank, never model names', () => {
-    expect(getHeroReason(withFactors(), 'ranked-fit')).toBe('Highest-ranked player who still fits your roster, #47 overall');
-    expect(getHeroReason(withFactors(), 'best-player')).toBe('Highest-ranked player left on the board, #47 overall');
+    expect(getHeroReason(withFactors(), 'ranked-fit')).toBe('Top roster fit, #47 overall');
+    expect(getHeroReason(withFactors(), 'best-player')).toBe('Top player available, #47 overall');
   });
 
   it('states the Best Pick factor that decided the pick, in plain words', () => {

@@ -56,7 +56,7 @@ export const CompareTopCards = React.forwardRef<HTMLHeadingElement, {
           return (
             <li key={card.playerId} className="cmp-card">
               <h3>{card.playerName}</h3>
-              <p className="text-muted-foreground">{[player?.team, card.position, player?.byeWeek ? `Bye ${String(player.byeWeek)}` : null].filter(Boolean).join(' · ')}</p>
+              <p className="text-muted-foreground">{[player?.team, card.position, player?.byeWeek ? `Bye ${String(player.byeWeek)}` : null].filter(Boolean).join(', ')}</p>
               <p className="cmp-tier">{tier ? `Tier ${String(tier)} ${card.position}` : card.position}</p>
               <dl>
                 <div><dt>{availability ? `At ${nextPickLabel ?? 'next pick'}` : 'Next pick'}</dt><dd>{availability ? formatAvailabilityPercent(availability) : 'Final pick'}</dd></div>

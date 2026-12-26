@@ -1,3 +1,4 @@
+import { useViewFlag } from '@/lib/use-view-param';
 import * as React from 'react';
 
 /**
@@ -12,16 +13,16 @@ export function useTierDrawer(tiersRef: React.RefObject<HTMLElement | null>): {
   /** Drops the drawer without moving focus, e.g. when the Assistant view changes. */
   readonly reset: () => void;
 } {
-  const [isOpen, setIsOpen] = React.useState(false);
+  const [isOpen, setIsOpen] = useViewFlag('details');
   const origin = React.useRef<HTMLElement | null>(null);
   const open = React.useCallback((from: HTMLElement | null) => {
     origin.current = from;
     setIsOpen(true);
-  }, []);
+  }, [setIsOpen]);
   const reset = React.useCallback(() => {
     origin.current = null;
     setIsOpen(false);
-  }, []);
+  }, [setIsOpen]);
   const close = React.useCallback(() => {
     const from = origin.current;
     reset();

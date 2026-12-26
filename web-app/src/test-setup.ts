@@ -27,6 +27,8 @@ const original = console.error;
 let reported: string[] = [];
 
 beforeEach(() => {
+  // Each mount starts with a clean view. Tabs and filters persist in history between jsdom tests.
+  if (typeof window !== 'undefined' && window.location.search) window.history.replaceState(null, '', window.location.pathname);
   reported = [];
   console.error = (...args: unknown[]) => {
     if (typeof args[0] === 'string' && REACT_DEV_WARNING.test(args[0])) { original(...args); return; }

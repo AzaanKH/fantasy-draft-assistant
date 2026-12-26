@@ -67,8 +67,8 @@ export function getHeroReason(
   const factors = recommendation.decisionFactors;
   const rank = recommendation.diagnostics?.expertRank ?? factors?.playerQuality.ecrRank;
   const overall = typeof rank === 'number' ? `#${String(rank)} overall` : null;
-  if (lens === 'ranked-fit') return `Highest-ranked player who still fits your roster${overall ? `, ${overall}` : ''}`;
-  if (lens === 'best-player') return `Highest-ranked player left on the board${overall ? `, ${overall}` : ''}`;
+  if (lens === 'ranked-fit') return `Top roster fit${overall ? `, ${overall}` : ''}`;
+  if (lens === 'best-player') return `Top player available${overall ? `, ${overall}` : ''}`;
 
   const position = recommendation.position;
   const benchOnly = starts === false;

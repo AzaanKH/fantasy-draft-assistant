@@ -1,5 +1,5 @@
 import { useDraftState, useConnectionState } from '@/workspace/WorkspaceProvider';
-import { DRAFT_DISPLAY, IS_DEMO } from '@/lib/demo-mode';
+import { DRAFT_DISPLAY } from '@/lib/demo-mode';
 import { createSlotSequence } from '@fantasy-draft/shared/draft';
 import * as React from 'react';
 import { CircleExclamationPoint, Info, Settings2, X } from 'lucide-react';
@@ -28,18 +28,13 @@ export function getHeaderSyncState(sessionMode: 'setup' | 'mock' | 'live', synch
     case 'complete': return { label: 'Draft complete', tone: 'ok' };
     case 'reconciling': return { label: 'Syncing', tone: 'pending' };
     case 'delayed': return { label: 'Sync delayed', tone: 'warn' };
-    case 'manual-continuity': return { label: 'Sync lost · recording locally', tone: 'lost' };
+    case 'manual-continuity': return { label: 'Sync lost. Recording locally', tone: 'lost' };
     case 'disconnected': return { label: 'Disconnected', tone: 'lost' };
     default: return { label: 'Connecting', tone: 'pending' };
   }
 }
 
-/**
- * Pick, mode and setup health behind one popover. `compact` (the draft room, where the turn banner already
- * shows the pick) visually hides the pick at laptop widths so the header stays on one row; it stays in the name.
- */
-export function DraftSessionStatus({ keeperStatus, onManageLeagueSettings, compact = false }: {
-  readonly compact?: boolean;
+export function DraftSessionStatus({ keeperStatus, onManageLeagueSettings }: {
   readonly keeperStatus?: KeeperPreloadStatus;
   readonly onManageLeagueSettings?: () => void;
 }): React.ReactElement {
@@ -69,13 +64,12 @@ export function DraftSessionStatus({ keeperStatus, onManageLeagueSettings, compa
     <Popover open={open} onOpenChange={setOpen}>
       <IconTooltip label="Draft session details">
       <PopoverTrigger asChild>
-        <Button ref={triggerRef} variant="ghost" size="sm" className="draft-session-status" data-compact={compact ? '' : undefined}>
+        <Button ref={triggerRef} variant="ghost" size="sm" className="draft-session-status">
           {/* The name comes from the visible text (WCAG 2.5.3); the sr-only spans only add context around it. */}
           <span className="sr-only">Draft status:</span>
-          <span className="draft-session-pick">{pick}</span>
-          {!complete ? <span className="draft-session-overall text-muted-foreground">#{String(decision.currentPick)}</span> : null}
+          <span className="draft-session-pick sr-only">{pick} </span>
           <span className="draft-session-mode">{mode}</span>
-          <span className="draft-session-sync" data-sync={sync.tone}>{sync.label}</span>
+          <span className={sync.tone === 'local' ? 'sr-only' : 'draft-session-sync'} data-sync={sync.tone}>{sync.label}</span>
           <span className="sr-only">{needsAttention ? '. Setup needs attention.' : '.'} View details</span>
           {needsAttention
             ? <CircleExclamationPoint className="size-3 text-warning" aria-hidden="true" />
@@ -90,22 +84,15 @@ export function DraftSessionStatus({ keeperStatus, onManageLeagueSettings, compa
         }
       }}>
         <h2 className="pr-8 text-sm font-semibold">Draft session</h2>
-        <p className="mt-2 text-sm">{pick} · {mode} · {sync.label}</p>
-        <p className="mt-2 text-sm text-muted-foreground">{String(config.totalTeams)} teams · {String(config.totalRounds)} rounds · Snake</p>
+        <p className="mt-2 flex flex-wrap gap-x-3 text-sm"><span>{pick}</span><span>{mode}</span><span>{sync.label}</span></p>
+        <p className="mt-2 flex flex-wrap gap-x-3 text-sm text-muted-foreground"><span>{String(config.totalTeams)} teams</span><span>{String(config.totalRounds)} rounds</span><span>{config.draftType}</span></p>
         <p className="mt-2 text-sm text-muted-foreground">{quickMock ? 'Quick mock scoring and roster rules' : getRecommendationPolicyLabel(decision.overall.selection, DRAFT_DISPLAY)}</p>
         {keeperStatus ? <div className="mt-4"><KeeperStatus status={keeperStatus} /></div> : null}
         <section className="mt-4 border-t border-border pt-4" aria-label="League settings">
           <h3 className="text-sm font-semibold">{quickMock ? 'Quick mock settings' : 'Primary League settings'}</h3>
-          <p className="mt-1 text-xs font-medium text-muted-foreground">
-            {quickMock ? 'Local practice rules · No keepers' : settingsReady ? settingsSource === 'default' ? 'Practice settings selected' : 'Provider settings verified' : 'Needs verification'}
-          </p>
-          <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-            {quickMock ? IS_DEMO ? `This demo mock uses its own scoring and roster rules. Change them in ${editMockRules ? 'Mock rules' : 'League setup before the first pick'}.` : 'Your mock uses its own scoring and roster rules. No Primary League connection is required.' : settingsReady
-              ? settingsSource === 'default'
-                ? 'These local settings are for practice. Connect your Primary League draft to verify its scoring and roster settings.'
-                : primarySettings.message
-              : primarySettings?.correctiveAction ?? 'Connect the Primary League draft to verify scoring and roster settings.'}
-          </p>
+          {!quickMock && (!settingsReady || settingsSource === 'default') ? (
+            <p className="mt-2 text-sm text-muted-foreground">{primarySettings?.correctiveAction || 'Connect your draft to verify league settings.'}</p>
+          ) : null}
           {manageSettings ? <Button className="mt-3 w-full" size="sm" onClick={() => {
             transferringFocus.current = true;
             setOpen(false);

@@ -16,7 +16,7 @@ async function pair(): Promise<void> {
   const token = input.value.trim();
   input.value = '';
   if (!/^[A-Za-z0-9_-]{43,128}$/.test(token)) {
-    status.textContent = 'Paste the complete token from pnpm sync:pair.';
+    status.textContent = 'Paste the complete pairing token.';
     return;
   }
   const button = form.querySelector('button') as HTMLButtonElement;
@@ -35,9 +35,10 @@ async function pair(): Promise<void> {
       headers: { 'X-Sync-Token': token }, redirect: 'error',
     } });
     await chrome.storage.local.set({ [STORAGE_KEYS.SYNC_TOKEN]: token });
-    status.textContent = 'Paired. Refresh the provider draft tab to connect.';
+    forget.hidden = false;
+    status.textContent = 'Paired. Refresh your draft tab to connect.';
   } catch {
-    status.textContent = 'Could not pair. Start the local app and copy a fresh token with pnpm sync:pair.';
+    status.textContent = 'Could not pair. Start Draft Assistant and try a new token.';
   } finally {
     button.disabled = false;
   }
@@ -45,10 +46,12 @@ async function pair(): Promise<void> {
 
 forget.addEventListener('click', () => {
   void chrome.storage.local.remove(STORAGE_KEYS.SYNC_TOKEN).then(() => {
-    status.textContent = 'Pairing removed from this extension.';
+    forget.hidden = true;
+    status.textContent = 'Pairing removed.';
   });
 });
 
 void chrome.storage.local.get(STORAGE_KEYS.SYNC_TOKEN).then((stored) => {
-  status.textContent = stored[STORAGE_KEYS.SYNC_TOKEN] ? 'This extension has a saved pairing.' : 'This extension is not paired yet.';
+  forget.hidden = !stored[STORAGE_KEYS.SYNC_TOKEN];
+  if (!forget.hidden) status.textContent = 'Extension paired.';
 });

@@ -175,7 +175,7 @@ export function AssistantRoster({
               <PositionTag position={need.position} />
               <span className="min-w-0">
                 {names.length > 0 ? names.join(', ') : open > 1 ? `${String(open)} starters open` : open === 1 ? 'Starter open' : 'No starter slot'}
-                {names.length > 0 && open > 0 ? <span className="rec-muted"> · {String(open)} open</span> : null}
+                {names.length > 0 && open > 0 ? <span className="rec-muted">, {String(open)} open</span> : null}
               </span>
               <span className="rec-muted">{String(need.startersFilled)} / {String(need.startersNeeded)}</span>
             </li>
@@ -284,7 +284,7 @@ export function BeforeYourPickRail({ rail, queueCount, onRevealQueue }: {
       <p className="rec-bp-line">
         {rail ? <RailLine rail={rail} /> : null}
         <button type="button" className="rec-text-button" disabled={!rail || !onRevealQueue} onClick={onRevealQueue}>
-          Queue{rail ? ` (${String(queueCount ?? 0)})` : ''} &amp; roster <ChevronDown aria-hidden="true" className="size-3.5" />
+          Queue{queueCount ? ` (${String(queueCount)})` : ''} &amp; roster <ChevronDown aria-hidden="true" className="size-3.5" />
         </button>
       </p>
     </section>
@@ -296,7 +296,7 @@ export function BeforeYourPickRail({ rail, queueCount, onRevealQueue }: {
  * takeaway. It jumps to the rail.
  */
 export function PickStrip({ rail }: { readonly rail: BeforeYourPickData }): React.ReactElement | null {
-  if (rail.mine === null) return null;
+  if (rail.mine === null || rail.preview) return null;
   return (
     <a href="#before-your-pick" className="rec-strip" data-pick-strip="" onClick={(event) => {
       event.preventDefault();

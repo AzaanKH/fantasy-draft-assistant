@@ -154,20 +154,21 @@ export function App(): React.ReactElement {
     nextRoute: AppRoute,
     nextAssistantTarget: AssistantNavigationTarget = DEFAULT_ASSISTANT_NAVIGATION_TARGET
   ): void => {
-    const historyState = nextRoute === 'assistant' ? nextAssistantTarget : null;
     if (getAppRoute(window.location.pathname) !== nextRoute) {
-      window.history.pushState(
-        historyState,
-        '',
-        getAppHref(nextRoute, window.location.search, window.location.hash)
-      );
+      const params = new URLSearchParams(window.location.search);
+      if (nextRoute === 'assistant' && nextAssistantTarget !== DEFAULT_ASSISTANT_NAVIGATION_TARGET) {
+        // A link from the board must reveal the requested player even after a previous tier search.
+        for (const key of ['view', 'details', 'compareTop', 'player', 'against']) params.delete(key);
+        if (nextAssistantTarget.selectedPlayerId) params.set('player', nextAssistantTarget.selectedPlayerId);
+        params.set('analysis', nextAssistantTarget.lens === 'compare' ? 'compare' : 'why');
+        if (nextAssistantTarget.lens === 'roster') params.set('dock', 'roster');
+      }
+      window.history.pushState(null, '', getAppHref(nextRoute, params.toString(), window.location.hash));
     }
     React.startTransition(() => {
       setRoute(nextRoute);
       setAssistantNavigationTarget(
-        nextRoute === 'assistant'
-          ? nextAssistantTarget
-          : DEFAULT_ASSISTANT_NAVIGATION_TARGET
+        DEFAULT_ASSISTANT_NAVIGATION_TARGET
       );
     });
     window.scrollTo({ top: 0, behavior: 'auto' });
@@ -190,7 +191,7 @@ export function App(): React.ReactElement {
         <DraftDecisionProvider readiness={readiness}>
           <RouteErrorBoundary>
             <React.Suspense fallback={<SidePanelSkeleton />}>
-              <SidePanelPage onOpenWorkspace={() => { setRoute('draft'); }} />
+              <SidePanelPage onOpenWorkspace={() => { navigate('draft'); }} />
             </React.Suspense>
           </RouteErrorBoundary>
         </DraftDecisionProvider>

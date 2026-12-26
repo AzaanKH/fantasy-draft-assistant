@@ -41,7 +41,7 @@ export function ComparisonPlayerPicker({ recommendations, selectedId, playerById
             className="flex min-h-14 w-full items-center gap-3 rounded-sm px-2 py-2 text-left hover:bg-muted focus-visible:bg-muted focus-visible:outline-2 focus-visible:outline-ring aria-pressed:bg-muted"
             onClick={() => { onSelect(player.playerId); setOpen(false); setQuery(''); }}>
             <PlayerHeadshot playerId={player.playerId} name={player.playerName} position={player.position} className="size-10 rounded-sm" />
-            <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">{player.playerName}</span><span className="block text-xs text-muted-foreground">{player.position}{playerById.get(player.playerId)?.team ? ` · ${playerById.get(player.playerId)?.team}` : ''}</span></span>
+            <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">{player.playerName}</span><span className="block text-xs text-muted-foreground">{player.position}{playerById.get(player.playerId)?.team ? ` ${playerById.get(player.playerId)?.team}` : ''}</span></span>
             {player.playerId === selectedId ? <Check className="size-4 shrink-0 text-primary" aria-hidden="true" /> : null}
           </button>
         </li>)}

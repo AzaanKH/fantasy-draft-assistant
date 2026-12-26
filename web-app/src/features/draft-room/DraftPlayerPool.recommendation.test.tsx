@@ -86,6 +86,26 @@ it.each([true, false])('opens Why for the active recommendation from the player 
   expect(store.getState().shortlistedPlayerIds).toHaveLength(0);
 });
 
+it('shares the position filter without changing draft settings or treating row clicks as picks', () => {
+  window.history.replaceState({ from: 'setup' }, '', `/draft?position=4&poolPosition=${bestPick.position}#players`);
+  render();
+  expect(container.querySelector('.draft-pool-name')?.textContent).toBe(bestPick.playerName);
+  act(() => { container.querySelector<HTMLElement>('[data-player-row]')?.click(); });
+  expect(onOpenAssistant).toHaveBeenCalledWith({ lens: 'why', selectedPlayerId: bestPick.playerId });
+  expect(store.getState().draftHistory).toHaveLength(0);
+  expect(store.getState().shortlistedPlayerIds).toHaveLength(0);
+  act(() => { container.querySelector<HTMLButtonElement>('.draft-position-filter[data-position="ALL"]')?.click(); });
+  expect(new URLSearchParams(window.location.search).get('position')).toBe('4');
+  expect(window.history.state).toEqual({ from: 'setup' });
+  expect(window.location.hash).toBe('#players');
+  expect(badges()).toHaveLength(1);
+  act(() => {
+    window.history.replaceState(null, '', `/draft?poolPosition=${bestPick.position}`);
+    window.dispatchEvent(new PopStateEvent('popstate'));
+  });
+  expect(badges()).toHaveLength(0);
+});
+
 it('keeps the settled pick during a refresh, follows lens changes and never promotes a filtered result', () => {
   state.loading = true;
   render();

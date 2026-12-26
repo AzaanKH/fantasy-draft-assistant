@@ -228,7 +228,7 @@ export function getDistinguishingFacts(
 
 const SUMMARY_PARTS = 2;
 const joinSummary = (parts: readonly PlainSuggestionSummary[]): PlainSuggestionSummary | null => parts.length > 0
-  ? { text: parts.map((part) => part.text).join(' · '), basis: parts.map((part) => part.basis).join(' ') }
+  ? { text: parts.map((part) => part.text).join('. '), basis: parts.map((part) => part.basis).join(' ') }
   : null;
 
 export function getPlainSuggestionSummaryParts(input: Parameters<typeof getSuggestionSummaryCandidates>[0]): PlainSuggestionSummary | null {

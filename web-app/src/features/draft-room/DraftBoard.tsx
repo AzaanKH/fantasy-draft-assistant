@@ -1,3 +1,4 @@
+import { useViewParam } from '@/lib/use-view-param';
 import { useDraftState } from '@/workspace/WorkspaceProvider';
 import { useDraftView } from '@/workspace/useDraftView';
 import { type Player, type Position } from '@fantasy-draft/shared/league';
@@ -130,9 +131,9 @@ function FilledPick({
           <BoardShortName name={pick.playerName} position={pick.position} team={player?.team} />
         </div>
         <div className="board-player-meta">
-          {pick.position}{player?.team ? ` · ${player.team}` : ''}
+          {pick.position}{player?.team ? ` ${player.team}` : ''}
           {player?.byeWeek ? <span className="board-player-bye">{` (${String(player.byeWeek)})`}</span> : null}
-          {pick.source === 'reserved' ? ' · Keeper' : ''}
+          {pick.source === 'reserved' ? ', Keeper' : ''}
         </div>
         {/* An icon, not 8px text: the slot has no room for readable 11px copy. The name stays for screen readers and the tooltip. */}
         {pick.source === 'provisional' ? (
@@ -249,7 +250,7 @@ function DraftGrid({
               )}
             >
               <span className="board-team-avatar helmet" style={{ '--helmet-paint': teamColor(teamIndex) } as React.CSSProperties} aria-hidden="true">
-                <span>{String(teamIndex + 1).padStart(2, '0')}</span>
+                <span>{String(teamIndex + 1)}</span>
               </span>
               <span className="board-team-name" title={teamNames[teamIndex]}>{teamNames[teamIndex]}</span>
               {isMyTeam ? <span className="sr-only">, My Team</span> : null}
@@ -393,7 +394,7 @@ export function DraftBoard({
   const currentPick = useDraftView((view) => view.currentPick);
   const draftHistory = useDraftState((state) => state.draftHistory);
   const preloadedKeepers = useDraftState((state) => state.preloadedKeepers);
-  const [mode, setMode] = React.useState<BoardMode>('current');
+  const [mode, setMode] = useViewParam<BoardMode>('board', 'current', ['current', 'full']);
   const reduceMotion = usePrefersReducedMotion();
   const isWideBoard = useMediaQuery(WIDE_BOARD_QUERY);
   const currentBoardRef = React.useRef<HTMLDivElement>(null);
@@ -516,7 +517,7 @@ export function DraftBoard({
           <div className="min-w-0">
             <h2 className="board-title">Draft board</h2>
             <p className="board-subtitle">
-              {String(config.totalTeams)}-team {config.draftType} · {String(config.totalRounds)} rounds
+              <span>{String(config.totalTeams)}-team {config.draftType}</span><span>{String(config.totalRounds)} rounds</span>
             </p>
           </div>
           {toolbarActions}
@@ -527,7 +528,7 @@ export function DraftBoard({
           <span className={cn("board-current-pick", currentPick > totalPicks && "is-complete")}><Clock3 size={14} aria-hidden="true" />
             {currentPick > totalPicks
               ? 'Complete'
-              : `${isKeeperOnClock ? 'Keeper ·' : 'Pick'} ${slotSequence.label(currentPick)}`}
+              : `${isKeeperOnClock ? 'Keeper pick' : 'Pick'} ${slotSequence.label(currentPick)}`}
           </span>
           {!followLive ? (
             <button type="button" className="board-jump-live" onClick={jumpToLive}>

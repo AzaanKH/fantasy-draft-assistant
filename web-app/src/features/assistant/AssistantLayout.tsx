@@ -1,9 +1,10 @@
+import { useRankingLens } from '@/features/recommendations/useRankingLens';
+import { useViewParam } from '@/lib/use-view-param';
 import { useDraftState } from '@/workspace/WorkspaceProvider';
 import { useDraftView } from '@/workspace/useDraftView';
 import { createSlotSequence, DECISION_LENSES, DECISION_LENS_LABELS, type DecisionLens } from '@fantasy-draft/shared/draft';
 import * as React from 'react';
 import { LoadingStatus, SkeletonBlock, SkeletonText } from '@/components/skeletons';
-import { DraftIcon } from '@/components/DraftIcon';
 import { DraftTurnBanner } from '@/features/draft-room/DraftTurnBanner';
 import { SuggestionListPlaceholder } from '@/features/draft-room/DraftSuggestions';
 import { SuggestionShortcutHint } from '@/features/draft-room/SuggestionShortcutHint';
@@ -82,7 +83,6 @@ export function AssistantViewTabs({
           disabled={!onChange}
           onClick={() => { onChange?.(item); }}
         >
-          <DraftIcon name={item === 'suggestions' ? 'assistant' : 'tiers'} />
           {item === 'suggestions' ? 'Suggestions' : 'Position tiers'}
         </button>
       ))}
@@ -240,7 +240,7 @@ export function HeroTopRow({
       <span className="call-turn"><DraftTurnBanner variant="compact" showPick={false} /></span>
       {currentLabel ? (
         <span className="call-context">
-          Pick {currentLabel}{' · '}
+          <span>Pick {currentLabel}</span>
           {/* The page's one statement of the next turn. */}
           <span data-next-turn={nextTurn ? '' : undefined}>{nextTurn ?? (pickWindow.onClock ? 'Your final pick' : 'No picks left')}</span>
         </span>
@@ -258,7 +258,6 @@ function DecisionHeroPlaceholder({ lens }: { readonly lens: DecisionLens }): Rea
       <div className="call-main" aria-hidden="true">
         <span className="call-headshot" />
         <div className="call-copy">
-          <SkeletonBlock className="h-4 w-44" />
           <SkeletonBlock className="call-placeholder-name" />
           <p className="call-why"><SkeletonText className="w-72" /></p>
         </div>
@@ -354,7 +353,9 @@ export function AssistantSkeleton({
   /** The loaded page's dock, when it is the one reloading, so a refresh never flips the tab. */
   readonly dock?: AssistantDock;
 }): React.ReactElement {
-  const lens = useDraftState((state) => state.decisionLens);
+  const [lens] = useRankingLens();
+  const [view] = useViewParam<AssistantView>('view', 'suggestions', ['suggestions', 'tiers']);
+  const [tab] = useViewParam<AnalysisTab>('analysis', toAnalysisTab(analysisTab), ['why', 'compare']);
   const [storedDock] = useAssistantDock(analysisTab === 'roster');
   const dock = shownDock ?? storedDock;
   return (
@@ -362,16 +363,21 @@ export function AssistantSkeleton({
       <LoadingStatus label="Loading the Assistant" />
       <DecisionHeroPlaceholder lens={lens} />
       <div className="rec-context">
-        <AssistantViewTabs view="suggestions" />
+        <AssistantViewTabs view={view} />
       </div>
-      <SuggestionsLayout
+      {view === 'tiers' ? (
+        <div id="rec-view-panel-tiers" className="grid gap-3" aria-hidden="true">
+          <SkeletonBlock className="h-10 w-full" />
+          {Array.from({ length: 8 }, (_, index) => <SkeletonBlock key={index} className="h-9 w-full" />)}
+        </div>
+      ) : <SuggestionsLayout
         main={(
           <>
             <LeadHeading search={<SearchPlaceholder />} />
             <SuggestionListPlaceholder variant="assistant" />
           </>
         )}
-        analysis={<AssistantAnalysisPlaceholder tab={toAnalysisTab(analysisTab)} />}
+        analysis={<AssistantAnalysisPlaceholder tab={tab} />}
         summary={<BeforeYourPickRail rail={undefined} queueCount={undefined} />}
         dock={(
           <AssistantDockFrame dock={dock}>
@@ -388,7 +394,7 @@ export function AssistantSkeleton({
             )}
           </AssistantDockFrame>
         )}
-      />
+      />}
     </main>
   );
 }
@@ -415,7 +421,6 @@ function AssistantAnalysisPlaceholder({ tab }: { readonly tab: AnalysisTab }): R
   return (
     <section className="rec-analysis" aria-label="Viewed player analysis">
       <header className="rec-analysis-identity">
-        <div className="rec-analysis-heading"><SkeletonText className="w-28" /></div>
         <SkeletonBlock className="player-headshot size-11 rounded-md" />
         <div className="rec-analysis-title">
           <div className="rec-analysis-name"><SkeletonText className="w-40" /></div>

@@ -50,16 +50,16 @@ function type(value: string): void {
     input().dispatchEvent(new Event('input', { bubbles: true }));
   });
 }
-function clickContinue(): void {
-  const button = [...document.querySelectorAll('button')].find(candidate => candidate.textContent === 'Continue');
-  if (!button) throw new Error('Missing continue button');
+function clickConnect(): void {
+  const button = [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')].find(candidate => candidate.textContent === 'Connect draft');
+  if (!button) throw new Error('Missing connect button');
   act(() => { button.click(); });
 }
 
 it('explains an unsupported URL inline, marks the field invalid, and refocuses it', () => {
   type('https://fantasy.espn.com/football/league?leagueId=4242');
   document.body.focus();
-  clickContinue();
+  clickConnect();
 
   expect(startConnection).not.toHaveBeenCalled();
   expect(input().getAttribute('aria-invalid')).toBe('true');
@@ -73,6 +73,6 @@ it('explains an unsupported URL inline, marks the field invalid, and refocuses i
   type('https://sleeper.com/draft/nfl/123');
   expect(input().hasAttribute('aria-invalid')).toBe(false);
   expect(document.getElementById('provider-draft-id-error')).toBeNull();
-  clickContinue();
+  clickConnect();
   expect(startConnection).toHaveBeenCalledWith({ provider: 'sleeper', draftId: '123' });
 });

@@ -31,12 +31,23 @@ export const SuggestionTile = React.memo(function SuggestionTile(props: Suggesti
   const ids = getSuggestionIds(recommendation.playerId);
   const name = recommendation.playerName;
   return (
-    <article className={cn(CARD, 'w-full')} data-selected={isSelected || undefined} data-suggestion-card="" aria-labelledby={ids.name} aria-describedby={ids.hint} tabIndex={0}>
+    <article className={cn(CARD, 'w-full cursor-pointer')} data-selected={isSelected || undefined} data-suggestion-card="" aria-labelledby={ids.name} aria-describedby={ids.hint} tabIndex={0}
+      onClick={(event) => {
+        if (event.target instanceof Element && event.target.closest('button, a, input, select, textarea')) return;
+        onExplain(recommendation.playerId);
+      }}
+      onKeyDown={(event) => {
+        if (event.target === event.currentTarget && event.key === 'Enter') {
+          event.stopPropagation();
+          onExplain(recommendation.playerId);
+        }
+      }}
+    >
       <div className="suggestion-identity flex items-start gap-3">
         <PlayerHeadshot playerId={recommendation.playerId} name={name} position={recommendation.position} className={HEADSHOT} />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="font-mono text-xs text-muted-foreground">#{String(rank)}</span>
+            <span className="tabular-nums text-xs text-muted-foreground">#{String(rank)}</span>
             <SuggestionMeta recommendation={recommendation} player={player} />
             <span className="ml-auto"><SuggestionKeyHint id={ids.hint} shortcut={shortcut} /></span>
           </div>

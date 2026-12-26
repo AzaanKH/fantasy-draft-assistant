@@ -5,7 +5,7 @@ import { Check, ListPlus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ProvisionalPickDialog } from '@/features/draft-room/ProvisionalPickDialog';
 import { useDraftPlayerAction } from '@/hooks/useDraftPlayerAction';
-import { IS_DEMO } from '@/lib/demo-mode';
+import { useDraftSetupActions } from '@/features/draft-room/draft-setup-actions';
 import { useInViewport } from '@/lib/use-in-viewport';
 import { getProviderName } from '@/lib/provider-name';
 import type { AssistantDraftMode } from './assistant-context';
@@ -55,6 +55,7 @@ export function ViewedPlayerAction({ player, playerName, mode, provider, nextPic
     if (active === null || active === document.body) button.focus({ preventScroll: true });
   });
 
+  const { openMockStart } = useDraftSetupActions();
   let control: React.ReactNode = null;
   let note: string;
   if (mode === 'mock') {
@@ -90,9 +91,12 @@ export function ViewedPlayerAction({ player, playerName, mode, provider, nextPic
       );
     }
   } else if (mode === 'companion') {
-    note = `Make the pick in ${provider ? getProviderName(provider) : 'your draft room'}. This assistant does not submit picks.`;
+    note = keepsFocus ? `Make the pick in ${provider ? getProviderName(provider) : 'your draft room'}.` : '';
   } else {
-    note = IS_DEMO ? 'Preview. Start a mock to make picks.' : 'Preview. Connect a draft or start a mock to make picks.';
+    note = '';
+    if (keepsFocus && openMockStart) {
+      control = <Button className="rec-action" onClick={openMockStart}>Start mock</Button>;
+    }
   }
 
   return (

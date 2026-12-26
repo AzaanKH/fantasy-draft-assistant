@@ -23,7 +23,7 @@ function QueueRowPlaceholder({ index }: { readonly index: number }): React.React
   );
 }
 
-export function DraftQueuePanel(): React.ReactElement {
+export function DraftQueuePanel({ onBrowse }: { readonly onBrowse?: () => void }): React.ReactElement {
   const { players, isLoading } = usePlayerDataQuery();
   const queuedPlayerIds = useDraftView((view) => view.shortlistedPlayerIds);
   const { removePlayerFromQueue } = useQueueActions(players);
@@ -50,11 +50,8 @@ export function DraftQueuePanel(): React.ReactElement {
   if (queuedPlayers.length === 0) {
     return (
       <div className="draft-queue-empty">
-        <div className="draft-football" aria-hidden="true" />
-        <p className="mt-2 text-sm font-medium">Your draft queue is empty</p>
-        <p className="mt-1 text-xs text-muted-foreground">
-          Add players from the pool or Suggestions to keep your next choices close.
-        </p>
+        <p className="text-sm font-medium">Your queue is empty</p>
+        {onBrowse ? <Button variant="outline" size="sm" className="mt-3" onClick={onBrowse}>Browse players</Button> : null}
       </div>
     );
   }
@@ -75,7 +72,7 @@ export function DraftQueuePanel(): React.ReactElement {
           <div className="min-w-0 flex-1">
             <div className="draft-pool-name">{player.name}</div>
             <div className="draft-pool-meta">
-              <PositionLabel position={player.position} /> · {player.team} · {RANKING_LABELS.short} #{String(player.ecrRank)}
+              <PositionLabel position={player.position} /> {player.team}, {RANKING_LABELS.short} #{String(player.ecrRank)}
             </div>
             {draftStatus?.state === 'failed' && draftStatus.playerId === player.id
               ? <p role="alert" className="mt-1 text-xs font-semibold text-danger">{draftStatus.message}</p>
@@ -84,7 +81,7 @@ export function DraftQueuePanel(): React.ReactElement {
           <Button
             size="sm"
             className="draft-pill-action pointer-coarse:h-11"
-            variant={draftStatus?.state === 'failed' && draftStatus.playerId === player.id ? 'destructive' : 'default'}
+            variant={draftStatus?.state === 'failed' && draftStatus.playerId === player.id ? 'destructive' : 'outline'}
             disabled={pickInFlight || !canDraftPlayer(player)}
             title={canDraft && !canDraftPlayer(player) ? `${player.position} limit reached` : undefined}
             onClick={() => {

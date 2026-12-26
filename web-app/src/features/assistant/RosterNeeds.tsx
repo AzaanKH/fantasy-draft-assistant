@@ -285,7 +285,7 @@ export function RosterNeeds({ subject, decision, playerById, onViewPlayer, note 
               onClick={() => { onViewPlayer(player.id); }}
             >
               <b title={player.name}>{player.name}</b>
-              <span>{player.position} · <CandidateGain preview={option} /></span>
+              <span>{player.position} <CandidateGain preview={option} /></span>
             </button>
           ))}
         </div>

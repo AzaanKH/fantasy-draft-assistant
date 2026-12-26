@@ -109,7 +109,7 @@ describe('break-UI datasets', () => {
     // A late pick's negative value over a fill-in is left out.
     expect([...page.querySelectorAll('.call-stat')].map((stat) => stat.textContent)).not.toContainEqual(expect.stringContaining('over fill-in'));
     // The unknown bye reads like the missing ADP.
-    expect([...page.querySelectorAll('.suggestion-meta')].map((meta) => meta.textContent)).toContain('WR75 · NO · Bye — · ADP —');
+    expect([...page.querySelectorAll('.suggestion-meta')].map((meta) => meta.textContent)).toContain('WR75 NO Bye — ADP —');
     // Every starter is filled: one total, and the chips say Bench rather than "+0".
     expect(page.querySelector('[data-starter-points]')?.textContent).toBe('2,106');
     expect([...page.querySelectorAll('.roster-candidate em')]).toHaveLength(0);
@@ -125,9 +125,14 @@ describe('break-UI datasets', () => {
     expect([...page.querySelectorAll('.rec-tier-flags .status-chip')].map((chip) => chip.textContent)).not.toContainEqual(expect.stringContaining('+'));
   });
 
-  it('counts a 1,000+ player board with separators', () => {
+  it('reveals the next page of a 1,000+ player board on demand', () => {
     const page = renderVisual('/__visual/assistant?state=roster&data=huge');
     act(() => { page.querySelector<HTMLButtonElement>('#rec-view-tiers')?.click(); });
-    expect([...page.querySelectorAll('.rec-tier-more button')].map((button) => button.textContent)).toContain('Show 40 more of 1,040');
+    const more = page.querySelector<HTMLButtonElement>('.rec-tier-more button');
+    expect(more?.textContent.trim()).toBe('Show more');
+    const count = () => page.querySelectorAll('.rec-tier-row').length;
+    const before = count();
+    act(() => { more?.click(); });
+    expect(count()).toBe(before + 40);
   });
 });

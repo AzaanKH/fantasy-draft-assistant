@@ -1,3 +1,5 @@
+import { useRankingLens } from '@/features/recommendations/useRankingLens';
+import { useViewParam, useViewFlag } from '@/lib/use-view-param';
 import { sendWorkspaceCommand } from '@/workspace/workspace-command';
 import { useWorkspace, useDraftSessionMode, useDraftState } from '@/workspace/WorkspaceProvider';
 import { useDraftView } from '@/workspace/useDraftView';
@@ -56,9 +58,8 @@ function PausedAssistant({ onReturnToDraft, children }: {
   return (
     <main className="assistant-workspace rec-workspace rec-paused" data-suggestion-keys="">
       <Button variant="ghost" size="sm" className="justify-self-start" onClick={onReturnToDraft}>
-        <ArrowLeft className="size-4" /> Return to Draft Workspace
+        <ArrowLeft className="size-4" /> Return to draft workspace
       </Button>
-      <div className="rec-paused-art" aria-hidden="true"><div className="draft-football" /></div>
       {children}
     </main>
   );
@@ -73,11 +74,11 @@ export function AssistantPage({
   readonly initialSelectedPlayerId?: string | null;
   readonly onReturnToDraft: () => void;
 }): React.ReactElement {
-  const [view, setViewState] = React.useState<'suggestions' | 'tiers'>('suggestions');
-  const [positionFilter, setPositionFilter] = React.useState<PositionFilter>('ALL');
-  const [searchQuery, setSearchQuery] = React.useState('');
+  const [view, setViewState] = useViewParam<'suggestions' | 'tiers'>('view', 'suggestions', ['suggestions', 'tiers']);
+  const [positionFilter, setPositionFilter] = useViewParam<PositionFilter>('filter', 'ALL', ['ALL', ...POSITIONS]);
+  const [searchQuery, setSearchQuery] = useViewParam<string>('search', '');
   const deferredSearch = React.useDeferredValue(searchQuery.trim().toLowerCase());
-  const [poolSort, setPoolSort] = React.useState<PoolSort>('recommendation');
+  const [poolSort, setPoolSort] = useViewParam<PoolSort>('sort', 'recommendation', ['recommendation', 'tier']);
   const searchRef = React.useRef<HTMLInputElement>(null);
   const tiersRef = React.useRef<HTMLDivElement>(null);
   // The tier view keeps its cheat sheet mounted and opens the analysis beside it.
@@ -87,13 +88,13 @@ export function AssistantPage({
   const setView = React.useCallback((next: 'suggestions' | 'tiers') => {
     setViewState(next);
     resetTierDrawer();
-  }, [resetTierDrawer]);
+  }, [resetTierDrawer, setViewState]);
   // A request for the roster lens opens Roster needs in the dock; the analysis opens on Why this player?.
   const [dock, setDock] = useAssistantDock(initialLens === 'roster');
   const collapsedPlayerCount = useCollapsedPlayerCount();
   const decision = useDraftDecision();
   const cardCount = useShownSuggestionCount(decision.overall.recommendations.length);
-  // "Show another option" is the Assistant's own: leaving the page takes the list back to four.
+  // "Show more" is the Assistant's own: leaving the page takes the list back to four.
   const resetShown = useSharedSuggestionActions()?.resetShown;
   React.useEffect(() => resetShown, [resetShown]);
   const liveSync = useLiveDraftSync();
@@ -107,7 +108,7 @@ export function AssistantPage({
   const draftedPlayerIds = useDraftView((view) => view.draftedPlayerIds);
   const available = useDraftView((view) => view.available);
   const myRoster = useDraftView((view) => view.myRoster);
-  const decisionLens = useDraftState((state) => state.decisionLens);
+  const [decisionLens] = useRankingLens();
   const queuedPlayerIds = useDraftView((view) => view.shortlistedPlayerIds);
   const workspace = useWorkspace();
   const { togglePlayerQueued, removePlayerFromQueue } = useQueueActions(players);
@@ -208,7 +209,7 @@ export function AssistantPage({
     const order = createSlotSequence({ type: config.draftType, teams: config.totalTeams, rounds: config.totalRounds });
     return new Map(draftHistory.map((pick) => [
       pick.playerId,
-      `${order.label(pick.pickNumber)} · ${pick.teamIndex === config.myPickPosition - 1 ? 'My Team' : pick.teamName || `Team ${String(pick.teamIndex + 1)}`}`,
+      `${order.label(pick.pickNumber)}, ${pick.teamIndex === config.myPickPosition - 1 ? 'My Team' : pick.teamName || `Team ${String(pick.teamIndex + 1)}`}`,
     ]));
   }, [config.draftType, config.myPickPosition, config.totalRounds, config.totalTeams, draftHistory]);
   // Every available player's alerts, once per draft change: rows and the analysis read this map, never recompute.
@@ -254,13 +255,13 @@ export function AssistantPage({
     resetSubject();
   }, [resetSubject, setSelectedLens]);
   // Compare top 4 opens in place of the option list, and focus returns to the button that opened it when it closes.
-  const [comparing, setComparing] = React.useState(false);
+  const [comparing, setComparing] = useViewFlag('compareTop');
   const compareOrigin = React.useRef<HTMLElement | null>(null);
   const compareHeading = React.useRef<HTMLHeadingElement>(null);
   const closeCompare = React.useCallback(() => {
     setComparing(false);
     compareOrigin.current?.focus();
-  }, []);
+  }, [setComparing]);
   const toggleCompare = React.useCallback((origin: HTMLElement) => {
     if (comparing) { closeCompare(); return; }
     compareOrigin.current = origin;
@@ -270,7 +271,7 @@ export function AssistantPage({
     });
     compareHeading.current?.focus({ preventScroll: true });
     compareHeading.current?.scrollIntoView({ block: 'nearest' });
-  }, [closeCompare, comparing, setView]);
+  }, [closeCompare, comparing, setView, setComparing]);
   /** The summary's "Queue & roster": switch the dock to the queue, then bring it on screen with focus on its heading. */
   const revealQueue = React.useCallback(() => {
     flushSync(() => { setDock('queue'); });
@@ -411,6 +412,7 @@ export function AssistantPage({
             search={{ query: searchQuery, deferredQuery: deferredSearch, ref: searchRef }}
             positionFilter={positionFilter}
             onPositionFilterChange={setPositionFilter}
+            onClearFilters={() => { setPositionFilter('ALL'); setSearchQuery(''); searchRef.current?.focus(); }}
             sort={poolSort}
             onSortChange={setPoolSort}
             selection={{ highlightedPlayerIds: subject.highlightedPlayerIds, label: subject.selectionLabel }}

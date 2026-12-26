@@ -66,12 +66,13 @@ export const COMPARE_LABEL_WIDTHS = [320, 768] as const;
 /**
  * Main's Compare table at 320px and the default text size, which the enlarged-text label rules must leave alone: row
  * labels keep the table's 21px line-height, and each table its height (once 16.8px labels shrank Suggestions' worst
- * table to 509.75px from 577px).
+ * table to 509.75px from 577px). One label in the analysis table fits its line with Linux font widths and wraps on macOS,
+ * so that table has two exact heights, one line apart.
  */
 export const COMPARE_DEFAULT_PHONE = {
   width: 320,
   labelLineHeight: '21px',
-  tableHeight: { suggestions: { demo: 559, worst: 577 }, drawer: { demo: 517, worst: 535 } },
+  tableHeights: { suggestions: { demo: [538, 559], worst: [556, 577] }, drawer: { demo: [517], worst: [535] } },
 } as const;
 /** Cheat-sheet names keep at least this width with the tier analysis open or closed. */
 export const MIN_TIER_NAME_WIDTH = 120;

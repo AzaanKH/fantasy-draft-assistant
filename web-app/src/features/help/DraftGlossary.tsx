@@ -75,7 +75,7 @@ export function DraftGlossary(): React.ReactElement {
             <div key={term} className="rounded-md border bg-muted/20 p-3">
               <dt className="font-semibold">
                 {term}
-                <span className="ml-2 font-mono text-xs text-muted-foreground">
+                <span className="ml-2 tabular-nums text-xs text-muted-foreground">
                   {short}
                 </span>
               </dt>

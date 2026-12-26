@@ -4,7 +4,7 @@ import { RangeBar } from '@/components/RangeBar';
 import type { RangeScale } from '@/lib/season-range';
 import { Button } from '@/components/ui/button';
 import { describeMissingAvailability, formatAvailabilityPercent, type NextPickAvailability } from '@/lib/next-pick-availability';
-import { Check, Plus } from 'lucide-react';
+import { Check, ChevronRight, Plus } from 'lucide-react';
 import * as React from 'react';
 import type { DraftActionStatus } from '@/hooks/useDraftPlayerAction';
 import type { PoolEntry } from './assistant-pool';
@@ -83,7 +83,10 @@ export const AssistantRecommendationRow = React.memo(function AssistantRecommend
   const errorId = `pool-${entry.playerId}-error`;
   return (
     <div data-player-row="" data-pool-player={entry.playerId}>
-      <div className={isSelected ? 'rec-candidate rec-candidate-selected' : 'rec-candidate'} data-gone={gone || undefined}>
+      <div className={isSelected ? 'rec-candidate rec-candidate-selected' : 'rec-candidate'} data-gone={gone || undefined}
+        onClick={(event) => {
+          if (event.target instanceof Element && !event.target.closest('button, a, input, select, textarea')) onSelect(entry.playerId);
+        }}>
         <span className="rec-candidate-rank" title={rankLabel}>
           <span aria-hidden="true">{entry.modelRank === undefined ? '—' : String(entry.modelRank)}</span>
           <span className="sr-only">{rankLabel}</span>
@@ -95,7 +98,7 @@ export const AssistantRecommendationRow = React.memo(function AssistantRecommend
           aria-pressed={isSelected}
           className="rec-candidate-identity"
         >
-          <span className="rec-candidate-name" title={name}>{name}</span>
+          <span className="rec-candidate-name" title={name}>{name}<ChevronRight aria-hidden="true" className="ml-1 inline size-3 text-muted-foreground" /></span>
           <span className="rec-meta">
             <PositionTag position={entry.position} />
             <span>{entry.team}</span>

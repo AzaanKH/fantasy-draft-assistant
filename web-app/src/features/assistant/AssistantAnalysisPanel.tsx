@@ -10,7 +10,7 @@ import {
 } from '@fantasy-draft/shared/draft';
 import type { Player } from '@fantasy-draft/shared/league';
 import type { DraftProvider } from '@fantasy-draft/shared/sync';
-import { Eye, GitCompareArrows } from 'lucide-react';
+import { GitCompareArrows } from 'lucide-react';
 import { flushSync } from 'react-dom';
 import { PlayerHeadshot } from '@/components/PlayerHeadshot';
 import { PositionTag } from '@/components/PositionTag';
@@ -82,7 +82,7 @@ function TakeOrWait({ recommendation, player, needs }: {
         )}
         <div>
           <dt>Risk</dt>
-          <dd data-risk="" title={risk?.detail}>{[injury?.label, risk?.label].filter(Boolean).join(' · ') || notEstimated}</dd>
+          <dd data-risk="" title={risk?.detail}>{[injury?.label, risk?.label].filter(Boolean).join(', ') || notEstimated}</dd>
         </div>
         <div className="rec-decision-wide">
           <dt>Roster fit</dt>
@@ -173,8 +173,8 @@ export function AnalysisAlerts({ alerts }: { readonly alerts: readonly string[] 
 
 /** The rank uses the same lens as the recommendation above. */
 function subjectLabel(subject: AnalysisSubject, lens: DecisionLens): string {
-  if (subject.isLeader) return `${DECISION_LENS_LABELS[lens]} · #1`;
-  if (subject.rank !== undefined) return `${DECISION_LENS_LABELS[lens]} · #${String(subject.rank)} overall`;
+  if (subject.isLeader) return `${DECISION_LENS_LABELS[lens]}, #1`;
+  if (subject.rank !== undefined) return `${DECISION_LENS_LABELS[lens]}, #${String(subject.rank)} overall`;
   return `Outside top ${String(subject.modelDepth)}`;
 }
 
@@ -255,7 +255,6 @@ export const AssistantAnalysisPanel = React.forwardRef<HTMLElement, AssistantAna
       {name && position ? (
         <header className="rec-analysis-identity" data-leader={subject.isLeader || undefined}>
           <div className="rec-analysis-heading">
-            <span className="rec-role"><Eye size={16} aria-hidden="true" /> Viewing Player</span>
             {recommendation && leader && !subject.isLeader && !comparingLeader ? (
               <button type="button" className="rec-text-button inline-flex items-center gap-1" onClick={compareWithLeader}>
                 <GitCompareArrows size={14} aria-hidden="true" />
@@ -283,7 +282,7 @@ export const AssistantAnalysisPanel = React.forwardRef<HTMLElement, AssistantAna
           />
           <p className="rec-analysis-sub">
             {subject.missingSelection ? <span className="rec-missing-selection" role="status" data-missing-selection="">{MISSING_SELECTION_NOTICE}</span> : null}
-            <span className="rec-card-label">{subjectLabel(subject, lens)}</span>
+            {!subject.isLeader || subject.missingSelection ? <span className="rec-card-label">{subjectLabel(subject, lens)}</span> : null}
             <AnalysisAlerts alerts={alerts} />
           </p>
         </header>

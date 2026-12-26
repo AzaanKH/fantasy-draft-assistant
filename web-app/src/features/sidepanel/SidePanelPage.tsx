@@ -1,3 +1,4 @@
+import { useViewParam } from '@/lib/use-view-param';
 import { useDraftState, useConnectionState } from '@/workspace/WorkspaceProvider';
 import { useDraftView } from '@/workspace/useDraftView';
 import { DRAFT_DISPLAY, RANKING_LABELS } from '@/lib/demo-mode';
@@ -5,7 +6,7 @@ import { type Player } from '@fantasy-draft/shared/league';
 import { createSlotSequence, type PositionNeed, type Recommendation } from '@fantasy-draft/shared/draft';
 import { type DraftProvider } from '@fantasy-draft/shared/sync';
 import * as React from 'react';
-import { Check, ChevronLeft, ExternalLink, Lightbulb, Radio, Target } from 'lucide-react';
+import { Check, ChevronLeft, ExternalLink } from 'lucide-react';
 import { PlayerHeadshot } from '@/components/PlayerHeadshot';
 import { RouteErrorBoundary } from '@/components/RouteErrorBoundary';
 import { MotionFade } from '@/components/motion';
@@ -15,7 +16,7 @@ import { DraftTurnBanner } from '@/features/draft-room/DraftTurnBanner';
 import { DraftReadinessBlockedNotice } from '@/features/draft-room/DraftReadinessBlockedNotice';
 import { ProviderIdentityBlockedNotice } from '@/features/draft-room/ProviderIdentityBlockedNotice';
 import { useDraftDecision } from '@/features/recommendations/DraftDecisionContext';
-import { DECISION_LENS_LABELS, getPreferredRecommendation, type DraftDecisionView, getRecommendationExplanation, getDecisionLensForPolicy, formatSignedNumber } from '@fantasy-draft/shared/draft';
+import { getPreferredRecommendation, type DraftDecisionView, getRecommendationExplanation, getDecisionLensForPolicy, formatSignedNumber } from '@fantasy-draft/shared/draft';
 import { useDraftSync, type DraftSyncViewState } from '@/hooks/useDraftSync';
 import { usePlayerDataQuery } from '@/hooks/usePlayerData';
 import { useQueryClient } from '@tanstack/react-query';
@@ -25,7 +26,7 @@ import { cn } from '@/lib/utils';
 import { getNextPickAvailability } from '@/lib/next-pick-availability';
 import { DraftSyncStatusIndicator } from '@/features/draft-room/DraftSyncStatusIndicator';
 import { SidePanelSlotControl } from './SidePanelSlotControl';
-import { HERO_CARD, PANEL_CARD, PANEL_LABEL, PositionFilters, SidePanelFrame, SidePanelHeader, SidePanelNavigation, SidePanelSkeleton, STATUS_CARD, STATUS_TURN_ROW, StatusCardAction, type PositionFilter, type SidePanelView } from './SidePanelFrame';
+import { HERO_CARD, PANEL_CARD, PositionFilters, SidePanelFrame, SidePanelHeader, SidePanelNavigation, SidePanelSkeleton, STATUS_CARD, STATUS_TURN_ROW, StatusCardAction, usePanelFilters, panelTitle, type SidePanelView } from './SidePanelFrame';
 import { reconcileComparisonSelection, resolveAssistantComparison } from './comparison-selection';
 import { getAvailabilityText, getSurvival, getMissingSurvivalText, getCompactDecisionExplanation, getAnswerHeadline, getNeedSlotSummary, getWaitAnswer } from './sidepanel-insights';
 import { getRecommendationVerdict } from '@/features/draft-room/suggestion-reasons';
@@ -67,17 +68,22 @@ function SidePanelStatus({
 }): React.ReactElement {
   const config = useDraftState((state) => state.config);
   const currentPick = useDraftView((view) => view.currentPick);
+  const mode = useDraftState((state) => state.sessionMode);
   return (
     <div className={STATUS_CARD}>
       <div className="flex h-14 min-w-0 flex-col justify-center gap-0.5 px-3">
-        <span className="truncate font-semibold">{getProviderLabel(connection.provider)} draft</span>
-        <DraftSyncStatusIndicator sync={sync} compact className="text-2xs" />
+        {mode === 'mock' ? <span className="font-semibold">Mock draft</span> : connection.draftId ? (
+          <>
+            <span className="truncate font-semibold">{getProviderLabel(connection.provider)} draft</span>
+            <DraftSyncStatusIndicator sync={sync} compact className="text-2xs" />
+          </>
+        ) : <span className="font-semibold">No draft connected</span>}
       </div>
-      <div className="flex h-14 items-center justify-center border-l border-border/70 px-4 font-mono text-muted-foreground" aria-label="Current pick">
+      <div className="flex h-14 items-center justify-center px-4 tabular-nums text-muted-foreground" aria-label="Current pick">
         {createSlotSequence({ type: config.draftType, teams: config.totalTeams, rounds: config.totalRounds }).label(currentPick)}
       </div>
-      <div className={STATUS_TURN_ROW}>
-        <DraftTurnBanner variant="compact" className="w-full" />
+      <div className={cn(STATUS_TURN_ROW, 'empty:hidden')}>
+        <DraftTurnBanner variant="compact" showPick={false} className="w-full" />
       </div>
       <StatusCardAction onOpenWorkspace={onOpenWorkspace} />
     </div>
@@ -95,10 +101,12 @@ function HeadToHead({
   readonly playerById: ReadonlyMap<string, Player>;
   /** Receives the player with the edge and the player it was compared against. */
   readonly onAskWhy: (preferred: Recommendation, other: Recommendation) => void;
-}): React.ReactElement {
+}): React.ReactElement | null {
   const [first, second] = recommendations;
   if (!first || !second) {
-    return <div className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">Select two players to compare.</div>;
+    return decision.recommendations.length < 2 ? (
+      <p role="status" className="p-3 text-sm text-muted-foreground">Choose a position with at least two players.</p>
+    ) : null;
   }
 
   const firstDiagnostics = first.diagnostics;
@@ -119,53 +127,47 @@ function HeadToHead({
   return (
     <>
       <div key={`${first.playerId}:${second.playerId}`}>
-        <section className="overflow-hidden rounded-xl border border-border/80 bg-card shadow-sm">
-          <div className="border-b border-border/70 px-4 py-3 text-2xs font-bold uppercase tracking-[0.12em] text-muted-foreground">
-            Head-to-head
-          </div>
-          <div className="grid grid-cols-[1.15fr_1fr_1fr] border-b border-border/70">
+        <section className="overflow-hidden rounded-xl bg-card">
+          <div className="grid grid-cols-[1.15fr_1fr_1fr]">
             <div />
             {[{ recommendation: first, player: firstPlayer }, { recommendation: second, player: secondPlayer }].map(({ recommendation, player }) => (
-              <div key={recommendation.playerId} className="min-w-0 border-l border-border/70 p-3 text-center">
+              <div key={recommendation.playerId} className="min-w-0 p-3 text-center">
                 <PlayerHeadshot
                   playerId={recommendation.playerId}
                   name={recommendation.playerName}
                   position={recommendation.position}
                   className="mx-auto size-12 rounded-lg"
                 />
-                <div className="mt-2 truncate text-2xs font-bold">{recommendation.playerName}</div>
-                <div className="mt-0.5 text-2xs text-muted-foreground">{recommendation.position}{player?.team ? ` · ${player.team}` : ''}</div>
+                <div className="mt-2 break-words text-xs font-bold">{recommendation.playerName}</div>
+                <div className="mt-0.5 text-2xs text-muted-foreground">{recommendation.position}{player?.team ? ` ${player.team}` : ''}</div>
               </div>
             ))}
           </div>
           {rows.map(([label, firstValue, secondValue]) => (
-            <div key={label} className="grid grid-cols-[1.15fr_1fr_1fr] border-b border-border/70 text-2xs last:border-b-0">
+            <div key={label} className="grid grid-cols-[1.15fr_1fr_1fr] text-2xs last:border-b-0">
               <div className="px-3 py-2.5 text-muted-foreground">{label}</div>
               <div className={cn(
-                'border-l border-border/70 px-2 py-2.5 text-center font-mono',
+                'px-2 py-2.5 text-center tabular-nums',
                 preferred.playerId === first.playerId && 'font-bold text-success'
               )}>{firstValue}</div>
               <div className={cn(
-                'border-l border-border/70 px-2 py-2.5 text-center font-mono',
+                'px-2 py-2.5 text-center tabular-nums',
                 preferred.playerId === second.playerId && 'font-bold text-success'
               )}>{secondValue}</div>
             </div>
           ))}
         </section>
-        <section className="mt-3 rounded-xl border border-success/30 bg-success/[0.07] p-4">
-          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-success">
-            <Target className="size-4" /> Edge: {preferred.playerName}
+        <section className="mt-3 rounded-xl bg-card p-4">
+          <div className="flex items-center gap-2 text-xs font-bold text-success">
+            Edge: {preferred.playerName}
           </div>
           <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
             {preferredExplanation}
           </p>
-          <p className="mt-2 text-2xs font-semibold uppercase tracking-wide text-muted-foreground">
-            {DECISION_LENS_LABELS[getDecisionLensForPolicy(decision.selection.policy)]} · rank #{String(decision.rankByPlayerId.get(preferred.playerId) ?? '—')}
-          </p>
         </section>
       </div>
       <Button className="w-full" onClick={() => { onAskWhy(preferred, preferred.playerId === first.playerId ? second : first); }}>
-        <Lightbulb className="size-4" /> Ask why
+        Ask why
       </Button>
     </>
   );
@@ -183,7 +185,7 @@ function AssistantPanel({
   readonly comparison?: Recommendation;
   readonly needs: readonly PositionNeed[];
 }): React.ReactElement {
-  const [lens, setLens] = React.useState<AssistantLens>('why');
+  const [lens, setLens] = useViewParam<AssistantLens>('question', 'why', ['why', 'compare', 'wait', 'roster']);
   const config = useDraftState((state) => state.config);
   const currentPick = useDraftView((view) => view.currentPick);
   const onClock = getTurnStatus({ currentPick, myPickPosition: config.myPickPosition, totalTeams: config.totalTeams, totalRounds: config.totalRounds, draftType: config.draftType }).kind === 'on-clock';
@@ -218,10 +220,7 @@ function AssistantPanel({
     <>
       <MotionFade motionKey={recommendation.playerId}>
         <section className={HERO_CARD}>
-          <div className="text-2xs font-bold uppercase tracking-[0.12em] text-success">
-            Assistant answer
-          </div>
-          <h2 className="mt-2 text-xl font-bold leading-tight">
+          <h2 className="text-xl font-bold leading-tight">
             {getAnswerHeadline({ name: recommendation.playerName, verdict, onClock, explainsComparison })}
           </h2>
           <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
@@ -229,7 +228,7 @@ function AssistantPanel({
           </p>
         </section>
       </MotionFade>
-      <div className="grid grid-cols-4 overflow-hidden rounded-xl border border-border/80 bg-card">
+      <div className="grid grid-cols-4 overflow-hidden rounded-xl bg-card">
         {([
           ['why', 'Why'],
           ['compare', 'Compare'],
@@ -242,8 +241,8 @@ function AssistantPanel({
             aria-pressed={lens === id}
             onClick={() => { setLens(id); }}
             className={cn(
-              'min-h-12 border-r border-border/70 px-1 text-2xs font-semibold last:border-r-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-              lens === id ? 'bg-success/10 text-success' : 'text-muted-foreground hover:bg-muted/40'
+              'min-h-11 px-1 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+              lens === id ? 'bg-primary/10 text-primary' : 'text-muted-foreground hover:bg-muted/40'
             )}
           >
             {label}
@@ -254,7 +253,6 @@ function AssistantPanel({
         <div key={`${lens}:${recommendation.playerId}:${comparison?.playerId ?? 'none'}`}>
           {lens === 'why' ? (
             <div>
-              <h3 className="text-xs font-bold uppercase tracking-[0.12em] text-success">Why this player?</h3>
               <div className="mt-3 space-y-3">
                 {reasons.map((reason) => (
                   <div key={reason} className="flex gap-2 border-b border-border/60 pb-3 text-sm last:border-b-0 last:pb-0">
@@ -266,26 +264,24 @@ function AssistantPanel({
             </div>
           ) : lens === 'compare' ? (
             <div>
-              <h3 className="text-xs font-bold uppercase tracking-[0.12em] text-success">Quick comparison</h3>
               {comparison ? (
                 <div className="mt-3 overflow-hidden rounded-lg border border-border/70 text-xs">
                   <div className="grid grid-cols-3 bg-muted/30 px-3 py-2 font-bold"><span>Signal</span><span>{recommendation.playerName}</span><span>{comparison.playerName}</span></div>
-                  <div className="grid grid-cols-3 border-t px-3 py-2"><span className="text-muted-foreground">Over fill-in</span><span className="font-mono text-success">{diagnostics ? formatSignedNumber(diagnostics.valueOverReplacement, 0) : '—'}</span><span className="font-mono">{comparison.diagnostics ? formatSignedNumber(comparison.diagnostics.valueOverReplacement, 0) : '—'}</span></div>
-                  <div className="grid grid-cols-3 border-t px-3 py-2"><span className="text-muted-foreground">Tier</span><span className="font-mono">{String(diagnostics?.tier ?? '—')}</span><span className="font-mono">{String(comparison.diagnostics?.tier ?? '—')}</span></div>
+                  <div className="grid grid-cols-3 border-t px-3 py-2"><span className="text-muted-foreground">Over fill-in</span><span className="tabular-nums text-success">{diagnostics ? formatSignedNumber(diagnostics.valueOverReplacement, 0) : '—'}</span><span className="tabular-nums">{comparison.diagnostics ? formatSignedNumber(comparison.diagnostics.valueOverReplacement, 0) : '—'}</span></div>
+                  <div className="grid grid-cols-3 border-t px-3 py-2"><span className="text-muted-foreground">Tier</span><span className="tabular-nums">{String(diagnostics?.tier ?? '—')}</span><span className="tabular-nums">{String(comparison.diagnostics?.tier ?? '—')}</span></div>
                 </div>
               ) : <p className="mt-3 text-sm text-muted-foreground">Select a second player in Compare.</p>}
             </div>
           ) : lens === 'wait' ? (
             <div>
-              <h3 className="text-xs font-bold uppercase tracking-[0.12em] text-success">Can I wait?</h3>
               <p className="mt-3 text-lg font-bold">{survival === null ? getMissingSurvivalText(recommendation, 'Still calculating') : `${String(survival)}% at pick ${diagnostics?.nextPickLabel ?? 'next'}`}</p>
               <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
                 {getWaitAnswer(verdict, finalPick)}
               </p>
               <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
                 {expectedAlternative
-                  ? `${expectedAlternative.playerName} is the expected ${recommendation.position} fallback at ${formatSignedNumber(expectedAlternative.expectedValue, 0)} expected pts over a fill-in starter.`
-                  : `No same-position fallback is projected for that selection.`}
+                  ? `${expectedAlternative.playerName} is the next available ${recommendation.position} at ${formatSignedNumber(expectedAlternative.expectedValue, 0)} expected pts over a fill-in starter.`
+                  : `No other player at this position is projected to be available.`}
               </p>
               {diagnostics?.survivalModelSource === 'league-history' ? (
                 <p className="mt-2 text-2xs leading-relaxed text-muted-foreground">
@@ -295,7 +291,6 @@ function AssistantPanel({
             </div>
           ) : (
             <div>
-              <h3 className="text-xs font-bold uppercase tracking-[0.12em] text-success">Roster need</h3>
               <p className="mt-3 text-lg font-bold">{need ? `${describeRosterFit(need)}.` : `No roster data for ${recommendation.position} yet.`}</p>
               <p className="mt-2 text-sm text-muted-foreground">{need ? `${getNeedSlotSummary(need)}.` : 'Roster context is unavailable.'}</p>
             </div>
@@ -328,8 +323,7 @@ function SidePanelContent({
   readonly sync: ReturnType<typeof useSidePanelSync>;
   readonly onOpenWorkspace?: (() => void) | undefined;
 }): React.ReactElement {
-  const [view, setView] = React.useState<SidePanelView>('draft');
-  const [positionFilter, setPositionFilter] = React.useState<PositionFilter>('ALL');
+  const { view, setView, positionFilter, setPositionFilter } = usePanelFilters();
   const [selectedPlayerIds, setSelectedPlayerIds] = React.useState<readonly string[] | null>(null);
   // Set by Compare's "Ask why" so the Assistant explains the compared players, not the global top pick.
   const [assistantFocus, setAssistantFocus] = React.useState<{ readonly playerId: string; readonly playerName: string; readonly comparisonId: string; readonly comparisonName: string } | null>(null);
@@ -399,7 +393,7 @@ function SidePanelContent({
     setAssistantFocus(null);
     setLostFocusNotice(null);
     setView(next);
-  }, []);
+  }, [setView]);
 
   const toggleSelectedPlayer = React.useCallback((playerId: string): void => {
     setSelectedPlayerIds((selection) => {
@@ -436,14 +430,10 @@ function SidePanelContent({
               <ChevronLeft className="size-5" />
             </button>
           )}
-          title={view === 'draft' ? 'Fantasy Draft' : view === 'compare' ? 'Compare players' : view === 'assistant' ? 'Assistant' : 'My roster'}
+          title={panelTitle[view]}
           subtitle={view === 'draft' && leagueSettings.source === 'espn' ? (
             <div className="mt-0.5 truncate text-2xs text-muted-foreground">
-              {String(leagueSettings.totalTeams)}-team {receptionScoringLabel(leagueSettings.scoringRules.receiving.reception)} · {leagueSettings.keepersEnabled ? 'keepers' : 'no keepers'}
-            </div>
-          ) : view !== 'draft' ? (
-            <div className="mt-0.5 flex items-center gap-1 text-2xs text-success">
-              <Radio className="size-2.5" /> Live decision state
+              {String(leagueSettings.totalTeams)}-team {receptionScoringLabel(leagueSettings.scoringRules.receiving.reception)}, {leagueSettings.keepersEnabled ? 'keepers' : 'no keepers'}
             </div>
           ) : null}
         />
@@ -482,7 +472,6 @@ function SidePanelContent({
             <RecommendationHero
               decision={activeDecision}
               player={topRecommendation ? playerById.get(topRecommendation.playerId) : undefined}
-              onCompare={() => { showView('compare'); }}
               onAskWhy={() => { showView('assistant'); }}
             />
             <ComparisonList
@@ -494,7 +483,7 @@ function SidePanelContent({
             />
             <RosterPressure needs={needs} />
             <Button variant="outline" className="w-full" onClick={openFullDraftRoom}>
-              Open full draft room <ExternalLink className="size-4" />
+              Open draft in new tab <ExternalLink className="size-4" />
             </Button>
           </>
         ) : view === 'compare' ? (
@@ -509,20 +498,12 @@ function SidePanelContent({
                 setView('assistant');
               }}
             />
-            <div className={PANEL_CARD}>
-              <div className={PANEL_LABEL}>
-                Top {positionFilter === 'ALL' ? 'available' : positionFilter} options
-              </div>
-              <ComparisonList
+            <ComparisonList
                 decision={activeDecision}
                 playerById={playerById}
                 selectedIds={new Set(selectedPlayerIds)}
                 onToggle={toggleSelectedPlayer}
-              />
-            </div>
-            <Button variant="outline" className="w-full" onClick={() => { showView('draft'); }}>
-              <ChevronLeft className="size-4" /> Return to Draft
-            </Button>
+            />
           </>
         ) : view === 'assistant' ? (
           <>
@@ -545,7 +526,7 @@ function SidePanelContent({
 }
 
 /**
- * Player data failed to load: the panel keeps its header and status card (with Open local workspace in its footer),
+ * Player data failed to load: the panel keeps its header and status card (with Open draft workspace in its footer),
  * and the error and Retry take the recommendation's place. Retry refetches the failed requests without a reload.
  */
 function SidePanelDataError({ status }: { readonly status: React.ReactNode }): React.ReactElement {

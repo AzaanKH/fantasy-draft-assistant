@@ -76,10 +76,21 @@ function button(match: (button: HTMLButtonElement) => boolean): HTMLButtonElemen
 const click = (element: HTMLElement) => { act(() => { element.click(); }); };
 const option = (name: string) => button(candidate => candidate.getAttribute('aria-pressed') !== null && candidate.textContent.includes(name));
 
+it('labels a local mock without a connection warning or a second pick number', () => {
+  act(() => {
+    store.getState().setConfig({ totalTeams: 4, totalRounds: 3, myPickPosition: 1, draftType: 'snake' });
+    store.getState().setSessionMode('mock');
+  });
+  expect(container.textContent).toContain('Mock draft');
+  expect(container.textContent).not.toContain('No draft connected');
+  expect(container.querySelector('[aria-label="Current pick"]')?.textContent).toBe('1.01');
+  expect(container.querySelector('.draft-turn-banner-text')?.textContent).toBe("You're on the clock");
+});
+
 it('explains the compared winner, not the global top pick, and drops the redundant compare action', () => {
   click(option('Top Pick'));
   click(option('Third Option'));
-  click(button(candidate => candidate.textContent === 'Compare 2 players'));
+  click(button(candidate => candidate.textContent === 'Compare players'));
 
   // The head-to-head already reflects the selection, so its list has no second Compare action.
   expect([...container.querySelectorAll('button')].some(candidate => candidate.textContent.startsWith('Compare '))).toBe(false);
@@ -94,7 +105,7 @@ it('explains the compared winner, not the global top pick, and drops the redunda
 it('says so when the explained player is drafted, then falls back to the top pick', () => {
   click(option('Top Pick'));
   click(option('Third Option'));
-  click(button(candidate => candidate.textContent === 'Compare 2 players'));
+  click(button(candidate => candidate.textContent === 'Compare players'));
   click(button(candidate => candidate.textContent.trim() === 'Ask why'));
   const edge = /^(.+) has the edge in this comparison\.$/.exec(container.querySelector('h2')?.textContent ?? '')?.[1];
   const edgePlayer = fixtures.players.find(player => player.name === edge);
@@ -120,7 +131,7 @@ it('replaces a drafted head-to-head opponent instead of comparing the winner wit
   for (const candidate of [...container.querySelectorAll<HTMLButtonElement>('button[aria-pressed="true"]')]) click(candidate);
   click(option('Second Option'));
   click(option('Third Option'));
-  click(button(candidate => candidate.textContent === 'Compare 2 players'));
+  click(button(candidate => candidate.textContent === 'Compare players'));
   click(button(candidate => candidate.textContent.trim() === 'Ask why'));
   const edge = /^(.+) has the edge in this comparison\.$/.exec(container.querySelector('h2')?.textContent ?? '')?.[1];
   const loser = fixtures.players.find(player => player.name !== edge && player.name !== 'Top Pick');
