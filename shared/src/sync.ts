@@ -82,6 +82,26 @@ export function normalizeSleeperPick(pick: SleeperDraftPick): DraftPickEvent {
   };
 }
 
+/**
+ * Credits each pick to the team that made it. `draft_slot` is the board column, which stays with the original owner
+ * when a pick is traded; `roster_id` names the team that has it. Mock drafts send no roster IDs, so they keep the column.
+ */
+export function normalizeSleeperPicks(
+  draft: Pick<SleeperDraftMetadata, 'slot_to_roster_id' | 'settings'>,
+  picks: readonly SleeperDraftPick[]
+): DraftPickEvent[] {
+  const teamIndexByRoster = new Map<number, number>();
+  for (const [slot, rosterId] of Object.entries(draft.slot_to_roster_id ?? {})) {
+    const teamIndex = Number(slot) - 1;
+    if (rosterId !== null && isBoundedInteger(teamIndex, 0, draft.settings.teams - 1)) teamIndexByRoster.set(rosterId, teamIndex);
+  }
+  return picks.map((pick) => {
+    const event = normalizeSleeperPick(pick);
+    const owner = pick.roster_id === null ? undefined : teamIndexByRoster.get(pick.roster_id);
+    return owner === undefined ? event : { ...event, teamIndex: owner };
+  });
+}
+
 export function normalizeSleeperDraftMetadata(
   draft: SleeperDraftMetadata,
   leagueSettings?: LeagueSettings

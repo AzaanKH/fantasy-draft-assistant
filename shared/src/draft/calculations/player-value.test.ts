@@ -111,6 +111,15 @@ describe('mergePlayerData', () => {
     expect(player?.injuryRiskScore).toBe(risk);
   });
 
+  it.each([
+    ['Out', 'out', 9], ['IR', 'out', 9], ['PUP', 'out', 9],
+    ['Questionable', 'questionable', 6.5], ['Doubtful', 'questionable', 6.5],
+    ['NA', 'healthy', 2], [null, 'healthy', 2],
+  ] as const)('reads a Sleeper injury designation of %s on an active roster as %s', (injuryStatus, newsStatus, risk) => {
+    const [player] = mergePlayerData([createEcrPlayer()], [], [], [createSleeperPlayer({ status: 'Active', injuryStatus })], teamEnvironment);
+    expect(player).toMatchObject({ newsStatus, injuryRiskScore: risk });
+  });
+
   it.each([' Jr.', ' Jr', ' Sr.', ' II', ' III'])('matches a name whose%s suffix only one source has', (suffix) => {
     const [player] = mergePlayerData([createEcrPlayer({ name: `Test Player${suffix}` })], [], [], [createSleeperPlayer()], teamEnvironment);
     expect(player?.id).toBe('123');

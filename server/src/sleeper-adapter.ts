@@ -2,7 +2,7 @@ import { decodeSleeperDraftMetadata, decodeSleeperDraftPickList } from '@fantasy
 import {
   normalizeSleeperDraftMetadata,
   resolveSleeperDraftLeagueId,
-  normalizeSleeperPick,
+  normalizeSleeperPicks,
 } from '@fantasy-draft/shared/sync';
 import {
   isSleeperLeague,
@@ -94,7 +94,7 @@ export class SleeperSyncAdapter implements DraftSyncAdapter {
 
       return {
         draft: normalizeSleeperDraftMetadata(draft, leagueSettings),
-        picks: picks.map(normalizeSleeperPick),
+        picks: normalizeSleeperPicks(draft, picks),
       };
     });
   }

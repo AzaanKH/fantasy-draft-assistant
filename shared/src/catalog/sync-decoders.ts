@@ -29,6 +29,7 @@ const sleeperDraftMetadata = /* @__PURE__ */ openStruct({
   metadata: /* @__PURE__ */ Schema.optional(/* @__PURE__ */ openStruct({ league_id: /* @__PURE__ */ Schema.optional(/* @__PURE__ */ Schema.NullOr(Schema.String)) })),
   status, type: draftType,
   settings: /* @__PURE__ */ openStruct({ teams, rounds, pick_timer: timer }), draft_order: draftOrder,
+  slot_to_roster_id: /* @__PURE__ */ Schema.optional(/* @__PURE__ */ Schema.NullOr(/* @__PURE__ */ Schema.Record(Schema.String, /* @__PURE__ */ Schema.NullOr(Schema.Finite)))),
 });
 const point = Schema.Finite;
 const positionRequirement = /* @__PURE__ */ Schema.Struct({ starters: Schema.Finite, max: Schema.Finite });

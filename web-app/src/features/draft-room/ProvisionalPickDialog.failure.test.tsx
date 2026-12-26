@@ -124,3 +124,19 @@ it('reports a failure that arrives in the same tick as Cancel, while the closing
   expect(notice?.querySelector('button')).toBeTruthy();
   expect(getPickLock(workspaceForTestStore(store)).isLocked()).toBe(false);
 });
+
+it('offers a keeper slot again once the provider drafted that keeper elsewhere', () => {
+  act(() => { root.unmount(); });
+  const [keeper, next] = VISUAL_PLAYERS;
+  if (!keeper || !next) throw new Error('Missing visual players');
+  store.getState().preloadKeepers([{
+    playerId: keeper.id, playerName: keeper.name, position: keeper.position, teamIndex: 1, round: 1, isMyKeeper: false,
+  }]);
+  store.getState().reconcileSyncedPicks([{
+    pickNumber: 1, playerId: keeper.id, playerName: keeper.name, position: keeper.position, teamIndex: 0, teamName: 'My Team', isMyPick: true,
+  }], 2);
+  root = createRoot(container);
+  mount();
+  // Pick 2 was the keeper's slot; it is on the clock now, so the form starts there instead of skipping to pick 3.
+  expect(document.querySelector<HTMLSelectElement>('select[aria-label="Team and draft position"]')?.value).toBe('2');
+});

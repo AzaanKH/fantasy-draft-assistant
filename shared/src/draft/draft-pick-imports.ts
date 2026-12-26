@@ -193,14 +193,14 @@ export function resolveDraftPickImports(
       continue;
     }
 
-    const isMyPick = pick.draftSlot === myPickPosition;
+    const isMyPick = pick.teamIndex === myPickPosition - 1;
     importedPicks.push({
       pickNumber: pick.pickNumber,
       playerId: matchedPlayer.id,
       playerName: matchedPlayer.name,
       position: matchedPlayer.position,
       teamIndex: pick.teamIndex,
-      teamName: isMyPick ? 'My Team' : `Team ${String(pick.draftSlot)}`,
+      teamName: isMyPick ? 'My Team' : `Team ${String(pick.teamIndex + 1)}`,
       isMyPick,
     });
   }
