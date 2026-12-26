@@ -1,3 +1,4 @@
+import { useViewParam } from '@/lib/use-view-param';
 import { useDraftState } from '@/workspace/WorkspaceProvider';
 import { useDraftView } from '@/workspace/useDraftView';
 import { RANKING_LABELS } from '@/lib/demo-mode';
@@ -5,13 +6,10 @@ import * as React from 'react';
 import { DECISION_LENS_LABELS } from '@fantasy-draft/shared/draft';
 import { MAX_PLAYER_NAME_LENGTH } from '@fantasy-draft/shared/units';
 import {
-  type Position,
   KICKER_DEFENSE_POSITIONS,
   OFFENSIVE_POSITIONS,
-  POSITIONS,
 } from '@fantasy-draft/shared/league';
 import {
-  type RosterRequirements,
 } from '@fantasy-draft/shared/league';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { Search } from 'lucide-react';
@@ -38,39 +36,11 @@ import { getRecommendationReason } from './recommendation-reason';
 import { POOL_ACTIVE_HINT_ID, usePoolKeyboard } from './usePoolKeyboard';
 import { useDraftSessionKey, useLandedPick, useLeavingPoolRow } from './usePickLanded';
 import { ProvisionalPickDialog } from './ProvisionalPickDialog';
-import { getRosterSlots } from './roster-slots';
 
 const POSITION_FILTERS: readonly PositionFilter[] = ['ALL', ...OFFENSIVE_POSITIONS, 'FLEX', ...KICKER_DEFENSE_POSITIONS];
 
-interface FilterCount {
-  readonly filled: number;
-  readonly target: number;
-}
-
 function getFilterLabel(position: PositionFilter): string {
   return position === 'ALL' ? 'All' : position;
-}
-
-/** Filled starter slots per filter, matching the roster sidebar; positions without starters show no count. */
-function getFilterCounts(
-  roster: Readonly<Record<Position, readonly string[]>>,
-  requirements: RosterRequirements,
-  totalRounds: number
-): ReadonlyMap<PositionFilter, FilterCount> {
-  const slots = getRosterSlots(roster, requirements);
-  const counts = new Map<PositionFilter, FilterCount>([[
-    'ALL',
-    { filled: slots.filter((slot) => slot.playerId).length, target: totalRounds },
-  ]]);
-  for (const label of [...POSITIONS, 'FLEX'] as const) {
-    const starterSlots = slots.filter((slot) => slot.label === label);
-    if (starterSlots.length === 0) continue;
-    counts.set(label, {
-      filled: starterSlots.filter((slot) => slot.playerId).length,
-      target: starterSlots.length,
-    });
-  }
-  return counts;
 }
 
 /** Fills the pool's scroll area while player data loads; the area's height is fixed, so the count only needs to cover it. */
@@ -118,13 +88,12 @@ export function DraftPlayerPool({ onOpenAssistant, onRevealRequest, heading, too
   const { players: basePlayers, isLoading } = usePlayerDataQuery();
   const { output, overall, readiness, recommendationsBlocked, recommendationsBlockedByProviderIdentity, nextPickAvailabilityById } = useDraftDecision();
   const undraftedPlayers = useUndraftedPlayers();
-  const [positionFilter, setPositionFilter] = React.useState<PositionFilter>('ALL');
-  const [searchQuery, setSearchQuery] = React.useState('');
+  const [positionFilter, setPositionFilter] = useViewParam<PositionFilter>('poolPosition', 'ALL', POSITION_FILTERS);
+  const [searchQuery, setSearchQuery] = useViewParam<string>('q', '');
   const deferredSearchQuery = React.useDeferredValue(searchQuery.trim().toLowerCase());
   const queuedPlayerIds = useDraftView((view) => view.shortlistedPlayerIds);
   const { togglePlayerQueued, addPlayerToQueue } = useQueueActions(basePlayers);
   const sessionMode = useDraftState((state) => state.sessionMode);
-  const myRoster = useDraftView((view) => view.myRoster);
   const config = useDraftState((state) => state.config);
   const currentPick = useDraftView((view) => view.currentPick);
   // The availability column names the pick it estimates, as the Assistant's table does.
@@ -145,10 +114,6 @@ export function DraftPlayerPool({ onOpenAssistant, onRevealRequest, heading, too
     [config.rosterRequirements, deferredSearchQuery, overall.recommendations, positionFilter, undraftedPlayers]
   );
   const tierCounts = React.useMemo(() => countAvailableByTier(undraftedPlayers), [undraftedPlayers]);
-  const filterCounts = React.useMemo(
-    () => getFilterCounts(myRoster, config.rosterRequirements, config.totalRounds),
-    [config.rosterRequirements, config.totalRounds, myRoster]
-  );
   const rankLabel = DECISION_LENS_LABELS[output.selectedLens];
   // Filtering changes the first visible row, but never the active lens's pick.
   const pick = recommendationsBlocked ? null : output.selected;
@@ -238,7 +203,6 @@ export function DraftPlayerPool({ onOpenAssistant, onRevealRequest, heading, too
         {heading}
         <div className="draft-position-filters" role="group" aria-label="Filter by position">
           {POSITION_FILTERS.map((position) => {
-            const count = filterCounts.get(position);
             return (
               <button
                 key={position}
@@ -251,8 +215,6 @@ export function DraftPlayerPool({ onOpenAssistant, onRevealRequest, heading, too
                 }}
               >
                 <span>{getFilterLabel(position)}</span>
-                {count ? <small aria-hidden="true">{String(count.filled)} / {String(count.target)}</small> : null}
-                {count ? <span className="sr-only">, {String(count.filled)} of {String(count.target)} filled</span> : null}
               </button>
             );
           })}
@@ -270,6 +232,7 @@ export function DraftPlayerPool({ onOpenAssistant, onRevealRequest, heading, too
             }}
             onKeyDown={keyboard.onSearchKeyDown}
             placeholder="Search player or team"
+            title={`Press / to search. Use the arrow keys to move, Enter to ${keyboard.enterHint} and Q to toggle the queue.`}
             aria-keyshortcuts="/ Control+K Meta+K"
             aria-describedby="draft-pool-shortcuts"
             className="draft-search-input pl-9 pr-9"
@@ -353,6 +316,7 @@ export function DraftPlayerPool({ onOpenAssistant, onRevealRequest, heading, too
                   >
                     <DraftPlayerPoolRow
                       player={player}
+                      onView={recommendationsBlocked ? undefined : () => { onOpenAssistant({ lens: 'why', selectedPlayerId: player.id }); }}
                       canDraft={canDraft}
                       positionFull={canDraftNow && !canDraftPlayer(player)}
                       showDraftAction={sessionMode === 'mock'}
@@ -377,21 +341,31 @@ export function DraftPlayerPool({ onOpenAssistant, onRevealRequest, heading, too
               })}
             </div>
           ) : (
-            <div role="rowgroup"><div role="row"><div role="gridcell" aria-colspan={columnCount} className="p-6 text-sm text-muted-foreground">No available players match these filters.</div></div></div>
+            <div role="rowgroup">
+              <div role="row">
+                <div role="gridcell" aria-colspan={columnCount} className="p-6 text-sm text-muted-foreground">
+                  {positionFilter !== 'ALL' || deferredSearchQuery ? (
+                    <>
+                      No matching players{' '}
+                      <button type="button" className="underline" onClick={() => { setPositionFilter('ALL'); setSearchQuery(''); }}>Clear filters</button>
+                    </>
+                  ) : 'No available players'}
+                </div>
+              </div>
+            </div>
           )}
         </div>
       </div>
       <div className="draft-pool-footer" data-failed={shownFailure !== null || undefined}>
-        <span>
+        <span className={shownFailure || pickInFlight ? undefined : 'sr-only'} role="status">
           {(() => {
             const footer = poolFooterMessage({ isLoading, failure: shownFailure, pickInFlight, mockWaiting: sessionMode === 'mock' && !canDraft, shown: rows.length });
             return footer.tone === 'danger' ? <span className="text-danger">{footer.text}</span> : footer.text;
           })()}
         </span>
-        <span id="draft-pool-shortcuts" className="draft-pool-shortcuts">
-          <kbd>/</kbd> search · <kbd>↑</kbd><kbd>↓</kbd> move · <kbd>Enter</kbd> {keyboard.enterHint} · <kbd>Q</kbd> add or remove from queue
+        <span id="draft-pool-shortcuts" className="draft-pool-shortcuts sr-only">
+          Press / to search. Use the arrow keys to move, Enter to {keyboard.enterHint} and Q to toggle the queue.
         </span>
-        <span className="draft-pool-order" title={`Ordered by ${orderLabel}`}>Ordered by {orderLabel}</span>
       </div>
       <p className="sr-only" aria-live="polite">{keyboard.announcement}</p>
       <span id={POOL_ACTIVE_HINT_ID} hidden>{keyboard.activeHint}</span>

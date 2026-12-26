@@ -6,7 +6,6 @@ import * as React from 'react';
 import { FADE_KEYFRAMES, MOTION_MS, useChangeAnimation, usePrefersReducedMotion } from '@/components/motion';
 import { PlayerHeadshot } from '@/components/PlayerHeadshot';
 import { RangeBar } from '@/components/RangeBar';
-import { DraftIcon } from '@/components/DraftIcon';
 import { Button } from '@/components/ui/button';
 import { SUGGESTION_COUNT } from '@/features/draft-room/SuggestionActionsContext';
 import { getRecommendationVerdict } from '@/features/draft-room/suggestion-reasons';
@@ -189,12 +188,10 @@ function HeroCall({ view, output, lens, onLensChange, byPosition, availabilityBy
       <div className="call-main" data-suggestion-call={hero.playerId}>
         <span className="call-headshot" data-position={hero.position}>
           <PlayerHeadshot playerId={hero.playerId} name={hero.playerName} position={hero.position} team={player?.team} className="call-headshot-image helmet" />
-          {player?.team ? <span className="call-team">{player.team}</span> : null}
         </span>
         <div className="call-copy">
-          <p className="rec-role"><DraftIcon name="assistant" className="size-4" /> Assistant Recommendation</p>
           <h1 className="call-name" title={`Draft ${hero.playerName}`}><span className="call-verb">Draft</span> {hero.playerName}</h1>
-          <p className="call-why" title={`${hero.position} · ${reason}`}><span className="position-text" data-position={hero.position}>{hero.position}</span> · {reason}</p>
+          <p className="call-why" title={reason}><span className="position-text" data-position={hero.position}>{hero.position}</span>{player?.team ? <span className="ml-1"> {player.team}</span> : null}<span className="ml-2"> {reason}</span></p>
         </div>
         <div className="call-actions">
           <ViewedPlayerAction player={player} playerName={hero.playerName} mode={draft.mode} provider={draft.provider}
@@ -264,7 +261,7 @@ function SeasonRangeRow({ range, scale, experts }: {
     <div className="call-range">
       {bar ? <><span>Season range</span>{bar}</> : null}
       {experts ? (
-        <p><strong>Experts avg {experts.average}</strong>{experts.span ? <> · {experts.span}</> : null}</p>
+        <p><strong>Experts avg {experts.average}</strong>{experts.span ? <>, {experts.span}</> : null}</p>
       ) : null}
     </div>
   );

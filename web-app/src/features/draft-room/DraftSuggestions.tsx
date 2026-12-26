@@ -124,12 +124,12 @@ function SuggestionList({
   const shared = useSharedSuggestionActions();
   if (!shared) throw new Error('SuggestionList renders inside WithSuggestionActions');
   const { playerById, playersLoading, queuedSet, actionById, draft, togglePlayerQueued, actOnSuggestion, setRecordPlayerId, showAnother } = shared;
-  // Only the Assistant shows "Show another option"'s extra rows; the dock keeps its four.
+  // Only the Assistant shows "Show more"'s extra rows; the dock keeps its four.
   const suggestions = React.useMemo(
     () => variant === 'assistant' ? shared.suggestions : shared.suggestions.slice(0, SUGGESTION_COUNT),
     [shared.suggestions, variant]
   );
-  // The row a press of "Show another option" added, said once to screen readers.
+  // The row a press of "Show more" added, said once to screen readers.
   const [added, setAdded] = React.useState('');
   const suggestionIds = React.useMemo(() => suggestions.map((recommendation) => recommendation.playerId), [suggestions]);
   const listRef = React.useRef<HTMLOListElement>(null);
@@ -249,7 +249,7 @@ function SuggestionList({
       </ol>
       {canShowAnother ? (
         <Button variant="outline" className="mt-2 w-full" onClick={onShowAnother}>
-          <Plus aria-hidden="true" /> Show another option
+          <Plus aria-hidden="true" /> Show more
         </Button>
       ) : null}
       {variant === 'assistant' ? <p role="status" className="sr-only" data-suggestion-added="">{added}</p> : null}

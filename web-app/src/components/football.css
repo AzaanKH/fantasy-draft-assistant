@@ -23,12 +23,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-.draft-football {
-  width: 100%;
-  height: 56px;
-  background: url(../assets/football/football.webp) center / contain no-repeat;
-  filter: drop-shadow(0 5px 4px color-mix(in srgb, var(--night-ink) 20%, transparent));
-}
 
 /* Keep small monograms legible. Larger portraits have room for the collar and shoulders. */
 .player-headshot {

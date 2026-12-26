@@ -1,7 +1,6 @@
 import { describeMissingAvailability, formatAvailabilityPercent, getNextPickAvailability } from '@/lib/next-pick-availability';
 import { type Player } from '@fantasy-draft/shared/league';
 import * as React from 'react';
-import { GitCompareArrows, Lightbulb } from 'lucide-react';
 import { PlayerHeadshot } from '@/components/PlayerHeadshot';
 import { MotionFade } from '@/components/motion';
 import { Button } from '@/components/ui/button';
@@ -21,7 +20,7 @@ function HeroStat({ value, label, muted = false, positive = false }: {
 }): React.ReactElement {
   return (
     <span className="whitespace-nowrap">
-      <strong className={muted ? 'font-semibold text-muted-foreground' : cn('font-mono font-bold', positive && 'text-success')}>{value}</strong>
+      <strong className={muted ? 'font-semibold text-muted-foreground' : cn('tabular-nums font-bold', positive && 'text-success')}>{value}</strong>
       {' '}<span className="text-muted-foreground">{label}</span>
     </span>
   );
@@ -29,25 +28,23 @@ function HeroStat({ value, label, muted = false, positive = false }: {
 
 /**
  * The top recommendation, compact enough that the compare list starts on the first screen at 360-420px: a small
- * headshot, one stat line, one plain sentence that adds what the stats do not, and two small actions.
+ * headshot, one stat line, one plain sentence that adds what the stats do not, and an analysis action.
  */
 export function RecommendationHero({
   decision,
   player,
-  onCompare,
   onAskWhy,
 }: {
   readonly decision: DraftDecisionView;
   readonly player?: Player;
-  readonly onCompare: () => void;
   readonly onAskWhy: () => void;
 }): React.ReactElement {
   const recommendation = decision.preferred ?? undefined;
   if (!recommendation) {
     return (
-      <section className="rounded-xl border border-border/80 bg-card p-5 text-center">
-        <h2 className="font-bold">No recommendation available</h2>
-        <p className="mt-2 text-sm text-muted-foreground">Try another position or wait for the next synced pick.</p>
+      <section className="rounded-xl bg-card p-5 text-center">
+        <h2 className="font-bold">No players available</h2>
+        <p className="mt-2 text-sm text-muted-foreground">Choose another position.</p>
       </section>
     );
   }
@@ -59,30 +56,27 @@ export function RecommendationHero({
 
   return (
     <section className={HERO_CARD}>
-      <div className="flex items-center justify-between gap-2">
-        <div className="text-2xs font-bold uppercase tracking-[0.12em] text-muted-foreground">Your best pick</div>
-        <VerdictChip verdict={getRecommendationVerdict(recommendation)} />
-      </div>
       <MotionFade motionKey={recommendation.playerId}>
-        <div className="mt-2 flex items-center gap-2.5">
+        <div className="flex items-center gap-2.5">
           <PlayerHeadshot
             playerId={recommendation.playerId}
             name={recommendation.playerName}
             position={recommendation.position}
-            className="size-11 rounded-lg border border-border/80"
+            className="size-11 rounded-lg"
           />
           <div className="min-w-0 flex-1">
-            <div className="truncate text-base font-bold leading-6">{recommendation.playerName}</div>
+            <h2 className="text-lg font-bold leading-6">{recommendation.playerName}</h2>
             <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
-              <span className="position-text font-mono font-bold" data-position={recommendation.position}>{recommendation.position}</span>
-              {player?.team ? <span>· {player.team}</span> : null}
+              <span className="position-text tabular-nums font-bold" data-position={recommendation.position}>{recommendation.position}</span>
+              {player?.team ? <span>{player.team}</span> : null}
+              <VerdictChip verdict={getRecommendationVerdict(recommendation)} />
               {player ? <PlayerStatusFacts player={player} /> : null}
             </div>
           </div>
         </div>
       </MotionFade>
       <div className="mt-2 flex flex-wrap gap-x-3 gap-y-0.5 text-xs">
-        <HeroStat value={diagnostics ? formatSignedNumber(diagnostics.valueOverReplacement, 0) : 'Not estimated'} label="Over fill-in" muted={!diagnostics} positive />
+        <HeroStat value={diagnostics ? formatSignedNumber(diagnostics.valueOverReplacement, 0) : 'Not estimated'} label="over fill-in" muted={!diagnostics} positive />
         <HeroStat value={`Tier ${String(diagnostics?.tier ?? '?')}`} label={diagnostics?.isLastInTier ? 'last in tier' : 'at position'} />
         <HeroStat
           value={missingAvailability ?? formatAvailabilityPercent(availability)}
@@ -91,14 +85,7 @@ export function RecommendationHero({
         />
       </div>
       {explanation ? <p className="mt-2 text-xs leading-5 text-muted-foreground">{explanation}</p> : null}
-      <div className="mt-2.5 flex gap-2">
-        <Button size="sm" className="min-w-max flex-1" onClick={onCompare}>
-          <GitCompareArrows className="size-4" /> Compare options
-        </Button>
-        <Button size="sm" className="min-w-max flex-1" variant="outline" onClick={onAskWhy}>
-          <Lightbulb className="size-4" /> Ask why
-        </Button>
-      </div>
+      <Button size="sm" className="mt-2.5 w-full" variant="outline" onClick={onAskWhy}>Ask why</Button>
     </section>
   );
 }

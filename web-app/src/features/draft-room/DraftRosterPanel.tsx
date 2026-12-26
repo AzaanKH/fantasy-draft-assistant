@@ -30,7 +30,6 @@ export function DraftRosterPanel(): React.ReactElement {
     () => createSlotSequence({ type: config.draftType, teams: config.totalTeams, rounds: config.totalRounds }),
     [config.draftType, config.totalRounds, config.totalTeams]
   );
-  const rosterSize = slots.filter((slot) => slot.playerId).length;
   // The slot a pick just filled gets a brief highlight, so "pick landed" is visible on the roster too.
   // Keyed by the draft session, so opening another saved draft never reads as a pick landing.
   const sessionKey = useDraftSessionKey();
@@ -54,7 +53,7 @@ export function DraftRosterPanel(): React.ReactElement {
     <div className="draft-roster">
       <div className="draft-roster-heading">
         <h3>Drafted players</h3>
-        <span>Slot {String(config.myPickPosition)} · {String(rosterSize)} / {String(config.totalRounds)}</span>
+        <span>Slot {String(config.myPickPosition)}</span>
       </div>
       {groups.map((group) => (
         <section key={group.label} className="draft-roster-group" aria-labelledby={`draft-roster-${group.label.toLowerCase()}`}>
@@ -68,7 +67,7 @@ export function DraftRosterPanel(): React.ReactElement {
               const pick = slot.playerId ? pickByPlayerId.get(slot.playerId) : undefined;
               const name = player?.name ?? pick?.playerName;
               const position = player?.position ?? pick?.position;
-              const details = player ? `${player.team} · Bye ${formatBye(player.byeWeek)}` : null;
+              const details = player ? `${player.team}, Bye ${formatBye(player.byeWeek)}` : null;
               return (
                 <li key={`${slot.label}-${String(index)}`} className="draft-roster-slot" data-just-filled={slot.playerId && slot.playerId === justFilledId ? '' : undefined}>
                   <span className="draft-slot-badge" data-position={slot.label}>{slot.label}</span>
@@ -88,7 +87,7 @@ export function DraftRosterPanel(): React.ReactElement {
                           <span className="draft-roster-meta">
                             {[slot.label === 'FLEX' || slot.label === 'BN' ? position : null, details]
                               .filter(Boolean)
-                              .join(' · ')}
+                              .join(', ')}
                           </span>
                         ) : null}
                       </span>

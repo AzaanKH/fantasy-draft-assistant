@@ -509,9 +509,9 @@ function rehearsePrimaryLeague(workspace: Workspace, now: number): PrimaryLeague
     })
   );
   const visibleOutcomes = [
-    ['Confirmed', 'Confirmed · 1'],
-    ['Corrected', 'Corrected · 1'],
-    ['Removed', 'Removed · 1'],
+    ['Confirmed', 'Confirmed: 1'],
+    ['Corrected', 'Corrected: 1'],
+    ['Removed', 'Removed: 1'],
   ].filter(([, text]) => reconciliationMarkup.includes(text ?? ''))
     .map(([label]) => label ?? '');
   failUnless(reconciliation.confirmations.length === 1, 'Reconciliation did not confirm one matching Provisional Pick.');

@@ -68,6 +68,14 @@ it('shows the side panel loading state while player data loads', () => {
   expect(page).toContain(markup());
 });
 
+it('keeps the requested tab and filter visible while the side panel loads', () => {
+  window.history.replaceState(null, '', '/sidepanel?panel=compare&panelPosition=WR');
+  render(createElement(SidePanelSkeleton));
+  expect(container.querySelector('h1')?.textContent).toBe('Compare players');
+  expect(container.querySelector('nav [aria-current="page"]')?.textContent).toBe('Compare');
+  expect(container.querySelector('button[aria-pressed="true"]')?.textContent).toBe('WR');
+});
+
 it('keeps the header and status card when player data fails, with the error, Retry and the workspace action inside', () => {
   state.isLoading = false;
   state.isError = true;
@@ -75,7 +83,7 @@ it('keeps the header and status card when player data fails, with the error, Ret
     render(createElement(QueryClientProvider, { client: new QueryClient() }, <SidePanelPage onOpenWorkspace={vi.fn()} />));
     expect(container.querySelector('header')?.textContent).toContain('Fantasy Draft');
     expect(container.querySelector('[role="alert"]')?.textContent).toMatch(/player data/i);
-    const workspace = [...container.querySelectorAll('button')].find((button) => button.textContent === 'Open local workspace');
+    const workspace = [...container.querySelectorAll('button')].find((button) => button.textContent === 'Open draft workspace');
     // In the status card's own footer, beside the current pick, not floating on its own.
     expect(workspace?.closest('[class*="grid"]')?.querySelector('[aria-label="Current pick"]')).not.toBeNull();
     expect([...container.querySelectorAll('button')].some((button) => button.textContent === 'Retry')).toBe(true);

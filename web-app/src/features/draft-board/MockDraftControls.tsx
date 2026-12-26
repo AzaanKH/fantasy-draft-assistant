@@ -290,10 +290,9 @@ export function MockDraftControls({
   const requestRestart = (): void => { if (needsConfirm) setConfirming('restart'); else restart(); };
   // Mid-draft rule edits only apply on restart, so the footer offers restart or discard instead of a plain close.
   const pendingRules = draftStarted && rulesChanged;
-  const hasKeepers = effectiveKeepers.length > 0;
   const ruleInput = (label: string, key: 'teams' | 'rounds' | 'slot', min: number, max: number): React.ReactElement => (
-    <label className="space-y-1 text-xs text-muted-foreground">
-      {label}
+    <label className="grid content-start gap-1 text-xs text-muted-foreground">
+      <span>{label}</span>
       <Input
         type="number"
         inputMode="numeric"
@@ -309,14 +308,14 @@ export function MockDraftControls({
 
   const statusLine = currentPick > totalPicks
     ? 'Draft complete'
-    : `${isMyTurn && !keeperAtCurrentPick ? 'Your selection' : 'CPU selection'} · ${createSlotSequence({ type: config.draftType, teams: config.totalTeams, rounds: config.totalRounds }).label(currentPick)} · overall #${String(currentPick)}`;
+    : `${isMyTurn && !keeperAtCurrentPick ? 'Your selection' : 'CPU selection'}: ${createSlotSequence({ type: config.draftType, teams: config.totalTeams, rounds: config.totalRounds }).label(currentPick)}, overall #${String(currentPick)}`;
 
   return (
     <div className="flex flex-wrap items-center gap-2">
       {sessionMode === 'mock' ? (
         <>
           <Button
-            variant={isPaused ? 'default' : 'outline'}
+            variant="outline"
             size="sm"
             className={`text-xs ${TOUCH}`}
             onClick={() => { sendWorkspaceCommand(workspace, 'setMockAutoAdvancePaused', !isPaused); }}
@@ -343,7 +342,7 @@ export function MockDraftControls({
         </>
       ) : null}
       <Button
-        variant="outline"
+        variant={sessionMode === 'setup' && isMockReady && !isOpen ? 'default' : 'outline'}
         size="sm"
         onClick={() => { setIsOpen(true); }}
         disabled={sessionMode === 'setup' && !isMockReady}
@@ -359,7 +358,7 @@ export function MockDraftControls({
           className="max-h-[85dvh] sm:max-w-3xl"
           // The body's bottom padding fades out, so a control cut at the scroll fold above the footer reads as more to
           // scroll rather than clipped; at the end of the scroll only that empty padding sits under the fade.
-          bodyClassName="pb-4 [mask-image:linear-gradient(to_bottom,#000_calc(100%-1rem),transparent)]"
+          bodyClassName="pb-4"
           // Outside the scrolling body: the actions and a restart confirmation stay in view on short phones.
           footer={(
             <div className="shrink-0 space-y-3 border-t px-6 pt-4 pb-6">
@@ -423,18 +422,15 @@ export function MockDraftControls({
             <DialogTitle>
               {sessionMode === 'mock' ? 'Mock draft controls' : 'Start a mock draft'}
             </DialogTitle>
-            <DialogDescription>
-              {sessionMode === 'mock' ? null : hasKeepers ? 'Keepers appear in their assigned board slots. ' : 'No league connection required. '}
-              CPU teams draft from market price and room history.
-            </DialogDescription>
+            <DialogDescription className="sr-only">Set draft rules and pick speed.</DialogDescription>
           </DialogHeader>
 
           <section aria-label="Mock rules" className="space-y-2">
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-              {ruleInput('League teams', 'teams', minimumMockTeams, quickRules ? 20 : 16)}
+              {ruleInput('Teams', 'teams', minimumMockTeams, quickRules ? 20 : 16)}
               {quickRules ? ruleInput('Rounds', 'rounds', 10, 30) : null}
               {quickRules ? (
-                <div className="space-y-1 text-xs text-muted-foreground">
+                <div className="grid content-start gap-1 text-xs text-muted-foreground">
                   <label htmlFor="mock-rules-scoring" className="block">Scoring</label>
                   <Select
                     id="mock-rules-scoring"
@@ -450,7 +446,7 @@ export function MockDraftControls({
                 </div>
               ) : null}
               {quickRules ? (
-                <div className="space-y-1 text-xs text-muted-foreground">
+                <div className="grid content-start gap-1 text-xs text-muted-foreground">
                   <label htmlFor="mock-rules-carry" className="block">Points per carry</label>
                   <Select
                     id="mock-rules-carry"
@@ -467,9 +463,7 @@ export function MockDraftControls({
               ) : null}
               {ruleInput('Your draft slot', 'slot', 1, numericValue(rules.teams, config.totalTeams))}
             </div>
-            <p className="text-xs text-muted-foreground">
-              {draftStarted ? 'Rule changes apply when you restart.' : 'Rules lock after the first pick.'}
-            </p>
+            {draftStarted && rulesChanged ? <p className="text-xs text-muted-foreground">Rule changes apply when you restart.</p> : null}
           </section>
 
           <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
@@ -477,7 +471,7 @@ export function MockDraftControls({
             {CPU_PICK_PACE_OPTIONS.map((option) => (
               <Button
                 key={option.value}
-                variant={mockSettings.cpuPickPace === option.value ? 'default' : 'outline'}
+                variant={mockSettings.cpuPickPace === option.value ? 'secondary' : 'outline'}
                 size="sm"
                 className={`h-8 text-xs ${TOUCH}`}
                 aria-pressed={mockSettings.cpuPickPace === option.value}
@@ -488,7 +482,6 @@ export function MockDraftControls({
                 {option.label}
               </Button>
             ))}
-            <span className="ml-auto">CPU teams pick automatically and stop at your selection.</span>
           </div>
 
           {sessionMode === 'mock' ? (
@@ -518,7 +511,7 @@ export function MockDraftControls({
             <div className="mt-2 grid gap-4">
               <div className="grid gap-3 sm:grid-cols-3">
                 <label className="space-y-1">
-                  Randomness · {String(Math.round(mockSettings.randomness * 100))}%
+                  Randomness <output className="ml-2">{String(Math.round(mockSettings.randomness * 100))}%</output>
                   <input
                     type="range"
                     min={0}
@@ -533,7 +526,7 @@ export function MockDraftControls({
                   />
                 </label>
                 <label className="space-y-1">
-                  Draft seed
+                  Simulation number
                   <Input
                     type="number"
                     min={0}
@@ -593,7 +586,7 @@ export function MockDraftControls({
                   <div className="border-t pt-4">
                     <div className="mb-2 flex items-center justify-between gap-2">
                       <span className="font-semibold text-foreground">
-                        Survival to {nextUserPick ? createSlotSequence({ type: config.draftType, teams: config.totalTeams, rounds: config.totalRounds }).label(nextUserPick) : 'draft end'}
+                        Available at {nextUserPick ? createSlotSequence({ type: config.draftType, teams: config.totalTeams, rounds: config.totalRounds }).label(nextUserPick) : 'draft end'}
                       </span>
                       <span>
                         {isEstimating ? 'Running room simulations…' : `${String(mockSettings.survivalIterations)} simulations`}
@@ -606,7 +599,7 @@ export function MockDraftControls({
                           className="flex items-center justify-between gap-2 rounded border bg-muted/25 px-2 py-1.5 text-foreground"
                         >
                           <span className="truncate">{player.name}</span>
-                          <span className="font-mono tabular-nums">
+                          <span className="tabular-nums">
                             {survivalProbabilities[player.id] === undefined
                               ? '—'
                               : `${String(Math.round((survivalProbabilities[player.id] ?? 0) * 100))}%`}

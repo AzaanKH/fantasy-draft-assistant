@@ -43,7 +43,7 @@ export function ordinal(value: number): string {
 /** Headline and detail for the turn banner. */
 export function describeTurnStatus(status: TurnStatus): { readonly headline: string; readonly detail: string | null } {
   switch (status.kind) {
-    case 'on-clock': return { headline: "You're on the clock", detail: `Pick ${status.pickLabel} · ${ordinal(status.overallPick)} overall` };
+    case 'on-clock': return { headline: "You're on the clock", detail: `Pick ${status.pickLabel}, ${ordinal(status.overallPick)} overall` };
     case 'keeper': return { headline: `Keeper pick ${status.pickLabel}`, detail: `${status.keeperName} fills it automatically` };
     case 'waiting': return { headline: `Your next pick in ${String(status.picksUntil)} ${status.picksUntil === 1 ? 'pick' : 'picks'}`, detail: null };
     case 'my-picks-done': return { headline: 'Your picks are complete', detail: null };

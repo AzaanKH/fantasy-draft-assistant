@@ -131,8 +131,8 @@ describe('mock draft rules', () => {
     store.getState().setConfig({ myPickPosition: 3 });
     render({ onBoard: true, sessionMode: 'setup' });
     act(() => { button('Start mock').click(); });
-    typeInto(field('League teams'), '10');
-    expect(field('League teams').value).toBe('10');
+    typeInto(field('Teams'), '10');
+    expect(field('Teams').value).toBe('10');
     expect(store.getState().config).toMatchObject({ totalTeams: 10, myPickPosition: 3 });
     expect(useLeagueSetupStore.getState().quickMock.totalTeams).toBe(10);
   });
@@ -193,7 +193,7 @@ describe('mock draft rules', () => {
     render({ onBoard: true });
     advance(3000);
     act(() => { button('Settings').click(); });
-    typeInto(field('League teams'), '6');
+    typeInto(field('Teams'), '6');
     expect(store.getState().config.totalTeams).toBe(4);
 
     act(() => { dialogButton('Restart with new rules')?.click(); });
@@ -207,7 +207,7 @@ describe('mock draft rules', () => {
     advance(3000);
     act(() => { button('Settings').click(); });
     expect(dialogButton('Return to board')).toBeDefined();
-    typeInto(field('League teams'), '6');
+    typeInto(field('Teams'), '6');
     expect(dialogButton('Return to board')).toBeUndefined();
 
     act(() => { dialogButton('Discard changes')?.click(); });
@@ -215,7 +215,7 @@ describe('mock draft rules', () => {
     expect(store.getState().config.totalTeams).toBe(4);
     expect(store.getState().draftHistory).toHaveLength(2);
     act(() => { button('Settings').click(); });
-    expect(field('League teams').value).toBe('4');
+    expect(field('Teams').value).toBe('4');
   });
 
   it('says Clear and exit clears the mock before leaving it', () => {
@@ -514,7 +514,7 @@ describe('what the mock hands to the engine', () => {
     advance(3000);
     expect(getDraftView(store).currentPick).toBe(3);
     act(() => { button('Settings').click(); });
-    expect(document.body.textContent).toContain('Survival to 3.03');
+    expect(document.body.textContent).toContain('Available at 3.03');
   });
 
   it('pauses when no CPU candidate is left to draft', () => {

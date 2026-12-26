@@ -1,3 +1,4 @@
+import { useRankingLens } from '@/features/recommendations/useRankingLens';
 import { sendWorkspaceCommand } from '@/workspace/workspace-command';
 import { useWorkspace, useDraftState } from '@/workspace/WorkspaceProvider';
 import { useDraftView } from '@/workspace/useDraftView';
@@ -74,7 +75,7 @@ export function DraftDecisionProvider({
     isLoading,
   } = recommendationState;
   const currentPick = useDraftView((view) => view.currentPick);
-  const selectedLens = useDraftState((state) => state.decisionLens);
+  const [selectedLens, setLens] = useRankingLens();
   const workspace = useWorkspace();
   const historyLength = useDraftState((state) => state.draftHistory.length);
   const rosterSize = useDraftView((view) =>
@@ -126,7 +127,7 @@ export function DraftDecisionProvider({
     nextPickAvailabilityById,
     isLoading,
     output,
-    setSelectedLens: (lens) => { sendWorkspaceCommand(workspace, 'setDecisionLens', lens); },
+    setSelectedLens: (lens) => { setLens(lens); sendWorkspaceCommand(workspace, 'setDecisionLens', lens); },
     overall: output.selectedView,
     byPosition,
     outputByPosition,
@@ -153,6 +154,7 @@ export function DraftDecisionProvider({
     recommendationsBlockedByProviderIdentity,
     rosterSize,
     selection,
+    setLens,
     workspace,
     topPick,
     unresolvedProviderPicks,

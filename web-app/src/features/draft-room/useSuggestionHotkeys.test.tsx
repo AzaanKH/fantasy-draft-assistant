@@ -124,7 +124,7 @@ it('keeps the guards: not a held key, not while typing, not with a dialog open, 
   expect(window.localStorage.getItem(SUGGESTION_SHORTCUT_STORAGE_KEY)).toBe('focused');
 });
 
-it('acts on key 5 only after "Show another option" adds it, back to four on a new lens, and never in the dock', () => {
+it('acts on key 5 only after "Show more" adds it, back to four on a new lens, and never in the dock', () => {
   expect(press(document.body, '5').defaultPrevented).toBe(false);
   act(() => { expect(shared?.showAnother()).toBe(true); });
   expect(shared?.suggestions).toHaveLength(5);

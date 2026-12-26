@@ -191,7 +191,7 @@ function type(input: HTMLInputElement, value: string): void {
 
 /** Expands the best-available list past its collapsed count, when it has more. */
 function showAllPlayers(): void {
-  const more = [...document.querySelectorAll('.rec-pool-more button')].find((candidate) => /Show \d+ more/.test(candidate.textContent));
+  const more = [...document.querySelectorAll('.rec-pool-more button')].find((candidate) => /Show more/.test(candidate.textContent));
   if (more instanceof HTMLButtonElement) click(more);
 }
 
@@ -231,6 +231,16 @@ describe('Assistant dock', () => {
     expect(dock().querySelector('[aria-pressed="true"][data-candidate]')?.getAttribute('data-candidate')).toBe('wr-3');
   });
 
+  it('restores a shared player comparison and dock from the URL', () => {
+    window.history.replaceState(null, '', '/assistant?analysis=compare&player=wr-3&dock=queue');
+    renderPage('mock');
+    expect(document.getElementById('rec-tab-compare')?.getAttribute('aria-selected')).toBe('true');
+    expect(dock().querySelector('#rec-queue-heading')).not.toBeNull();
+    click(button('Roster needs'));
+    expect(dock().querySelector('[aria-pressed="true"][data-candidate]')?.getAttribute('data-candidate')).toBe('wr-3');
+    expect(new URLSearchParams(window.location.search).get('dock')).toBe('roster');
+  });
+
   it('moves between the dock tabs with the arrow keys', () => {
     renderPage('live');
     const tab = document.getElementById('rec-dock-tab-roster');
@@ -250,7 +260,7 @@ describe('Assistant dock', () => {
 
   it('opens the queue from the summary strip', () => {
     renderPage('live');
-    click(button(/^Queue \(\d+\) & roster/));
+    click(button(/^Queue( \(\d+\))? & roster/));
     expect(document.getElementById('rec-dock-tab-queue')?.getAttribute('aria-selected')).toBe('true');
     expect(document.activeElement?.id).toBe('rec-queue-heading');
   });
@@ -368,7 +378,7 @@ describe('Assistant tier navigation', () => {
     click(button('Position tiers'));
     click(button(/^Receiver 3/));
     expect(analysisPanel().querySelector('h2')?.textContent).toBe('Receiver 3');
-    expect(analysisPanel().textContent).toContain('Fits my roster · #3 overall');
+    expect(analysisPanel().textContent).toContain('Fits my roster, #3 overall');
     expect(analysisPanel().textContent).not.toContain('Analysis unavailable');
   });
 });
@@ -500,12 +510,12 @@ describe('Assistant main action by draft mode', () => {
     expect(second.querySelector('.suggestion-select')?.getAttribute('aria-pressed')).toBe('true');
   });
 
-  it('adds the next option with its own key on "Show another option", and drops the extras on a new lens', () => {
+  it('adds the next option with its own key on "Show more", and drops the extras on a new lens', () => {
     renderPage('live');
     const cards = (): Element | null => container.querySelector('ol[aria-label="Other options, best first"]');
     const inPool = (id: string): boolean => container.querySelector(`.rec-pool-list [data-pool-player="${id}"]`) !== null;
     expect(inPool('wr-5')).toBe(true);
-    click(button('Show another option'));
+    click(button('Show more'));
     expect(cards()?.getAttribute('aria-keyshortcuts')).toBe('2 3 4 5');
     expect(cards()?.querySelector('[data-suggestion-player="wr-5"] .suggestion-key')?.textContent).toBe('Shortcut key 5');
     // One count for the hint, the pool and the screen reader: Receiver 5 is a card now, not a pool row.
@@ -519,13 +529,13 @@ describe('Assistant main action by draft mode', () => {
     act(() => { draftStore.getState().setDecisionLens(lens); });
   });
 
-  it('hides "Show another option" when the lens has no one left, and moves focus to the list', () => {
+  it('hides "Show more" when the lens has no one left, and moves focus to the list', () => {
     // The fixture's lens ranks eight players, so the fifth press adds #8, the last.
     renderPage('live');
-    for (let index = 0; index < 4; index += 1) click(button('Show another option'));
+    for (let index = 0; index < 4; index += 1) click(button('Show more'));
     const cards = container.querySelector<HTMLElement>('ol[aria-label="Other options, best first"]');
     expect(cards?.getAttribute('aria-keyshortcuts')).toBe('2 3 4 5 6 7 8');
-    expect([...container.querySelectorAll('button')].some((item) => item.textContent.includes('Show another option'))).toBe(false);
+    expect([...container.querySelectorAll('button')].some((item) => item.textContent.includes('Show more'))).toBe(false);
     expect(document.activeElement).toBe(cards);
   });
 
@@ -832,7 +842,7 @@ describe('Assistant decision hero', () => {
   it('calls the lens leader with its Draft action and the model facts', () => {
     renderPage('mock');
     expect(document.querySelector('h1')?.textContent).toBe('Draft Receiver 1');
-    expect(hero().querySelector('.call-why')?.textContent).toBe('WR · Highest-ranked player who still fits your roster, #1 overall');
+    expect(hero().querySelector('.call-why')?.textContent).toMatch(/^WR [A-Z]+ Top roster fit, #1 overall$/);
     // Position tiers keeps the call in the hero; the bar no longer repeats the top pick.
     click(button('Position tiers'));
     expect(document.querySelector('.rec-context')?.textContent).not.toContain('Receiver 1');
@@ -859,8 +869,8 @@ describe('Assistant decision hero', () => {
 
   it('keeps the recommendation fixed while viewing another player and comparing the pair', () => {
     renderPage('mock');
-    expect(hero().textContent).toContain('Assistant Recommendation');
-    expect(analysisPanel().textContent).toContain('Viewing Player');
+    expect(hero().querySelector('h1')?.textContent).toBe('Draft Receiver 1');
+    expect(analysisPanel().querySelector('.rec-analysis-name')?.textContent).toBe('Receiver 1');
     expect(analysisPanel().querySelector('.rec-analysis-heading button')).toBeNull();
 
     click(labelled('View analysis for Receiver 3'));
@@ -936,13 +946,13 @@ describe('Assistant decision hero', () => {
     }
   });
 
-  it('starts Best available right after the four compare cards, even after "Show another option" added two', () => {
+  it('starts Best available right after the four compare cards, even after "Show more" added two', () => {
     act(() => { draftStore.setState({ decisionLens: 'best-pick' }); });
     try {
       renderPage('mock');
       const poolIds = (): (string | null)[] => [...container.querySelectorAll('.rec-pool-list [data-pool-player]')].map((row) => row.getAttribute('data-pool-player'));
-      click(button('Show another option'));
-      click(button('Show another option'));
+      click(button('Show more'));
+      click(button('Show more'));
       // Six cards: the list starts after Receiver 6.
       expect(poolIds()[0]).toBe('wr-7');
       click(button('Compare top 4'));

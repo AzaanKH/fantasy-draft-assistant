@@ -123,7 +123,7 @@ function recordPick(): void {
 describe('ProvisionalPickDialog linear order', () => {
   it('labels an even-round pick with its linear team', () => {
     renderDialog();
-    expect(slotSelect().selectedOptions[0]?.textContent).toBe('Pick 2.01 · #5 · Team 1');
+    expect(slotSelect().selectedOptions[0]?.textContent).toBe('Pick 2.01 (#5), Team 1');
   });
 
   it('records an even-round pick through the store for the linear team', () => {
@@ -177,7 +177,7 @@ describe('legacy auction presentation', () => {
   it('records a nominal even-round auction slot using legacy snake order', () => {
     store.getState().setConfig({ draftType: 'auction' });
     renderDialog();
-    expect(slotSelect().selectedOptions[0]?.textContent).toBe('Pick 2.01 · #5 · Team 4');
+    expect(slotSelect().selectedOptions[0]?.textContent).toBe('Pick 2.01 (#5), Team 4');
     recordPick();
     expect(store.getState().draftHistory[0]).toMatchObject({ pickNumber: 5, teamIndex: 3 });
   });

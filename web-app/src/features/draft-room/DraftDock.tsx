@@ -1,11 +1,9 @@
-import { useDraftState } from '@/workspace/WorkspaceProvider';
-import { POSITIONS } from '@fantasy-draft/shared/league';
+import { useViewParam } from '@/lib/use-view-param';
 import { DECISION_LENS_LABELS } from '@fantasy-draft/shared/draft';
 import { useDraftView } from '@/workspace/useDraftView';
 import { RANKING_LABELS } from '@/lib/demo-mode';
 import * as React from 'react';
-import { ChevronDown, ChevronUp, Users } from 'lucide-react';
-import { DraftIcon } from '@/components/DraftIcon';
+import { ChevronDown, ChevronUp } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import type { AssistantNavigationTarget } from '@/features/assistant/assistant-navigation';
 import { MotionExpandable } from '@/components/motion';
@@ -16,7 +14,7 @@ import { cn } from '@/lib/utils';
 import { DraftPlayerPool } from './DraftPlayerPool';
 import { DraftQueuePanel } from './DraftQueuePanel';
 import { DraftRosterPanel } from './DraftRosterPanel';
-import { DraftSuggestions, SUGGESTION_COUNT } from './DraftSuggestions';
+import { DraftSuggestions } from './DraftSuggestions';
 import { SuggestionShortcutHint } from './SuggestionShortcutHint';
 
 /** Matches the design system's xl breakpoint, where the roster becomes a sidebar. */
@@ -25,24 +23,15 @@ const SPLIT_LAYOUT_QUERY = '(min-width: 80rem)';
 function DockTab({
   value,
   label,
-  shortLabel,
   count,
 }: {
   readonly value: 'roster' | 'queue' | 'players' | 'suggestions';
   readonly label: string;
-  /** Shown instead of the label on phones, where the full labels overflow the tab row. */
-  readonly shortLabel?: string;
   readonly count?: React.ReactNode;
 }): React.ReactElement {
   return (
     <TabsTrigger value={value} className="draft-dock-tab">
-      {value === 'players' ? <Users aria-hidden="true" /> : <DraftIcon name={value === 'suggestions' ? 'assistant' : value} />}
-      {shortLabel ? (
-        <>
-          <span className="draft-dock-label-long">{label}</span>
-          <span className="draft-dock-label-short">{shortLabel}</span>
-        </>
-      ) : label}
+      {label}
       {count !== undefined ? <span className="draft-dock-count">{count}</span> : null}
     </TabsTrigger>
   );
@@ -61,15 +50,10 @@ export function DraftDock({
   readonly onOpenAssistant: (target: AssistantNavigationTarget) => void;
 }): React.ReactElement {
   const isSplit = useMediaQuery(SPLIT_LAYOUT_QUERY);
+  const [tab, setTab] = useViewParam<string>('tools', 'players', ['players', 'roster', 'queue', 'suggestions']);
+  const switchTab = (next: string): void => { setTab(next); onExpandedChange(true); };
   const queuedCount = useDraftView((view) => view.shortlistedPlayerIds.length);
-  const totalRounds = useDraftState((state) => state.config.totalRounds);
-  const rosterCount = useDraftView((view) =>
-    POSITIONS.map(position => view.myRoster[position]).reduce(
-      (total, playerIds) => total + playerIds.length,
-      0
-    )
-  );
-  const { output, overall, recommendationsBlocked } = useDraftDecision();
+  const { output, recommendationsBlocked } = useDraftDecision();
   const expand = (): void => { onExpandedChange(true); };
   // In the split layout the toggle moves between the pool toolbar (expanded) and the heading row (collapsed);
   // focus follows it so keyboard users never land on hidden content.
@@ -90,22 +74,23 @@ export function DraftDock({
       <span className="draft-dock-toggle-label hidden sm:inline">{isExpanded ? 'Collapse' : 'Expand'}</span>
     </Button>
   );
-  const rosterTab = <DockTab value="roster" label="Roster" count={`${String(rosterCount)} / ${String(totalRounds)}`} />;
-  const queueTab = <DockTab value="queue" label="Queue" count={<span aria-live="polite">{String(queuedCount)}</span>} />;
-  const suggestionsTab = (
-    <DockTab value="suggestions" label="Suggestions" shortLabel="Ideas" count={String(Math.min(SUGGESTION_COUNT, overall.recommendations.length))} />
-  );
+  const rosterTab = <DockTab value="roster" label="Roster" />;
+  const queueTab = <DockTab value="queue" label="Queue" count={queuedCount > 0 ? <span aria-live="polite">{String(queuedCount)}</span> : undefined} />;
+  const suggestionsTab = <DockTab value="suggestions" label="Suggestions" />;
   const secondaryPanels = (
     <>
       <TabsContent value="roster" className="draft-dock-panel">
         <DraftRosterPanel />
       </TabsContent>
       <TabsContent value="queue" className="draft-dock-panel">
-        <DraftQueuePanel />
+        <DraftQueuePanel onBrowse={() => {
+          switchTab('players');
+          requestAnimationFrame(() => { document.querySelector<HTMLInputElement>('.draft-player-search input')?.focus(); });
+        }} />
       </TabsContent>
       <TabsContent value="suggestions" className="draft-dock-panel @container">
         <div className="suggestion-dock-heading">
-          <h3>Suggested picks</h3>
+          <h3 className="sr-only">Suggestions</h3>
           <SuggestionShortcutHint />
         </div>
         <DraftSuggestions onOpenAssistant={onOpenAssistant} />
@@ -142,7 +127,7 @@ export function DraftDock({
               </div>
             </MotionExpandable>
           </div>
-          <Tabs defaultValue="roster" className="draft-dock-side gap-0" onValueChange={expand}>
+          <Tabs value={tab === 'players' ? 'roster' : tab} className="draft-dock-side gap-0" onValueChange={switchTab}>
             <TabsList className="draft-dock-tabs">
               {rosterTab}
               {queueTab}
@@ -154,7 +139,7 @@ export function DraftDock({
           </Tabs>
         </>
       ) : (
-        <Tabs defaultValue="players" className="gap-0" onValueChange={expand}>
+        <Tabs value={tab} className="gap-0" onValueChange={switchTab}>
           <div className="draft-dock-heading is-tabs">
             <TabsList className="draft-dock-tabs">
               <DockTab value="players" label="Players" />

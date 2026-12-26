@@ -147,9 +147,9 @@ describe('getAlertSignals', () => {
       recentPicks: [{ position: 'QB' }, { position: 'WR' }, { position: 'WR' }, { position: 'RB' }, { position: 'WR' }],
       currentPick: 16,
     })).toEqual([
-      "Bye 10 · same as Ja'Marr Chase",
+      "Bye 10 matches Ja'Marr Chase",
       '4 picks past ADP',
-      'WR run · 3 of last 5 picks',
+      'WR run, 3 of last 5 picks',
     ]);
   });
 
@@ -175,11 +175,11 @@ describe('draft mode and sync status', () => {
   it('names the provider, the last confirmed pick and its age', () => {
     const base = { draftType: 'snake' as const, provider: 'sleeper' as const, lastConfirmedPickNumber: 15, lastSyncAgeMs: 2_000, totalTeams: 10 };
     expect(getSyncStatus({ ...base, mode: 'companion', synchronizationState: 'confirmed' }))
-      .toEqual({ tone: 'ok', label: 'Synced with Sleeper · last pick 2.05 · 2s ago' });
+      .toEqual({ tone: 'ok', label: 'Synced with Sleeper, last pick 2.05, 2s ago' });
     expect(getSyncStatus({ ...base, mode: 'companion', synchronizationState: 'delayed' }).tone).toBe('warn');
     expect(getSyncStatus({ ...base, mode: 'manual-continuity', synchronizationState: 'manual-continuity' }))
-      .toEqual({ tone: 'lost', label: 'Sleeper sync unavailable · picks are provisional' });
-    expect(getSyncStatus({ ...base, mode: 'mock', synchronizationState: 'disconnected' }).label).toBe('Local mock · no provider sync');
+      .toEqual({ tone: 'lost', label: 'Sleeper sync unavailable. Picks are provisional' });
+    expect(getSyncStatus({ ...base, mode: 'mock', synchronizationState: 'disconnected' }).label).toBe('Mock draft');
   });
 });
 

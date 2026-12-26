@@ -102,7 +102,7 @@ export async function checkAssistantGlance(browser: Browser, viewport: { readonl
         const first = cards[0];
         // The first option: name, position/team, verdict, "at <pick>" availability and the legal action.
         need('first option name', first?.querySelector('h3'));
-        need('first option position and team', first?.querySelector('.suggestion-meta'), /^[A-Z]{1,3}\d* · [A-Z]{2,3}/);
+        need('first option position and team', first?.querySelector('.suggestion-meta'), /^[A-Z]{1,3}\d* [A-Z]{2,3}/);
         need('first option verdict chip', first?.querySelector('.suggestion-verdict'), /Take now|Can wait|Likely available/);
         need('first option availability %', first?.querySelector('[data-card-availability] strong'), /^\d{1,3}%$/);
         need('first option availability pick', first?.querySelector('[data-card-availability] span'), /^available at \d+\.\d+$/);

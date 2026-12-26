@@ -43,8 +43,7 @@ export function SuggestionShortcutHint({ className, count = SUGGESTION_COUNT, ca
                 <input type="radio" name={groupName} className="mt-0.5 accent-primary" value={option.id} checked={scope === option.id}
                   onChange={() => { setScope(option.id); }} />
                 <span>
-                  <span className="block font-semibold">{option.label}</span>
-                  <span className="block text-muted-foreground">{option.detail}</span>
+                  <span title={option.detail}>{option.label}</span>
                 </span>
               </label>
             ))}

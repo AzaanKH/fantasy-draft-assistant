@@ -1,3 +1,4 @@
+import { useViewParam, useViewFlag } from '@/lib/use-view-param';
 import { IS_DEMO, RANKING_LABELS } from '@/lib/demo-mode';
 import { StatusChip } from '@/components/InjuryTag';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
@@ -90,9 +91,9 @@ function CliffBanner({ cliff }: { readonly cliff: TierCliff }): React.ReactEleme
     <div className="rec-tier-cliff" role="note" data-tier-cliff={cliff.position}>
       <strong aria-hidden="true">−{String(cliff.points)}</strong>
       <span>
-        <b>Biggest cliff: {cliff.position} after Tier {String(cliff.tier)}</b>
-        <span className="sr-only">, {String(cliff.points)} projected points</span>
-        {cliff.othersMax !== null ? <span className="rec-muted"> · {cliff.othersMax === 0 ? 'Other positions stay flat' : `Other positions drop ${String(cliff.othersMax)} pts or less`}</span> : null}
+        <b>Biggest cliff: {cliff.position} after Tier {String(cliff.tier)}.</b>
+        <span className="sr-only"> {String(cliff.points)} projected points.</span>
+        {cliff.othersMax !== null ? <span className="rec-muted"> {cliff.othersMax === 0 ? 'Other positions stay flat' : `Other positions drop ${String(cliff.othersMax)} pts or less`}</span> : null}
       </span>
     </div>
   );
@@ -170,6 +171,10 @@ const TierRow = React.memo(function TierRow({
   ].filter(Boolean).join(', ');
   return (
     <li className="rec-tier-row" data-drafted={drafted} data-selected={isSelected} data-best={isBestPick || undefined} data-tier-player-id={player.id}
+      onClick={(event) => {
+        if (drafted || !(event.target instanceof Element) || event.target.closest('button, a, input, select, textarea')) return;
+        event.currentTarget.querySelector<HTMLButtonElement>('button')?.click();
+      }}
       data-next-pick={firstLikely && nextPickLabel ? `↓ ${firstLikelyText(nextPickLabel)}` : undefined}>
       <span className="rec-candidate-rank" title={tierRankText(player.ecrRank)}>
         <span aria-hidden="true">{String(player.ecrRank)}</span>
@@ -307,19 +312,18 @@ function useColumnOverflow(ref: React.RefObject<HTMLDivElement | null>, contentK
 
 /**
  * The cheat sheet's columns. When they are wider than the sheet (all five beside the analysis on a laptop), the
- * hidden side fades; the "Earlier / More columns" controls live in the toolbar row (TierScrollCues), never over a
+ * sheet scrolls. The "Earlier / More columns" controls live in the toolbar row (TierScrollCues), never over a
  * column heading. The sheet also still scrolls with a trackpad, wheel or keyboard.
  */
-function TierColumns({ scrollerRef, overflow, count, hasOverall, children }: {
+function TierColumns({ scrollerRef, count, hasOverall, children }: {
   readonly scrollerRef: React.RefObject<HTMLDivElement | null>;
-  readonly overflow: ColumnOverflow;
   /** Columns actually rendered; the sheet declares exactly this many tracks. */
   readonly count: number;
   readonly hasOverall: boolean;
   readonly children: React.ReactNode;
 }): React.ReactElement {
   return (
-    <div className="rec-tier-scroll" data-overflow-start={overflow.start || undefined} data-overflow-end={overflow.end || undefined}>
+    <div className="rec-tier-scroll">
       <div ref={scrollerRef} className="rec-tier-columns" data-count={count} data-overall={hasOverall || undefined}
         style={{ '--tier-rest-tracks': String(Math.max(1, count - 1)) } as React.CSSProperties}>{children}</div>
     </div>
@@ -363,12 +367,12 @@ export function PositionTiersView({
     // The league's team count makes each Overall band about one round.
     totalTeams: bandSize,
   } = useAssistantData();
-  const [filter, setFilter] = React.useState<TierFilter>('ALL');
-  const [query, setQuery] = React.useState('');
+  const [filter, setFilter] = useViewParam<TierFilter>('tierPosition', 'ALL', FILTERS);
+  const [query, setQuery] = useViewParam<string>('tierSearch', '');
   const deferredQuery = React.useDeferredValue(query);
   const searchRef = React.useRef<HTMLInputElement>(null);
   useSearchShortcut(searchRef);
-  const [showDrafted, setShowDrafted] = React.useState(false);
+  const [showDrafted, setShowDrafted] = useViewFlag('drafted');
   // Extra pages shown per column, beyond the first VISIBLE_PLAYERS_PER_COLUMN rows.
   const [columnPages, setColumnPages] = React.useState<ReadonlyMap<TierColumn['key'], number>>(new Map());
   const columns = React.useMemo((): readonly TierColumn[] => {
@@ -438,7 +442,7 @@ export function PositionTiersView({
             <strong className="rec-tier-pill">{groupTitle(group)}</strong>
             <span className="rec-tier-meta" data-depleted={isTierDepleted(group) || undefined}>
               {group.available === 0 ? 'All drafted' : `${String(group.available)} of ${String(group.total)} left`}
-              {estimated && group.available > 0 ? ` · ${String(likely)} likely at ${nextPickLabel ?? ''}` : ''}
+              {estimated && group.available > 0 ? `, ${String(likely)} likely at ${nextPickLabel ?? ''}` : ''}
             </span>
           </div>
           <ol>
@@ -498,7 +502,6 @@ export function PositionTiersView({
                 <span>{position === 'ALL' ? 'All' : position}</span>
                 {position === 'ALL' ? <span className="sr-only"> (QB, RB, WR and TE)</span> : null}
                 {/* A position the league doesn't start (DEF in many leagues) has no count: "0/0" says nothing. */}
-                {need && need.startersNeeded > 0 ? <small aria-hidden="true">{String(need.startersFilled)}/{String(need.startersNeeded)}</small> : null}
                 {position === 'ALL' || !need || need.startersNeeded === 0 ? null : <span className="sr-only">, {String(need.startersFilled)} of {String(need.startersNeeded)} starters filled</span>}
               </button>
             );
@@ -511,7 +514,7 @@ export function PositionTiersView({
         <TierScrollCues scrollerRef={scrollerRef} overflow={overflow} />
       </div>
       {anyMatches ? (
-        <TierColumns scrollerRef={scrollerRef} overflow={overflow} count={renderedColumns.length} hasOverall={renderedColumns[0]?.key === 'OVERALL'}>
+        <TierColumns scrollerRef={scrollerRef} count={renderedColumns.length} hasOverall={renderedColumns[0]?.key === 'OVERALL'}>
           {renderedColumns.map((column) => {
             const pages = columnPages.get(column.key) ?? 0;
             const total = column.groups.reduce((sum, group) => sum + group.players.length, 0);
@@ -559,7 +562,7 @@ export function PositionTiersView({
                   <div className="rec-tier-more">
                     {hidden > 0 ? (
                       <button type="button" className="rec-text-button" onClick={() => { setPages(column.key, pages + 1); }}>
-                        Show {String(Math.min(hidden, TIER_PAGE_SIZE))} more{hidden > TIER_PAGE_SIZE ? ` of ${hidden.toLocaleString('en-US')}` : ''}
+                        Show more
                       </button>
                     ) : null}
                     {pages > 0 ? (
@@ -575,13 +578,13 @@ export function PositionTiersView({
         filter !== 'ALL' && !showDrafted && deferredQuery.trim() === '' && players.some((player) => player.position === filter) ? (
           // Every player at this position is gone: say so, with the way to see them, not "No matching players".
           <p className="rec-empty" role="status" data-tiers-drafted-out="">
-            All {filter === 'DEF' ? 'defenses' : `${filter}s`} drafted ·{' '}
+            All {filter === 'DEF' ? 'defenses' : `${filter}s`} drafted.{' '}
             <button type="button" className="rec-text-button" onClick={() => { setShowDrafted(true); }}>Show drafted</button>
           </p>
         ) : deferredQuery.trim() !== '' && !showDrafted && hasDraftedMatch ? (
           // Only drafted players match: say so and offer them, instead of implying the player does not exist.
           <p className="rec-empty" role="status" data-tiers-drafted-match="">
-            Every player matching “{deferredQuery.trim()}” has been drafted ·{' '}
+            Every player matching “{deferredQuery.trim()}” has been drafted.{' '}
             <button type="button" className="rec-text-button" onClick={() => { setShowDrafted(true); }}>Show drafted</button>
           </p>
         ) : (

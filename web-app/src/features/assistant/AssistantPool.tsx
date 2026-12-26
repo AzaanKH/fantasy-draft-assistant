@@ -58,6 +58,7 @@ export interface AssistantPoolProps {
   /** The raw query (for the heading), its deferred, trimmed, lower-cased form (for matching) and the search box. */
   readonly search: { readonly query: string; readonly deferredQuery: string; readonly ref: React.RefObject<HTMLInputElement | null> };
   readonly positionFilter: PositionFilter;
+  readonly onClearFilters: () => void;
   readonly onPositionFilterChange: (filter: PositionFilter) => void;
   readonly sort: PoolSort;
   readonly onSortChange: (sort: PoolSort) => void;
@@ -79,7 +80,7 @@ export interface AssistantPoolProps {
  * from AssistantDataContext.
  */
 export function AssistantPool({
-  search, positionFilter, onPositionFilterChange, sort, onSortChange, selection, collapsedCount, playersAbove, onSelect,
+  search, positionFilter, onPositionFilterChange, onClearFilters, sort, onSortChange, selection, collapsedCount, playersAbove, onSelect,
 }: AssistantPoolProps): React.ReactElement | null {
   const { query, deferredQuery, ref: searchRef } = search;
   const { highlightedPlayerIds, label: selectionLabel } = selection;
@@ -101,7 +102,7 @@ export function AssistantPool({
     return sortPoolEntries(recommendations.map((recommendation) => toPoolEntry(recommendation, playerById, overall.rankByPlayerId)), sort);
   }, [available, deferredQuery, overall.rankByPlayerId, playerById, poolDecision, position, recommendationById, sort]);
 
-  // The cards already show the top four (or more, after "Show another option"; Compare top 4 always shows four); the
+  // The cards already show the top four (or more, after "Show more"; Compare top 4 always shows four); the
   // list starts after them unless it is searched, filtered or re-sorted.
   const cardCount = useShownSuggestionCount(overall.recommendations.length);
   const skipsCardPlayers = position === null && sort === 'recommendation' && !deferredQuery;
@@ -174,7 +175,7 @@ export function AssistantPool({
       <div className="rec-pool-toolbar">
         <h2 id="rec-pool-heading">{heading}</h2>
         {deferredQuery ? (
-          <span className="rec-muted rec-pool-matches">
+          <span className="sr-only" role="status">
             {`${String(entries.length)} ${entries.length === 1 ? 'player matches' : 'players match'} “${query.trim()}” among all available${position ? ` ${position}s` : ' players'}.`}
           </span>
         ) : null}
@@ -187,7 +188,7 @@ export function AssistantPool({
               <button key={filter} type="button" data-position={filter} aria-pressed={positionFilter === filter}
                 onClick={() => { onPositionFilterChange(filter); setShowAll(false); }}>
                 <span>{filter === 'ALL' ? 'All' : filter}</span>
-                <small title="Roster spots filled" aria-hidden="true">{String(filled)}/{String(total)}</small>
+
                 <span className="sr-only">, {String(filled)} of {String(total)} filled</span>
               </button>
             );
@@ -211,7 +212,7 @@ export function AssistantPool({
                 {index === divider ? <div className="rec-pool-cut"><span aria-hidden="true">↑ </span>Likely gone before {nextPickLabel ?? 'your pick'}</div> : null}
                 {band ? (
                   <h3 className="rec-pool-band">
-                    Tier {String(band.tier)}<small>{String(band.left)} left{band.drop ? ` · next tier is ${String(band.drop)} pts lower` : ''}</small>
+                    Tier {String(band.tier)}<small>{String(band.left)} left{band.drop ? `, next tier is ${String(band.drop)} pts lower` : ''}</small>
                   </h3>
                 ) : null}
                 <AssistantRecommendationRow
@@ -233,15 +234,20 @@ export function AssistantPool({
         </div>
       ) : (
         <div role="status" className="rec-empty">
-          {deferredQuery ? 'No available players match your search and position filter.' : `No available ${position ? `${position} ` : ''}players.`}
+          {deferredQuery || position ? (
+            <>
+              <p>No matching players</p>
+              <Button variant="outline" size="sm" className="mt-2" onClick={onClearFilters}>Clear filters</Button>
+            </>
+          ) : 'No available players'}
         </div>
       )}
       {hiddenCount > 0 || showAll ? (
         <div className="rec-pool-more">
           <Button variant="outline" size="sm" aria-expanded={showAll} onClick={() => { setShowAll((current) => !current); }}>
             {showAll
-              ? <><ChevronUp className="size-4" aria-hidden="true" /> Show fewer players</>
-              : <><ChevronDown className="size-4" aria-hidden="true" /> Show {String(hiddenCount)} more players</>}
+              ? <><ChevronUp className="size-4" aria-hidden="true" /> Show fewer</>
+              : <><ChevronDown className="size-4" aria-hidden="true" /> Show more</>}
           </Button>
         </div>
       ) : null}

@@ -48,10 +48,6 @@ interface DraftConnectProps {
   fantasyProsRefreshedAt?: string;
   sleeperFetchedAt?: string;
   fantasyProsSourceType?: string;
-  predictionModelVersion?: string;
-  predictionGeneratedAt?: string | null;
-  shadowRecommendationAvailable?: boolean;
-  recommendationPolicyReason?: string;
   dataFreshness: readonly DataFreshnessItem[];
   readiness: DraftReadinessReport;
   variant?: 'card' | 'strip' | 'status-control';
@@ -63,10 +59,6 @@ export function DraftConnect({
   fantasyProsRefreshedAt,
   sleeperFetchedAt,
   fantasyProsSourceType,
-  predictionModelVersion,
-  predictionGeneratedAt,
-  shadowRecommendationAvailable = false,
-  recommendationPolicyReason,
   dataFreshness,
   readiness,
   variant = 'card',
@@ -123,8 +115,6 @@ export function DraftConnect({
 
   const {
     draft,
-    totalPicks,
-    myPicksCount,
     isError: hasSnapshotError,
     lastError,
     connectionState,
@@ -161,7 +151,7 @@ export function DraftConnect({
   const liveDraftBlockers = readiness.productBlockingFailures;
   const liveDraftBlocked = liveDraftBlockers.length > 0;
   const primaryLiveDraftBlocker = liveDraftBlockers[0];
-  const degradedOptionalData = readiness.optionalSignalDegradations;
+  const degradedOptionalData = readiness.optionalSignalDegradations.filter((item) => item.key !== 'experimental-predictions');
   const hasReadinessDetails =
     liveDraftBlocked ||
     readiness.actionableWarnings.length > 0 ||
@@ -203,10 +193,6 @@ export function DraftConnect({
       fantasyProsSourceType={fantasyProsSourceType}
       dataFreshness={dataFreshness}
       leagueSettings={leagueSettings}
-      predictionModelVersion={predictionModelVersion}
-      predictionGeneratedAt={predictionGeneratedAt}
-      shadowRecommendationAvailable={shadowRecommendationAvailable}
-      recommendationPolicyReason={recommendationPolicyReason}
       degradedOptionalData={degradedOptionalData}
     />
   );
@@ -343,26 +329,20 @@ export function DraftConnect({
             variant="ghost"
             size="sm"
             className="draft-nav-connection h-8 min-w-0 max-w-full gap-2 px-2"
-            aria-label={`Manage ${providerLabel} draft connection`}
-            title={`Manage ${providerLabel} draft connection`}
+            aria-label={connection ? `Manage ${providerLabel} draft connection` : 'Connect draft'}
+            title={connection ? `Manage ${providerLabel} draft connection` : 'Connect draft'}
           >
-            <span className="shrink-0 font-semibold">
-              {connection?.usePrimaryLeagueSettings || connection?.settingsProfile === 'quick-mock' ? 'Sleeper mock' : providerLabel}
-            </span>
-            <span className="draft-nav-sync-status"><DraftSyncStatusIndicator sync={syncViewState} compact announce /></span>
-            {connection?.usePrimaryLeagueSettings ? <span className="hidden text-xs text-primary xl:inline">Practice settings</span> : null}
+            <span className="shrink-0 font-semibold">{connection ? providerLabel : 'Connect draft'}</span>
+            {connection ? <span className="draft-nav-sync-status sr-only"><DraftSyncStatusIndicator sync={syncViewState} compact announce /></span> : null}
             <Settings2 className="size-3.5 shrink-0 text-muted-foreground" />
           </Button>
         </DialogTrigger>
         <DialogContent className="sm:max-w-xl">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <Link2 className="size-5 text-green-600" />
-              Live draft sync
+              Draft connection
             </DialogTitle>
-            <DialogDescription>
-              Choose quick mock rules for practice, or verify your actual Primary League settings with Sleeper.
-            </DialogDescription>
+            <DialogDescription className="sr-only">Choose your league and draft settings.</DialogDescription>
           </DialogHeader>
           {practiceLocally}
           {practiceSettingsControl}
@@ -391,14 +371,11 @@ export function DraftConnect({
         hasImportWarning={hasImportWarning}
         isDraftPositionConfirmed={isDraftPositionConfirmed}
         providerLabel={providerLabel}
-        provider={provider}
         rejectedPickCount={rejectedPickCount}
         isComplete={isComplete}
         isDrafting={isDrafting}
         isPaused={isPaused}
         synchronizationState={synchronizationState}
-        totalPicks={totalPicks}
-        myPicksCount={myPicksCount}
         myPickPosition={myPickPosition}
         draftSlotsCount={draftSlotsCount}
         lastError={lastError}

@@ -1,14 +1,14 @@
+import { useRankingLens } from '@/features/recommendations/useRankingLens';
 import * as React from 'react';
 import type { Recommendation } from '@fantasy-draft/shared/draft';
 import { useDraftDecision } from '@/features/recommendations/DraftDecisionContext';
-import { useDraftState } from '@/workspace/WorkspaceProvider';
 import { useDraftView } from '@/workspace/useDraftView';
 import { ProvisionalPickDialog } from './ProvisionalPickDialog';
 import { useSuggestionActions } from './useSuggestionActions';
 
 /** Ranked suggestions shown at once, and the keys 1-4 that act on them. */
 export const SUGGESTION_COUNT = 4;
-/** The Assistant's "Show another option" stops here: one row per number key. */
+/** The Assistant's "Show more" stops here: one row per number key. */
 export const MAX_SUGGESTION_COUNT = 9;
 
 export type SuggestionActions = ReturnType<typeof useSuggestionActions> & {
@@ -31,7 +31,7 @@ export function SuggestionActionsProvider({ children }: { readonly children: Rea
   const { overall } = useDraftDecision();
   const recommendations = overall.recommendations;
   // Extra rows belong to one lens at one pick: a new pick or lens is a new key, so the list is back to four.
-  const lens = useDraftState((state) => state.decisionLens);
+  const [lens] = useRankingLens();
   const currentPick = useDraftView((view) => view.currentPick);
   const key = `${lens}:${String(currentPick)}`;
   const [extra, setExtra] = React.useState<{ readonly key: string; readonly count: number } | null>(null);
@@ -63,7 +63,7 @@ export function useSharedSuggestionActions(): SuggestionActions | null {
 }
 
 /**
- * How many suggestions are on screen: four, or more after "Show another option". The pool and labels count from it.
+ * How many suggestions are on screen: four, or more after "Show more". The pool and labels count from it.
  * Outside a provider it is the first four of `ranked`, the lens's recommendation count.
  */
 export function useShownSuggestionCount(ranked: number): number {

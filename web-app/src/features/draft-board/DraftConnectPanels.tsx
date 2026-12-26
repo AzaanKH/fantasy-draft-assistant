@@ -7,7 +7,6 @@ import { ChevronDown, ChevronUp } from 'lucide-react';
 import { MotionExpandable } from '@/components/motion';
 import { Button } from '@/components/ui/button';
 import {
-  formatDraftReadinessTimestamp,
   type DraftReadinessReport,
 } from '@fantasy-draft/shared/catalog';
 import type { LeagueSettings } from '@fantasy-draft/shared/league';
@@ -56,7 +55,7 @@ export function SyncDetail({
 }): React.ReactElement {
   return (
     <div className="rounded-md border bg-background/60 px-3 py-2">
-      <div className="text-2xs font-semibold uppercase tracking-wider text-muted-foreground">
+      <div className="text-2xs font-semibold text-muted-foreground">
         {label}
       </div>
       <div className="mt-1 text-sm font-semibold tabular-nums">{children}</div>
@@ -74,7 +73,7 @@ export function scoringSummary(leagueSettings: LeagueSettings): string {
     leagueSettings.scoringRules.rushing.attemptBonus > 0
       ? `rush +${String(leagueSettings.scoringRules.rushing.attemptBonus)}/att`
       : null,
-  ].filter((value): value is string => value !== null).join(' · ');
+  ].filter((value): value is string => value !== null).join(', ');
 }
 
 export interface SyncConfidence {
@@ -91,10 +90,6 @@ export function DataConfidenceSummary({
   fantasyProsSourceType,
   dataFreshness,
   leagueSettings,
-  predictionModelVersion,
-  predictionGeneratedAt,
-  shadowRecommendationAvailable,
-  recommendationPolicyReason,
   degradedOptionalData,
 }: {
   readonly sync: SyncConfidence;
@@ -104,10 +99,6 @@ export function DataConfidenceSummary({
   readonly fantasyProsSourceType?: string;
   readonly dataFreshness: readonly DataFreshnessItem[];
   readonly leagueSettings: LeagueSettings;
-  readonly predictionModelVersion?: string;
-  readonly predictionGeneratedAt?: string | null;
-  readonly shadowRecommendationAvailable: boolean;
-  readonly recommendationPolicyReason?: string;
   readonly degradedOptionalData: DegradedSignals;
 }): React.ReactElement {
   const ffcAdpFreshness = dataFreshness.find((item) => item.key === 'ffc-adp');
@@ -130,7 +121,6 @@ export function DataConfidenceSummary({
     `Scoring: ${scoringLabel}`,
     `Teams: ${String(leagueSettings.totalTeams)}`,
     `Keepers: ${leagueSettings.keepersEnabled === null ? 'provider did not report' : leagueSettings.keepersEnabled ? 'enabled' : 'disabled'}`,
-    `Settings fingerprint: ${leagueSettings.fingerprint}`,
     ...(leagueSettings.unsupportedScoringKeys.length > 0
       ? [`Unsupported scoring keys: ${leagueSettings.unsupportedScoringKeys.join(', ')}`]
       : []),
@@ -138,10 +128,7 @@ export function DataConfidenceSummary({
       ? [`Unsupported roster slots: ${leagueSettings.unsupportedRosterSlots.join(', ')}`]
       : []),
   ].join('\n');
-  const hasPredictionModel =
-    predictionModelVersion !== undefined && predictionModelVersion !== 'none';
   const providerSettings = leagueSettings.source === 'sleeper' || leagueSettings.source === 'espn';
-  const predictionDegradation = degradedOptionalData.find((item) => item.key === 'experimental-predictions');
   const contractDegradation = degradedOptionalData.find((item) => item.key === 'contract-context');
   const sportsbookDegradation = degradedOptionalData.find((item) => item.key === 'sportsbook-context');
 
@@ -157,22 +144,9 @@ export function DataConfidenceSummary({
       >
         {providerSettings
           ? settingsWarnings > 0
-            ? `${leagueSettings.source === 'espn' ? 'ESPN' : 'Sleeper'} settings applied · ${String(settingsWarnings)} warning${settingsWarnings === 1 ? '' : 's'}`
-            : `${leagueSettings.source === 'espn' ? 'ESPN' : 'Sleeper'} settings applied · ${scoringLabel}`
-          : `Default settings · ${scoringLabel}`}
-      </DataConfidenceItem>
-      <DataConfidenceItem
-        tone={predictionDegradation ? 'warn' : shadowRecommendationAvailable ? 'good' : 'neutral'}
-        title={predictionDegradation?.message ??
-          (shadowRecommendationAvailable && hasPredictionModel
-            ? `Experimental prediction artifact · model ${predictionModelVersion} · generated ${formatTimestamp(predictionGeneratedAt ?? undefined)} · used only for Shadow Recommendation`
-            : recommendationPolicyReason)}
-      >
-        {predictionDegradation
-          ? 'Shadow Recommendation unavailable'
-          : shadowRecommendationAvailable && hasPredictionModel
-            ? 'Shadow Recommendation ready · live order isolated'
-            : 'Shadow Recommendation unavailable'}
+            ? `${leagueSettings.source === 'espn' ? 'ESPN' : 'Sleeper'} settings applied, ${String(settingsWarnings)} warning${settingsWarnings === 1 ? '' : 's'}`
+            : `${leagueSettings.source === 'espn' ? 'ESPN' : 'Sleeper'} settings applied: ${scoringLabel}`
+          : `Default settings: ${scoringLabel}`}
       </DataConfidenceItem>
       {contractDegradation && (
         <DataConfidenceItem tone="warn" title={contractDegradation.message}>
@@ -182,11 +156,6 @@ export function DataConfidenceSummary({
       {sportsbookDegradation && (
         <DataConfidenceItem tone="warn" title={sportsbookDegradation.message}>
           Sportsbook context unavailable
-        </DataConfidenceItem>
-      )}
-      {degradedOptionalData.length > 1 && (
-        <DataConfidenceItem tone="warn">
-          {degradedOptionalData.length} optional feeds degraded
         </DataConfidenceItem>
       )}
     </>
@@ -205,7 +174,7 @@ export function OptionalSignalPanel({
   if (degradedOptionalData.length === 0) return null;
   return (
     <section
-      className="overflow-hidden rounded-lg border border-warning/35 bg-warning/[0.07]"
+      className="overflow-hidden rounded-lg bg-warning/[0.07]"
       aria-labelledby="optional-signal-heading"
     >
       <Button
@@ -220,28 +189,19 @@ export function OptionalSignalPanel({
             id="optional-signal-heading"
             className="block text-xs font-semibold text-warning"
           >
-            Optional Signals
-          </span>
-          <span className="mt-0.5 block text-2xs font-normal text-muted-foreground">
-            {String(degradedOptionalData.length)} degraded · Recommendations remain available
+            Unavailable data
           </span>
         </span>
         {expanded ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />}
       </Button>
       <MotionExpandable open={expanded}>
-        <ul id="optional-signal-details" className="space-y-2 border-t border-warning/20 p-3 text-2xs">
+        <ul id="optional-signal-details" className="space-y-2 p-3 text-2xs">
           {degradedOptionalData.map((item) => (
-            <li key={item.key} className="rounded-md border border-warning/20 bg-background/70 px-3 py-2">
+            <li key={item.key} className="py-2">
               <div className="font-medium">{item.label}</div>
-              <div className="mt-0.5 text-muted-foreground">
-                {item.sourceLabel} · {item.timestampLabel}{' '}
-                <span className="font-mono tabular-nums">
-                  {formatDraftReadinessTimestamp(item.timestamp)}
-                </span>
-              </div>
               <p className="mt-1 text-muted-foreground">{item.message}</p>
               <div className="mt-1 font-medium text-warning">
-                Optional action: {item.correctiveAction}
+                {item.correctiveAction}
               </div>
             </li>
           ))}

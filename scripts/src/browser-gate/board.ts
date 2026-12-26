@@ -153,7 +153,7 @@ export async function checkBoardFollowsLiveOnResize(browser: Browser): Promise<v
     await page.goto(`${ORIGIN}/draft`);
     await activateStorage(page);
     await page.getByRole('button', { name: 'Start mock', exact: true }).click();
-    await page.getByLabel('League teams').fill('14');
+    await page.getByLabel('Teams').fill('14');
     await page.getByLabel('Your draft slot').fill('14');
     await page.getByRole('button', { name: 'Instant', exact: true }).click();
     await page.getByRole('button', { name: 'Start mock draft' }).click();

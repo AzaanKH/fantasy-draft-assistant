@@ -2,7 +2,7 @@ import * as React from 'react';
 import { describeMissingAvailability, formatAvailabilityPercent, type NextPickAvailability } from '@/lib/next-pick-availability';
 import type { Player } from '@fantasy-draft/shared/league';
 import { formatSignedNumber } from '@fantasy-draft/shared/draft';
-import { Check, ListPlus } from 'lucide-react';
+import { Check, ChevronRight, ListPlus } from 'lucide-react';
 import { DraftIcon } from '@/components/DraftIcon';
 import { getInjuryDetail, InjuryTag, RiskChip } from '@/components/InjuryTag';
 import { PlayerHeadshot } from '@/components/PlayerHeadshot';
@@ -65,6 +65,7 @@ export const DraftPlayerPoolRow = React.memo(function DraftPlayerPoolRow({
   isActive,
   onDraft,
   onToggleQueue,
+  onView,
 }: {
   readonly player: Player;
   readonly canDraft: boolean;
@@ -85,6 +86,7 @@ export const DraftPlayerPoolRow = React.memo(function DraftPlayerPoolRow({
   /** Highlighted by keyboard navigation. */
   readonly isActive: boolean;
   readonly onDraft: (player: Player) => void;
+  readonly onView?: (() => void) | undefined;
   readonly onToggleQueue: (playerId: string) => void;
 }): React.ReactElement {
   const adp = getPlayerAdp(player);
@@ -95,7 +97,10 @@ export const DraftPlayerPoolRow = React.memo(function DraftPlayerPoolRow({
   const statusId = `${poolRowId(player.id)}-status`;
   const describedBy = [isActive ? POOL_ACTIVE_HINT_ID : null, statusDetail ? statusId : null].filter(Boolean).join(' ') || undefined;
   return (
-    <div role="row" aria-rowindex={rowIndex} data-player-row data-active={isActive || undefined} id={poolRowId(player.id)} className="draft-pool-row draft-pool-columns">
+    <div role="row" aria-rowindex={rowIndex} data-player-row data-active={isActive || undefined} id={poolRowId(player.id)} className="draft-pool-row draft-pool-columns" data-viewable={onView ? '' : undefined}
+      onClick={(event) => {
+        if (event.target instanceof Element && !event.target.closest('button, a, input, select, textarea')) onView?.();
+      }}>
       {showDraftAction ? (
         <div role="gridcell" className="draft-pool-action">
           <DraftButton player={player} canDraft={canDraft} positionFull={positionFull} recommended={recommendationBadge !== undefined} status={draftStatus?.state} onDraft={onDraft} />
@@ -110,7 +115,12 @@ export const DraftPlayerPoolRow = React.memo(function DraftPlayerPoolRow({
         <PlayerHeadshot playerId={player.id} name={player.name} position={player.position} team={player.team} className="size-7 shrink-0 rounded-full text-2xs" />
         <div className="min-w-0 flex-1">
           <div className="draft-pool-name-line">
-            <div className="draft-pool-name" title={player.name}>{player.name}</div>
+            {onView ? (
+              <button type="button" className="draft-pool-view" aria-label={`View analysis for ${player.name}`} onClick={onView}>
+                <span className="draft-pool-name" title={player.name}>{player.name}</span>
+                <ChevronRight className="size-3 shrink-0 text-muted-foreground" aria-hidden="true" />
+              </button>
+            ) : <span className="draft-pool-name">{player.name}</span>}
             <RiskChip player={player} minimum="elevated" />
             {recommendationBadge ? (
               <span className="draft-pool-recommendation">
@@ -122,7 +132,7 @@ export const DraftPlayerPoolRow = React.memo(function DraftPlayerPoolRow({
                     </Button>
                   </TooltipTrigger>
                   <TooltipContent side="top">
-                    <strong className="block">Why this pick? · {rankLabel}</strong>
+                    <strong className="block">Why this pick? {rankLabel}</strong>
                     {recommendationBadge.reason}
                   </TooltipContent>
                 </Tooltip>
@@ -130,11 +140,11 @@ export const DraftPlayerPoolRow = React.memo(function DraftPlayerPoolRow({
             ) : null}
           </div>
           <div className="draft-pool-meta">
-            <PositionLabel position={player.position} /> · {player.team}<span className="draft-pool-meta-bye"> · Bye {formatBye(player.byeWeek)}</span>
+            <PositionLabel position={player.position} /><span>{player.team}</span><span className="draft-pool-meta-bye">Bye {formatBye(player.byeWeek)}</span>
             {tierRemaining !== undefined && player.tier > 0 ? (
-              <> · <span className="draft-pool-scarcity" data-scarce={tierRemaining <= SCARCE_TIER_REMAINING || undefined}>
+              <span className="draft-pool-scarcity" data-scarce={tierRemaining <= SCARCE_TIER_REMAINING || undefined}>
                 {formatTierScarcity(player.position, player.tier, tierRemaining)}
-              </span></>
+              </span>
             ) : null}
           </div>
         </div>

@@ -331,7 +331,7 @@ function ProvisionalPickForm({
             onValueChange={(value) => { setSelectedPlayerId(value); setPlayerError(null); if (lockFailure) pickLock.dismissFailure(); }}
             options={[{ value: '', label: 'Choose a player', disabled: true }, ...selectablePlayers.map((player) => ({
               value: player.id,
-              label: `${player.name} · ${player.position} ${player.team} · ${RANKING_LABELS.short} #${String(player.ecrRank)}`,
+              label: `${player.name}, ${player.position} ${player.team}, ${RANKING_LABELS.short} #${String(player.ecrRank)}`,
             }))]}
           />
         </label>
@@ -352,7 +352,7 @@ function ProvisionalPickForm({
               const teamIndex = order.at(pickNumber).teamIndex;
               return {
                 value: String(pickNumber),
-                label: `Pick ${order.label(pickNumber)} · #${String(pickNumber)} · ${getTeamName(teamIndex, config.myPickPosition - 1, draftHistory)}`,
+                label: `Pick ${order.label(pickNumber)} (#${String(pickNumber)}), ${getTeamName(teamIndex, config.myPickPosition - 1, draftHistory)}`,
               };
             })]}
           />

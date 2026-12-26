@@ -4,7 +4,6 @@
  */
 import * as React from 'react';
 import { CircleExclamationPoint, LoaderCircle, RefreshCw, Unplug } from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { DialogFooter } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
@@ -71,7 +70,7 @@ export function DraftEntryStep({
           ref={inputRef}
           autoFocus
           aria-invalid={inputError ? true : undefined}
-          aria-describedby={inputError ? `${DRAFT_INPUT_ERROR_ID} provider-draft-id-hint` : 'provider-draft-id-hint'}
+          aria-describedby={inputError ? DRAFT_INPUT_ERROR_ID : undefined}
           placeholder={
             provider === 'yahoo'
               ? 'https://football.fantasysports.yahoo.com/f1/...'
@@ -94,21 +93,13 @@ export function DraftEntryStep({
             {inputError}
           </p>
         ) : null}
-        <p id="provider-draft-id-hint" className="text-xs leading-relaxed text-muted-foreground">
-          Open your {label} draft room and paste its URL, or enter the
-          provider ID from that URL directly.
-        </p>
       </div>
 
-      <div className="rounded-md border bg-muted/30 p-3 text-xs leading-relaxed text-muted-foreground">
-        {provider === 'espn'
-          ? 'ESPN picks come from the Chrome extension. Log into ESPN normally and keep the live draft tab open; the app never receives your ESPN credentials.'
-          : 'Picks import automatically every second from the provider\'s read-only server endpoint. Login is not required.'}
-      </div>
+      {provider === 'espn' ? <p className="text-sm text-muted-foreground">Keep your ESPN draft open in Chrome with the extension enabled.</p> : null}
 
       <DialogFooter>
         <Button onClick={onConnect} disabled={!draftIdInput.trim()}>
-          Continue
+          Connect draft
         </Button>
       </DialogFooter>
     </div>
@@ -308,7 +299,7 @@ export function ConnectedSyncStep({
       </div>
 
       <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-        <Badge variant="outline">
+        <span>
           {isComplete
             ? 'Complete'
             : isDrafting
@@ -316,17 +307,15 @@ export function ConnectedSyncStep({
               : isPaused
                 ? 'Paused'
                 : 'Pre-draft'}
-        </Badge>
+        </span>
         <span>{myPicksCount} of your picks imported</span>
         {rejectedPickCount > 0 && (
           <>
-            <span>·</span>
             <span className="text-warning">
               {rejectedPickCount} not imported
             </span>
           </>
         )}
-        <span>·</span>
         <span>
           {provider === 'espn' ? 'Live extension feed' : 'Synced every second'}
         </span>
@@ -364,9 +353,9 @@ export function PracticeSettingsControl({
     <div className="space-y-2 border-y border-border py-3">
       <label htmlFor="draft-settings-profile" className="block text-sm font-medium">Rules for this draft</label>
       <Select id="draft-settings-profile" className="w-full" value={settingsProfile} options={[
-        { value: 'quick-mock', label: 'Sleeper mock draft · Standard rules' },
+        { value: 'quick-mock', label: 'Standard mock draft' },
         { value: 'primary-league-mock', label: 'Practice with Primary League rules' },
-        { value: 'provider', label: 'Actual Primary League · Verify with Sleeper' },
+        { value: 'provider', label: 'Verify Primary League with Sleeper' },
       ]} onValueChange={onChange} />
       <p className="text-xs leading-relaxed text-muted-foreground">
         {settingsProfile === 'quick-mock'

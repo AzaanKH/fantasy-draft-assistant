@@ -56,11 +56,10 @@ export function ProviderIdentityBlockedNotice({
             <div className="font-semibold">{pick.playerName}</div>
             <div className="mt-0.5 text-2xs text-muted-foreground">
               Pick{' '}
-              <span className="font-mono tabular-nums">
-                {createSlotSequence({ type: draftType, teams: totalTeams, rounds: Math.ceil(pick.pickNumber / totalTeams) }).label(pick.pickNumber)} · #
-                {String(pick.pickNumber)}
+              <span className="tabular-nums">
+                {createSlotSequence({ type: draftType, teams: totalTeams, rounds: Math.ceil(pick.pickNumber / totalTeams) }).label(pick.pickNumber)} (#{String(pick.pickNumber)})
               </span>
-              {pick.nflTeam ? ` · ${pick.nflTeam}` : ''} · Provider ID{' '}
+              {pick.nflTeam ? `, ${pick.nflTeam}` : ''}, Provider ID{' '}
               <span className="font-mono">{pick.playerId}</span>
             </div>
           </li>

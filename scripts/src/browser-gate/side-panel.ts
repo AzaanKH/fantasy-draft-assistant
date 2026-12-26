@@ -39,15 +39,15 @@ export async function checkSidePanelBanner(browser: Browser): Promise<void> {
       assert(clippedActions.length === 0, `Side panel @ ${String(width)}px ${theme}: buttons clip their content: ${clippedActions.join(', ')}`);
       await assertNoPageOverflow(page, `Side panel @ ${String(width)}px ${theme}`);
       // The compact hero leaves the compare list on the first screen: at least 3 whole rows above the fixed nav.
-      await page.locator('section').filter({ hasText: 'Compare available' }).first().locator('button[aria-pressed]').first().waitFor({ timeout: 20_000 });
+      await page.locator('section').filter({ hasText: 'Select two players' }).first().locator('button[aria-pressed]').first().waitFor({ timeout: 20_000 });
       const aboveFold = await page.evaluate(() => {
         window.scrollTo(0, 0);
         const nav = document.querySelector('nav[aria-label="Side panel navigation"]');
         const fold = nav && getComputedStyle(nav).position === 'fixed' ? nav.getBoundingClientRect().top : window.innerHeight;
-        const list = [...document.querySelectorAll('section')].find((section) => section.textContent?.includes('Compare available'));
+        const list = [...document.querySelectorAll('section')].find((section) => section.textContent?.includes('Select two players'));
         return [...(list?.querySelectorAll('button[aria-pressed]') ?? [])].filter((row) => row.getBoundingClientRect().bottom <= fold + 0.5).length;
       });
-      assert(aboveFold >= 3, `Side panel @ ${String(width)}x844 ${theme}: only ${String(aboveFold)} Compare available rows show above the fold; 3 must`);
+      assert(aboveFold >= 3, `Side panel @ ${String(width)}x844 ${theme}: only ${String(aboveFold)} Select two players rows show above the fold; 3 must`);
     });
     assertNoConsoleErrors(errors, 'Side panel');
   } finally {
@@ -68,7 +68,7 @@ export async function checkFinalPickLabels(browser: Browser): Promise<void> {
     await page.goto(`${ORIGIN}/draft`);
     await activateStorage(page);
     await page.getByRole('button', { name: 'Start mock', exact: true }).click();
-    await page.getByLabel('League teams').fill('2');
+    await page.getByLabel('Teams').fill('2');
     await page.getByLabel('Your draft slot').fill('2');
     await page.getByRole('button', { name: 'Instant', exact: true }).click();
     await page.getByRole('button', { name: 'Start mock draft' }).click();
@@ -94,12 +94,11 @@ export async function checkFinalPickLabels(browser: Browser): Promise<void> {
     });
     for (const width of SIDE_PANEL_WIDTHS) {
       await page.setViewportSize({ width, height: 844 });
-      const hero = page.locator('section').filter({ hasText: 'Your best pick' }).first();
+      const hero = page.locator('section').filter({ has: page.getByRole('button', { name: 'Ask why' }) }).first();
       await hero.waitFor({ timeout: 20_000 });
-      // The loading hero says "Your best pick" too, so wait for the loaded label rather than counting once.
       const heroLabel = await hero.getByText('No later pick', { exact: true }).first().waitFor({ timeout: 20_000 }).then(() => true, () => false);
       assert(heroLabel, `Side panel @ ${String(width)}px: the hero does not say "No later pick" on the final pick (${(await hero.innerText()).replace(/\s+/g, ' ').slice(0, 240)})`);
-      const rows = page.locator('section').filter({ hasText: 'Compare available' }).first().locator('button[aria-pressed]');
+      const rows = page.locator('section').filter({ hasText: 'Select two players' }).first().locator('button[aria-pressed]');
       const texts = await rows.allInnerTexts();
       assert(texts.length > 0 && texts.every((text) => text.includes('No later pick')), `Side panel @ ${String(width)}px: compare rows lack "No later pick": ${texts.map((text) => text.replace(/\s+/g, ' ')).join(' | ')}`);
     }

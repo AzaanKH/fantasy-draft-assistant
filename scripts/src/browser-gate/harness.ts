@@ -204,9 +204,10 @@ export async function assertOneRowHeader(page: Page, label: string): Promise<voi
   assert(clipped.length === 0, `${label}: turn banner text is cut off: ${clipped.join(', ')}`);
 }
 
-/** The shared header names the draft's mode and its sync state, both whole and on screen, at every desktop size (R12-17). */
+/** Local drafts show their mode. Live drafts also show their sync state. */
 export async function assertHeaderStatus(page: Page, label: string): Promise<void> {
-  const parts = await page.evaluate(() => ['.draft-session-mode', '.draft-session-sync'].map((selector) => {
+  const parts = await page.evaluate(() => (document.querySelector('.draft-session-status [data-sync="local"]')
+    ? ['.draft-session-mode'] : ['.draft-session-mode', '.draft-session-sync']).map((selector) => {
     const element = document.querySelector(`.draft-app-header ${selector}`);
     const box = element?.getBoundingClientRect();
     return { selector, text: element?.textContent?.trim() ?? '', shown: box !== undefined && box.width > 0 && box.right <= window.innerWidth && element !== null && element.scrollWidth <= element.clientWidth + 1 };
@@ -215,17 +216,21 @@ export async function assertHeaderStatus(page: Page, label: string): Promise<voi
   assert(missing.length === 0, `${label}: the header does not show ${missing.map((part) => part.selector).join(' and ')} (${parts.map((part) => `"${part.text}"`).join(', ')})`);
 }
 
-/** The pool footer (count, keyboard help, ordering) sits fully inside its panel and the window. */
+// The footer reports failures. Shortcuts are attached to search and the grid for keyboard users.
 export async function assertPoolFooterVisible(page: Page, label: string): Promise<void> {
-  const footer = await page.locator('.draft-pool-footer').evaluate((element) => {
-    const box = element.getBoundingClientRect();
-    const panel = element.closest('.draft-dock-panel')?.getBoundingClientRect();
-    const help = element.querySelector('.draft-pool-shortcuts')?.getBoundingClientRect();
-    return { bottom: box.bottom, panelBottom: panel?.bottom ?? box.bottom, viewport: window.innerHeight, helpRight: help?.right ?? 0, right: box.right, helpWidth: help?.width ?? 0 };
+  const state = await page.locator('.draft-pool').evaluate((pool) => {
+    const box = pool.querySelector('.draft-pool-footer')?.getBoundingClientRect();
+    const panel = pool.closest('.draft-dock-panel')?.getBoundingClientRect();
+    const search = pool.querySelector('input');
+    const hint = pool.querySelector('#draft-pool-shortcuts');
+    return {
+      visible: box && panel && box.bottom <= Math.min(panel.bottom, window.innerHeight) + 1,
+      help: hint?.textContent && search?.getAttribute('aria-describedby') === hint.id &&
+        pool.querySelector('[role="grid"]')?.getAttribute('aria-describedby') === hint.id && search.title.includes('Enter'),
+    };
   });
-  const limit = Math.min(footer.panelBottom, footer.viewport);
-  assert(footer.bottom <= limit + 1, `${label}: the pool footer is cut off by ${String(Math.round(footer.bottom - limit))}px`);
-  assert(footer.helpWidth > 0 && footer.helpRight <= footer.right + 1, `${label}: the keyboard help is clipped`);
+  assert(state.visible, `${label}: the pool footer is cut off`);
+  assert(state.help, `${label}: missing keyboard help for search or the player list`);
 }
 
 /** Rows and rounds fully visible inside their scrollers, below sticky headers. */

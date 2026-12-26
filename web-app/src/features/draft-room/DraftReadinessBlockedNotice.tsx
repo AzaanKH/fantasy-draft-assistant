@@ -14,10 +14,10 @@ import { useDraftSetupActions } from './draft-setup-actions';
 const REFRESHABLE_KEYS = new Set<string>(REFRESHABLE_CORE_DRAFT_DATA_KEYS);
 
 function describeDataItem(item: DraftReadinessItem): string {
-  if (item.problem === 'stale') return `${item.label} · ${formatDraftReadinessAge(item.ageHours)}`;
-  if (item.problem === 'missing') return `${item.label} · missing`;
-  if (item.problem === 'older-than-dependency') return `${item.label} · older than its inputs`;
-  return `${item.label} · invalid`;
+  if (item.problem === 'stale') return `${item.label}: ${formatDraftReadinessAge(item.ageHours)}`;
+  if (item.problem === 'missing') return `${item.label}: missing`;
+  if (item.problem === 'older-than-dependency') return `${item.label}: older than its inputs`;
+  return `${item.label}: invalid`;
 }
 
 function DraftDataRefreshRow({ items }: { readonly items: readonly DraftReadinessItem[] }): React.ReactElement {
@@ -32,7 +32,7 @@ function DraftDataRefreshRow({ items }: { readonly items: readonly DraftReadines
       <Database className="draft-setup-marker" aria-hidden="true" />
       <div className="draft-setup-body">
         <h3>Draft data is out of date</h3>
-        <p>{items.map(describeDataItem).join(' · ')}. Live recommendations need data refreshed within the last day.</p>
+        <p>{items.map(describeDataItem).join(', ')}. Live recommendations need data refreshed within the last day.</p>
         {isRunning ? (
           <p className="draft-setup-progress" role="status">
             <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" />
@@ -73,7 +73,7 @@ function DemoDataRow({ items }: { readonly items: readonly DraftReadinessItem[] 
       <Database className="draft-setup-marker" aria-hidden="true" />
       <div className="draft-setup-body">
         <h3>Demo data did not load</h3>
-        <p>{items.map(describeDataItem).join(' · ')}.</p>
+        <p>{items.map(describeDataItem).join(', ')}.</p>
         <p className="draft-setup-hint">Reload the page to try again.</p>
       </div>
       <Button size="sm" className="draft-setup-action" onClick={() => { window.location.reload(); }}>

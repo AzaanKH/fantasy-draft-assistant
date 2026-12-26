@@ -159,7 +159,7 @@ export function ManualContinuityControl(): React.ReactElement | null {
         {isManual && provisionalPicks.length > 0 ? (
           <div className="border-t border-warning/30 pt-3">
             <div className="mb-2 flex items-center justify-between gap-3">
-              <h3 className="text-xs font-bold uppercase tracking-[0.12em] text-warning">
+              <h3 className="text-xs font-bold text-warning">
                 Local picks awaiting Reconciliation
               </h3>
               <span className="text-2xs text-muted-foreground">
@@ -182,10 +182,10 @@ export function ManualContinuityControl(): React.ReactElement | null {
                       </span>
                     </p>
                     <p className="mt-0.5 text-2xs text-muted-foreground">
-                      Pick {createSlotSequence({ type: config.draftType, teams: config.totalTeams, rounds: config.totalRounds }).label(pick.pickNumber)} · #{String(pick.pickNumber)} · {pick.teamName}
+                      Pick {createSlotSequence({ type: config.draftType, teams: config.totalTeams, rounds: config.totalRounds }).label(pick.pickNumber)} (#{String(pick.pickNumber)}), {pick.teamName}
                       {pick.provisionalRevision
-                        ? ` · Corrected locally ${String(pick.provisionalRevision)} ${pick.provisionalRevision === 1 ? 'time' : 'times'}`
-                        : ' · Recorded locally'}
+                        ? `. Corrected locally ${String(pick.provisionalRevision)} ${pick.provisionalRevision === 1 ? 'time' : 'times'}`
+                        : '. Recorded locally'}
                     </p>
                   </div>
                   <div className="flex shrink-0 gap-1.5">

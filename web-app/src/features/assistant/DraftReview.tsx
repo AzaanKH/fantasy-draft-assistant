@@ -1,3 +1,4 @@
+import { useViewParam } from '@/lib/use-view-param';
 import type { Player } from '@fantasy-draft/shared/league';
 import { formatAdp } from '@/lib/player-status';
 import * as React from 'react';
@@ -48,7 +49,7 @@ type Tab = typeof TABS[number][0];
 
 /** The post-draft report card: an always-visible grade over three tabs to explore, Overview, Picks and League. */
 export function DraftReview({ review }: Props): React.ReactElement {
-  const [tab, setTab] = React.useState<Tab>('overview');
+  const [tab, setTab] = useViewParam<Tab>('review', 'overview', TABS.map(([id]) => id));
   return (
     <div className="review">
       <section className="call" aria-labelledby="review-title">
@@ -157,7 +158,7 @@ function Strip({ group, review, open, onToggle }: Props & { readonly group: Grou
         <div id={panel} className="review-expand">
           <p>
             <b>Your {group.group === 'FLEX' ? 'FLEX' : group.group} starters: </b>
-            {group.starters.length === 0 ? 'none' : group.starters.map((player) => `${player.name} ${points(player.projectedPoints)}`).join(' · ')}
+            {group.starters.length === 0 ? 'none' : group.starters.map((player) => `${player.name} ${points(player.projectedPoints)}`).join(', ')}
           </p>
           {rival ? (
             <p>
@@ -166,7 +167,7 @@ function Strip({ group, review, open, onToggle }: Props & { readonly group: Grou
             </p>
           ) : null}
           <p className="review-note">
-            <b>Every team: </b>{[...bars].reverse().map(({ team, value }) => `${team.name} ${points(value)}`).join(' · ')}
+            <b>Every team: </b>{[...bars].reverse().map(({ team, value }) => `${team.name} ${points(value)}`).join(', ')}
           </p>
         </div>
       ) : null}
@@ -192,7 +193,7 @@ function Byes({ review }: Props): React.ReactElement {
           <tbody>
             {review.starters.map((player) => (
               <tr key={player.id}>
-                <th scope="row"><Position group={player.position} /> {player.name}{player.byeWeek > 0 ? '' : ' · bye unknown'}</th>
+                <th scope="row"><Position group={player.position} /> {player.name}{player.byeWeek > 0 ? '' : ', bye unknown'}</th>
                 {weeks.map((week) => (
                   <td key={week} data-out={player.byeWeek === week ? (clashes.includes(week) ? 'clash' : 'single') : undefined}>
                     {player.byeWeek === week ? <><span className="sr-only">On bye</span><span aria-hidden="true">×</span></> : null}
@@ -271,7 +272,7 @@ function Timeline({ review, selected, onSelect }: Props & { readonly selected: n
   return (
     <>
       <p className="review-note">
-        Above the line you took a player later than his ADP, below it earlier. Linear scale to ±{limit} picks; a square marks a pick off the scale.
+        Above the line means later than ADP. Hollow squares mark picks beyond ±{limit}.
       </p>
       <div className="review-tl" role="group" aria-label="Your picks by overall pick and distance from ADP"
         onKeyDown={(event) => { roving(event, (index) => { const dot = dots[index]; if (dot) onSelect(dot.pickNumber); }); }}>
@@ -349,8 +350,7 @@ function PickDetail({ pick }: { readonly pick: PickReview<Player> }): React.Reac
     : `${formatAdp(pick.adp)}, taken ${gapText(pick.gap)}.`;
   return (
     <>
-      <p className="review-eyebrow">Pick {pick.label}{pick.keeper ? ' · keeper' : ''}</p>
-      <h3 className="review-detail-name"><Position group={player.position} /> {player.name}</h3>
+      <h3 className="review-detail-name"><Position group={player.position} /> {player.name} <span className="review-note">{pick.keeper ? 'Keeper' : 'Pick'} {pick.label}</span></h3>
       <dl>
         <dt>ADP</dt><dd>{adp}</dd>
         <dt>Projected</dt><dd>{points(player.projectedPoints)} points</dd>
@@ -438,7 +438,7 @@ function Compare({ mine, other, total }: {
 }): React.ReactElement {
   const cell = (row: LeagueRow<Player>, key: string): string => {
     const player = row.slots.find((slot) => slot.key === key)?.player;
-    return player ? `${player.name} · ${points(player.projectedPoints)}` : 'Empty';
+    return player ? `${player.name}, ${points(player.projectedPoints)}` : 'Empty';
   };
   return (
     <>

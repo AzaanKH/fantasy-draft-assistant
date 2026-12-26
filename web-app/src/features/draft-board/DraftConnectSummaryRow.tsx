@@ -9,7 +9,6 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { DialogTrigger } from '@/components/ui/dialog';
 import type { DraftReadinessReport } from '@fantasy-draft/shared/catalog';
-import type { DraftProvider } from '@fantasy-draft/shared/sync';
 import { cn } from '@/lib/utils';
 import { getConnectPresentation, type ConnectPresentation } from './connect-presentation';
 import type { useLiveDraftSync } from '@/features/draft-room/LiveDraftSyncProvider';
@@ -25,14 +24,11 @@ export interface DraftConnectSummaryRowProps {
   readonly hasImportWarning: boolean;
   readonly isDraftPositionConfirmed: boolean;
   readonly providerLabel: string;
-  readonly provider: DraftProvider;
   readonly rejectedPickCount: number;
   readonly isComplete: boolean;
   readonly isDrafting: boolean;
   readonly isPaused: boolean;
   readonly synchronizationState: ReturnType<typeof useLiveDraftSync>['synchronizationState'];
-  readonly totalPicks: number;
-  readonly myPicksCount: number;
   readonly myPickPosition: number;
   readonly draftSlotsCount: number;
   readonly lastError: string | null;
@@ -50,7 +46,7 @@ const TONE_CLASSES: Readonly<Record<ConnectPresentation['tone'], { readonly card
 };
 
 export function DraftConnectSummaryRow(props: DraftConnectSummaryRowProps): React.ReactElement {
-  const { isStrip, blockerCount, provider, providerLabel, rejectedPickCount, totalPicks, myPicksCount, myPickPosition,
+  const { isStrip, blockerCount, providerLabel, rejectedPickCount, myPickPosition,
     draftSlotsCount, lastError, importWarning, primaryLiveDraftBlocker, liveDraftBlocked, confidenceItems,
     hasReadinessDetails, onViewDetails, synchronizationState } = props;
   const presentation = getConnectPresentation(props);
@@ -63,14 +59,12 @@ export function DraftConnectSummaryRow(props: DraftConnectSummaryRowProps): Reac
           : kind === 'choose-slot' ? 'Choose your draft slot'
             : kind === 'import-warning' ? `${String(rejectedPickCount)} ${rejectedPickCount === 1 ? 'pick was' : 'picks were'} not imported`
               : `${providerLabel} draft connected`;
-  const detail = kind === 'blocked' ? `Action: ${primaryLiveDraftBlocker?.correctiveAction ?? 'Open details.'}`
-    : synchronizationState === 'manual-continuity' ? `${String(totalPicks)} provider picks retained · Manual Continuity is recording Provisional Picks locally`
-      : kind === 'disconnected' ? 'Import picks automatically, track your roster, and keep recommendations current during the draft.'
-        : kind === 'error' ? lastError ?? 'Open sync settings to check the draft URL or ID.'
-          : kind === 'connecting' ? 'Fetching the draft room and importing picks.'
-            : kind === 'choose-slot' ? `${String(draftSlotsCount)}-team draft found · choose your slot to start importing picks.`
-              : kind === 'import-warning' ? importWarning ?? ''
-                : `${String(totalPicks)} picks synced · ${String(myPicksCount)} yours · slot ${String(myPickPosition)} · ${provider === 'espn' ? 'live extension feed' : 'updates every second'}`;
+  const detail = kind === 'blocked' ? primaryLiveDraftBlocker?.correctiveAction
+    : synchronizationState === 'manual-continuity' ? 'New picks are saved on this device until you reconnect.'
+      : kind === 'error' ? lastError ?? 'Check the draft link or ID.'
+        : kind === 'choose-slot' ? `${String(draftSlotsCount)} teams`
+          : kind === 'import-warning' ? importWarning
+            : kind === 'connected' ? `Your draft slot is ${String(myPickPosition)}.` : null;
   const action = kind === 'disconnected' ? liveDraftBlocked ? 'Connect to verify' : 'Connect draft'
     : kind === 'blocked' ? props.connectedDraftId ? 'Manage sync' : 'Connect to verify'
       : kind === 'error' ? 'Fix connection'
@@ -102,11 +96,11 @@ export function DraftConnectSummaryRow(props: DraftConnectSummaryRowProps): Reac
             {kind === 'blocked' && blockerCount > 1 ? (
               <span className="text-2xs font-medium text-danger">+{String(blockerCount - 1)} more</span>
             ) : null}
-            {presentation.badge ? (
+            {presentation.badge && (presentation.tone === 'warn' || presentation.badge === 'Paused') ? (
               <Badge variant="outline" className={tone.badge}>{presentation.badge}</Badge>
             ) : null}
           </div>
-          <p className={cn('mt-1 text-xs leading-relaxed text-muted-foreground', isStrip && 'truncate')}>{detail}</p>
+          {detail ? <p className="mt-1 text-xs text-muted-foreground">{detail}</p> : null}
           {!isStrip && (
             <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-2xs text-muted-foreground">
               {confidenceItems}

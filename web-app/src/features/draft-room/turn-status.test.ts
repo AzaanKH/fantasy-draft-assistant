@@ -27,7 +27,7 @@ describe('getTurnStatus', () => {
 
 describe('describeTurnStatus', () => {
   it('formats each state', () => {
-    expect(describeTurnStatus({ kind: 'on-clock', pickLabel: '1.04', overallPick: 4 })).toEqual({ headline: "You're on the clock", detail: 'Pick 1.04 · 4th overall' });
+    expect(describeTurnStatus({ kind: 'on-clock', pickLabel: '1.04', overallPick: 4 })).toEqual({ headline: "You're on the clock", detail: 'Pick 1.04, 4th overall' });
     expect(describeTurnStatus({ kind: 'waiting', picksUntil: 1, pickLabel: '1.03' }).headline).toBe('Your next pick in 1 pick');
     expect(describeTurnStatus({ kind: 'waiting', picksUntil: 6, pickLabel: '1.01' }).headline).toBe('Your next pick in 6 picks');
     expect(describeTurnStatus({ kind: 'keeper', pickLabel: '2.04', overallPick: 17, keeperName: 'Ada Back' })).toEqual({ headline: 'Keeper pick 2.04', detail: 'Ada Back fills it automatically' });
@@ -55,7 +55,7 @@ describe('getTurnAnnouncement', () => {
     expect(getTurnAnnouncement('waiting', waiting)).toBeNull();
     expect(getTurnAnnouncement(getTurnKey(clock), waiting)).toBeNull();
     expect(getTurnAnnouncement(getTurnKey(clock), clock)).toBeNull();
-    expect(getTurnAnnouncement('waiting', clock)).toBe("You're on the clock. Pick 1.04 · 4th overall.");
+    expect(getTurnAnnouncement('waiting', clock)).toBe("You're on the clock. Pick 1.04, 4th overall.");
     expect(getTurnAnnouncement('waiting', { kind: 'my-picks-done' })).toBe('Your picks are complete.');
     expect(getTurnAnnouncement('my-picks-done', { kind: 'complete' })).toBe('Draft complete.');
   });
@@ -63,6 +63,6 @@ describe('getTurnAnnouncement', () => {
   it('announces the second of back-to-back turns at the snake turnaround (1.12 then 2.01)', () => {
     const first = { kind: 'on-clock', pickLabel: '1.12', overallPick: 12 } as const;
     const second = { kind: 'on-clock', pickLabel: '2.01', overallPick: 13 } as const;
-    expect(getTurnAnnouncement(getTurnKey(first), second)).toBe("You're on the clock. Pick 2.01 · 13th overall.");
+    expect(getTurnAnnouncement(getTurnKey(first), second)).toBe("You're on the clock. Pick 2.01, 13th overall.");
   });
 });

@@ -62,7 +62,6 @@ const loadingState = document.getElementById('loading-state') as HTMLDivElement;
 const errorState = document.getElementById('error-state') as HTMLDivElement;
 const errorTitle = document.getElementById('error-title') as HTMLElement;
 const errorDetail = document.getElementById('error-detail') as HTMLElement;
-const errorHint = document.getElementById('error-hint');
 const useCanonicalButton = document.getElementById('use-canonical') as HTMLButtonElement | null;
 /** Matches storage-sharing's DEVELOPER_START_HINT; kept inline so the v1 panel never loads that chunk. */
 const DEFAULT_ERROR: PanelFailure = { title: errorTitle.textContent ?? '', detail: errorDetail.textContent ?? '', hint: 'Running from source? Start it with pnpm dev:live.' };
@@ -160,10 +159,7 @@ function showErrorState(message: PanelFailure = DEFAULT_ERROR): void {
   failureKind = message.kind ?? null;
   errorTitle.textContent = message.title;
   errorDetail.textContent = message.detail;
-  if (errorHint) {
-    errorHint.textContent = message.hint ?? '';
-    errorHint.hidden = !message.hint;
-  }
+  retryButton.title = message.hint ?? '';
   if (useCanonicalButton) {
     useCanonicalButton.hidden = message.kind !== 'origin';
     useCanonicalButton.textContent = `Use ${LOCAL_PORTS.webOrigin}`;

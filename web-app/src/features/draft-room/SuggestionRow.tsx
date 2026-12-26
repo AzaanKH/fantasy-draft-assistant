@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { Eye } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 import { PlayerHeadshot } from '@/components/PlayerHeadshot';
 import {
   CardFlagChip,
@@ -47,14 +47,13 @@ export const SuggestionRow = React.memo(function SuggestionRow(props: Suggestion
       <div className="suggestion-identity">
         <div className="suggestion-title">
           <span className="suggestion-rank">
-            {isSelected ? <Eye className="mr-1 inline size-4" aria-hidden="true" /> : null}
             #{String(rank)}
           </span>
           <h3 id={ids.name} className="suggestion-name">
             <button type="button" className="suggestion-select" data-suggestion-select="" title={name}
               aria-label={`View analysis for ${name}`} aria-pressed={isSelected} aria-describedby={ids.hint}
               onClick={() => { onSelect?.(recommendation.playerId); }}>
-              {name}
+              {name}<ChevronRight className="ml-1 inline size-3 text-muted-foreground" aria-hidden="true" />
             </button>
           </h3>
           <SuggestionMeta recommendation={recommendation} player={player} />
@@ -70,8 +69,8 @@ export const SuggestionRow = React.memo(function SuggestionRow(props: Suggestion
       </div>
       <SuggestionAvailability availability={availability} />
       <div className="suggestion-actions" data-suggestion-action={recommendation.playerId}>
-        <SuggestionPrimaryAction {...props} quiet />
-        <SuggestionQueueButton playerId={recommendation.playerId} name={name} isQueued={isQueued} primary={!hasPrimaryAction(props)} compact quiet onToggleQueue={onToggleQueue} />
+        <SuggestionPrimaryAction {...props} />
+        <SuggestionQueueButton playerId={recommendation.playerId} name={name} isQueued={isQueued} primary={!hasPrimaryAction(props)} compact onToggleQueue={onToggleQueue} />
         <SuggestionKeyHint id={ids.hint} shortcut={shortcut} />
       </div>
       <SuggestionError playerId={recommendation.playerId} draftStatus={draftStatus} />

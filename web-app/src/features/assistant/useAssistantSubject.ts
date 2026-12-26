@@ -1,3 +1,4 @@
+import { useViewParam } from '@/lib/use-view-param';
 import * as React from 'react';
 import type { Player, Position } from '@fantasy-draft/shared/league';
 import { DECISION_LENS_LABELS, orderAnalysedRecommendations, type DecisionLens, type DraftDecisionOutput, type DraftDecisionView, type Recommendation } from '@fantasy-draft/shared/draft';
@@ -121,9 +122,9 @@ export function useAssistantSubject({
   readonly availabilityById: ReadonlyMap<string, NextPickAvailability>;
   readonly finalPick: boolean;
 }): AssistantSubjectState {
-  const [selectedPlayerId, setSelectedPlayerId] = React.useState<string | null>(initialSelectedPlayerId);
-  const [comparisonPlayerId, setComparisonPlayerId] = React.useState<string | null>(null);
-  const [tab, setTab] = React.useState<AnalysisTab>(toAnalysisTab(initialLens));
+  const [selectedPlayerId, setSelectedPlayerId] = useViewParam<string | null>('player', initialSelectedPlayerId);
+  const [comparisonPlayerId, setComparisonPlayerId] = useViewParam<string | null>('against', null);
+  const [tab, setTab] = useViewParam<AnalysisTab>('analysis', toAnalysisTab(initialLens), ['why', 'compare']);
   const [focusRequest, setFocusRequest] = React.useState({ count: 0, reveal: true });
   const [revealRequest, setRevealRequest] = React.useState(0);
   const [expandRequest, setExpandRequest] = React.useState<{ readonly playerId: string | null; readonly count: number }>({ playerId: null, count: 0 });
@@ -133,7 +134,7 @@ export function useAssistantSubject({
     setSelectedPlayerId(playerId);
     setComparisonPlayerId(null);
     setExpandRequest((current) => ({ playerId: null, count: current.count }));
-  }, []);
+  }, [setComparisonPlayerId, setSelectedPlayerId]);
   /** On stacked screens, reveal a card's analysis but keep the reader's place while browsing lists and search. */
   const select = React.useCallback((playerId: string, source: 'card' | 'list' = 'list'): void => {
     choose(playerId);
@@ -147,12 +148,12 @@ export function useAssistantSubject({
     setTab('why');
     if (expand) setExpandRequest((current) => ({ playerId, count: current.count + 1 }));
     setFocusRequest((current) => ({ count: current.count + 1, reveal }));
-  }, [choose]);
+  }, [choose, setTab]);
   const reset = React.useCallback((): void => {
     setSelectedPlayerId(null);
     setComparisonPlayerId(null);
     setExpandRequest((current) => ({ playerId: null, count: current.count }));
-  }, []);
+  }, [setComparisonPlayerId, setSelectedPlayerId]);
   React.useEffect(() => {
     if (focusRequest.count === 0) return;
     analysisRef.current?.focus({ preventScroll: true });

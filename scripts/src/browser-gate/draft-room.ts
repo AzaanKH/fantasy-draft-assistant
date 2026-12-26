@@ -128,7 +128,8 @@ export async function checkDraftFlow(browser: Browser): Promise<void> {
     const draft = pool.getByRole('button', { name: `Draft ${target}` });
     await draft.and(page.locator(':enabled')).waitFor({ timeout: MOCK_TIMEOUT_MS });
     await draft.click();
-    await pool.getByText('No available players match these filters.').waitFor();
+    await pool.getByRole('button', { name: 'Clear filters' }).waitFor();
+    assert(await pool.getByRole('grid').getAttribute('aria-rowcount') === '1', 'The filtered pool should contain only its header after the pick');
     await page.locator('.draft-board').getByText(target).first().waitFor();
 
     await page.getByRole('button', { name: 'Assistant', exact: true }).first().click();

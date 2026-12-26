@@ -1,3 +1,4 @@
+import { useViewParam } from '@/lib/use-view-param';
 import * as React from 'react';
 
 /** What the dock below the Suggestions list shows: Roster needs, or the queue, upcoming picks and roster. */
@@ -56,10 +57,10 @@ function subscribe(listener: () => void): () => void {
  */
 export function useAssistantDock(opensRoster = false): readonly [AssistantDock, (dock: AssistantDock) => void] {
   const stored = React.useSyncExternalStore(subscribe, readAssistantDock, () => DEFAULT_DOCK);
-  const [forced, setForced] = React.useState(opensRoster);
+  const [view, setView] = useViewParam<AssistantDock>('dock', opensRoster ? 'roster' : stored, ['roster', 'queue']);
   const setDock = React.useCallback((dock: AssistantDock) => {
-    setForced(false);
+    setView(dock);
     storeAssistantDock(dock);
-  }, []);
-  return [forced ? 'roster' : stored, setDock];
+  }, [setView]);
+  return [view, setDock];
 }

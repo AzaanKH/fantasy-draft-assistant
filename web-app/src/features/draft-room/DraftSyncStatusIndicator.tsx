@@ -48,7 +48,7 @@ const STATUS_PRESENTATION: Record<DraftSynchronizationState, StatusPresentation>
     animate: false,
   },
   'manual-continuity': {
-    label: 'Manual Continuity',
+    label: 'Recording picks locally',
     icon: Clock3,
     className: 'text-warning',
     animate: false,
@@ -76,9 +76,6 @@ export function DraftSyncStatusIndicator({
   const presentation = STATUS_PRESENTATION[sync.synchronizationState];
   const Icon = presentation.icon;
   const age = formatDraftSyncAge(sync.lastSuccessfulSyncAt === null ? null : Math.max(0, now - sync.lastSuccessfulSyncAt));
-  const ageLabel = sync.lastSuccessfulSyncAt === null
-    ? compact ? 'No sync yet' : 'Waiting for first sync'
-    : compact ? age : `Last sync ${age}`;
   const fullAgeLabel = sync.lastSuccessfulSyncAt === null
     ? 'Waiting for first sync'
     : `Last sync ${age}`;
@@ -102,9 +99,7 @@ export function DraftSyncStatusIndicator({
         aria-hidden="true"
       />
       <span className="shrink-0 whitespace-nowrap">{presentation.label}</span>
-      <span className="truncate font-normal text-muted-foreground">
-        · {ageLabel}
-      </span>
+      {!compact && sync.lastSuccessfulSyncAt !== null ? <span className="truncate font-normal text-muted-foreground">{fullAgeLabel}</span> : null}
     </span>
   );
 }

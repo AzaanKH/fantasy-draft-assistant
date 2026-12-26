@@ -1,40 +1,24 @@
 /* The decision hero ("the call") at the top of the Assistant. Tokens only; light and dark come from the tokens.
    Laptop widths give each row a fixed height so the loading skeleton and the loaded call match (no layout shift). */
 
-.call { --call-pad: 20px; --call-headshot: 96px; overflow: hidden; border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-card); box-shadow: var(--shadow-raised); }
+.call { --call-pad: 20px; --call-headshot: 96px; overflow: hidden; border-radius: var(--radius-lg); background: var(--color-card); }
 
-.call-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; min-height: 56px; padding: 8px var(--call-pad); border-bottom: 1px solid var(--color-border); }
+.call-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; min-height: 56px; padding: 8px var(--call-pad); }
 .call-turn { display: contents; }
 .call-turn .draft-turn-banner[data-variant=compact] { flex-shrink: 1; max-width: 100%; min-height: 32px; padding-block: 4px; }
 /* Waiting: the context line counts the picks; the banner stays only for its screen-reader announcement. */
 .call-turn .draft-turn-banner[data-state=waiting] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.call-context { color: var(--color-muted-foreground); font-size: var(--text-sm); line-height: calc(20 / 14); font-variant-numeric: tabular-nums; }
+.call-context { display: flex; flex-wrap: wrap; gap: 4px 16px; color: var(--color-muted-foreground); font-size: var(--text-sm); line-height: calc(20 / 14); font-variant-numeric: tabular-nums; }
 .call-context [data-next-turn] { color: var(--color-foreground); }
 .call-top .rec-lens { margin-left: auto; }
 
 .call-main {
-  position: relative;
-  isolation: isolate;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 20px;
   min-height: calc(var(--call-headshot) + 2 * var(--call-pad));
   padding: calc(var(--call-pad) - 4px) var(--call-pad);
-  background: linear-gradient(110deg, color-mix(in srgb, var(--color-primary) 10%, var(--color-card)), var(--color-card) 53%, var(--color-surface-tint));
-}
-@media (min-width: 1101px) {
-  .call-main::before {
-    content: "";
-    position: absolute;
-    z-index: -1;
-    inset: 0 248px 0 auto;
-    width: min(27%, 400px);
-    background: linear-gradient(90deg, transparent, var(--color-primary) 45%, var(--color-primary) 76%, transparent);
-    opacity: .17;
-    -webkit-mask: url(../../assets/football/playbook.svg?no-inline) center / cover no-repeat;
-    mask: url(../../assets/football/playbook.svg?no-inline) center / cover no-repeat;
-  }
 }
 .call-headshot { position: relative; display: grid; width: var(--call-headshot); height: var(--call-headshot); flex: none; border-radius: var(--radius-lg); }
 .call-headshot > .call-headshot-image {
@@ -44,10 +28,8 @@
   border-radius: inherit;
   background: none;
   font-size: min(var(--text-display-initials), var(--call-headshot) * .3);
-  filter: drop-shadow(0 5px 4px color-mix(in srgb, var(--night-ink) 22%, transparent));
 }
 .call-headshot-image[data-position=DEF] { font-size: var(--text-xl); }
-.call-team { position: absolute; right: -8px; bottom: -8px; padding: 2px 6px; border-radius: var(--radius-xs); background: var(--color-foreground); color: var(--color-background); font-size: var(--text-2xs); font-weight: 700; line-height: 0.875rem; }
 
 .call-copy { min-width: 0; }
 .call-name { overflow: hidden; color: var(--color-foreground); font-family: var(--font-display); font-size: var(--text-display-hero); font-weight: 700; line-height: 1; letter-spacing: .005em; text-overflow: ellipsis; white-space: nowrap; }
@@ -60,26 +42,24 @@
 .call-actions .rec-viewed-action-buttons, .call-actions .rec-viewed-action-control { width: 100%; }
 .call-actions .rec-action { width: 100%; min-height: 44px; font-size: var(--text-base); font-weight: 700; }
 .call-actions .rec-action-note { flex-basis: 100%; }
-/* 4px block padding, not the button's 8px: with its height auto (below), a one-line label stays the 40px minimum
-   instead of 42px, and a wrapped one grows the button. */
-.call-secondary { width: 100%; min-height: 40px; padding-block: 4px; }
+.call-secondary { width: 100%; min-height: 44px; padding-block: 4px; }
 /* A label longer than the column ("Best Player picks Smith-Njigba", or any label at a large font size) wraps inside
    its button instead of running past the card's clipped edge. */
 .call-actions .rec-action, .call-secondary { height: auto; white-space: normal; text-wrap: balance; }
 
 /* The "Why now" sentence, between the call and its facts. */
-.call-now { padding: 10px var(--call-pad); border-top: 1px solid var(--color-border); color: var(--color-muted-foreground); }
+.call-now { padding: 4px var(--call-pad); color: var(--color-muted-foreground); }
 .call-now b { color: var(--color-foreground); font-weight: 600; }
 
 /* The season range and the experts' ranks: one 30px line under the call (the skeleton's height). On a narrow screen
    the parts wrap; every value stays text. */
-.call-range { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; min-height: 30px; padding: 4px var(--call-pad); border-top: 1px solid var(--color-border); color: var(--color-muted-foreground); font-size: var(--text-sm); }
+.call-range { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; min-height: 30px; padding: 4px var(--call-pad); color: var(--color-muted-foreground); font-size: var(--text-sm); }
 .call-range .range-bar { flex: 1 1 240px; }
 .call-range p strong { color: var(--color-foreground); font-weight: 600; }
 
-.call-foot { display: flex; flex-wrap: wrap; min-height: 70px; border-top: 1px solid var(--color-border); }
+.call-foot { display: flex; flex-wrap: wrap; min-height: 70px; background: var(--color-surface-tint); }
 .call-stats { display: flex; }
-.call-stat { display: flex; flex-direction: column; justify-content: center; gap: 4px; padding: 12px 22px 12px var(--call-pad); border-right: 1px solid var(--color-border); }
+.call-stat { display: flex; flex-direction: column; justify-content: center; gap: 4px; padding: 12px 22px 12px var(--call-pad); }
 .call-stat strong { font-family: var(--font-display); font-size: var(--text-display-stat); font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .call-stat span { color: var(--color-muted-foreground); font-size: var(--text-xs); line-height: calc(16 / 12); white-space: nowrap; }
 .call-stat[data-urgent] strong { color: var(--color-danger); }
@@ -89,7 +69,7 @@
 .call-skip li { display: grid; grid-template-columns: minmax(0, 150px) minmax(48px, 1fr) 36px; align-items: center; gap: 10px; }
 .call-skip-name { overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
 /* A full 0-100 track with a faint tick at 50%. */
-.call-skip-bar { position: relative; height: 6px; border-radius: var(--radius-xs); background: var(--color-muted); }
+.call-skip-bar { position: relative; height: 6px; background: var(--color-muted); }
 .call-skip-bar i { display: block; height: 100%; border-radius: inherit; background: var(--color-success); }
 .call-skip-bar::after { content: ""; position: absolute; inset: -3px auto -3px 50%; width: 1px; background: var(--color-muted-foreground); opacity: .5; }
 .call-skip li strong { text-align: right; font-variant-numeric: tabular-nums; }
@@ -118,15 +98,18 @@
   .call-stats { flex-basis: 100%; flex-wrap: wrap; min-width: 0; }
   .call-stat { flex: 1 1 0; min-width: min-content; }
   .call-stat span { white-space: normal; overflow-wrap: break-word; contain: inline-size; }
-  .call-stat:last-child { border-right: 0; }
-  .call-skip { flex-basis: 100%; border-top: 1px solid var(--color-border); }
+  .call-skip { flex-basis: 100%; }
 }
 @media (max-width: 520px) {
   .call { --call-pad: 14px; --call-headshot: 72px; }
   .call-headshot-image[data-position=DEF] { font-size: var(--text-base); }
   .call-main { gap: 14px; }
   .call-name { font-size: var(--text-display-hero-compact); }
-  .call-top .rec-lens { margin-left: 0; }
+  .call-top .rec-lens { width: 100%; margin-left: 0; }
+  .call-top .rec-lens button { flex: 1 1 auto; font-size: var(--text-xs); padding-inline: 4px; }
+  .call-actions { gap: 6px; }
+  .call-actions > * { flex: 1 1 0; min-width: 0; }
+  .call-actions .rec-action, .call-actions .call-secondary { font-size: var(--text-sm); padding-inline: 6px; }
   .call-stat { padding-inline: 12px 8px; }
   .call-stat strong { font-size: var(--text-display-stat-compact); }
 }
