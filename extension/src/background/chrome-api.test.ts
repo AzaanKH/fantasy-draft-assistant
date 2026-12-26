@@ -127,6 +127,45 @@ describe('background controller with mocked Chrome APIs', () => {
     await controller.initialize();
   });
 
+  describe('while a restarted worker is still loading its saved draft', () => {
+    const loading = createDeferred<Awaited<ReturnType<DraftStorage['load']>>>();
+    const saved = { picks: [], status: { isInDraftRoom: true, provider: 'sleeper', draftId: 'old' } as const };
+
+    function restart(load: Promise<Awaited<ReturnType<DraftStorage['load']>>>): Promise<void> {
+      controller = createBackgroundController({
+        storage: { ...storage, load: () => load },
+        syncClient,
+        queryActiveTab: async () => 17,
+        openSidePanel,
+        notifyRuntime,
+        logger: { log: vi.fn(), warn: vi.fn(), error: vi.fn() },
+      });
+      return controller.initialize();
+    }
+
+    it('answers a status request with the saved draft and lets a newer draft replace it', async () => {
+      const ready = restart(loading.promise);
+      const early = vi.fn();
+      expect(controller.handleMessage({ type: 'GET_DRAFT_STATUS' }, early)).toBe(true);
+      controller.handleMessage({ type: 'DRAFT_ROOM_STATUS', data: { isInDraftRoom: true, provider: 'sleeper', draftId: 'new' } }, vi.fn());
+      expect(early).not.toHaveBeenCalled();
+      loading.resolve(saved);
+      await ready;
+      await flushPromises();
+      expect(early.mock.calls[0]?.[0]).toMatchObject({ data: { status: saved.status } });
+      expect(dispatch({ type: 'GET_DRAFT_STATUS' })).toMatchObject({ data: { status: { draftId: 'new' }, snapshot: { draftId: 'new' } } });
+    });
+
+    it('still answers when the saved state cannot be read', async () => {
+      const ready = restart(Promise.reject(new Error('storage unavailable')));
+      const early = vi.fn();
+      controller.handleMessage({ type: 'GET_DRAFT_STATUS' }, early);
+      await expect(ready).rejects.toThrow('storage unavailable');
+      await flushPromises();
+      expect(early).toHaveBeenCalledWith(expect.objectContaining({ success: true }));
+    });
+  });
+
   function dispatch(message: ExtensionMessage): MessageResponse {
     let response: MessageResponse | undefined;
     controller.handleMessage(message, (nextResponse) => {

@@ -78,6 +78,8 @@ export function createBackgroundController(
   let draftStatus: DraftRoomStatus = EMPTY_DRAFT_STATE.status;
   let syncSnapshot: DraftSyncSnapshot | null = null;
   const requests = createSnapshotRequestLedger();
+  /** Set while a restarted service worker is still reading its saved state. */
+  let restoring: Promise<void> | null = null;
 
   const reportFailure = (operation: string, error: unknown) => {
     logger.warn(`[Fantasy Draft BG] ${operation}:`, error);
@@ -152,13 +154,22 @@ export function createBackgroundController(
       { failureLabel: 'Failed to publish ESPN draft snapshot', kind: 'upload' });
   };
 
-  const initialize = async () => {
-    const state = await dependencies.storage.load();
-    detectedPicks = [...state.picks];
-    draftStatus = state.status;
+  const restore = async () => {
+    try {
+      const state = await dependencies.storage.load();
+      detectedPicks = [...state.picks];
+      draftStatus = state.status;
+    } finally {
+      restoring = null;
+    }
   };
 
-  const handleMessage = (
+  const initialize = () => {
+    restoring = restore();
+    return restoring;
+  };
+
+  const processMessage = (
     message: ExtensionMessage,
     sendResponse: SendResponse
   ): boolean => {
@@ -256,6 +267,14 @@ export function createBackgroundController(
         sendResponse({ success: false, error: 'Unknown message type' });
     }
 
+    return true;
+  };
+
+  /** Messages that arrive before the saved state loads wait for it, so they never read or are undone by an older draft. */
+  const handleMessage = (message: ExtensionMessage, sendResponse: SendResponse): boolean => {
+    if (restoring === null || message.type === 'OPEN_SIDE_PANEL') return processMessage(message, sendResponse);
+    const process = () => { processMessage(message, sendResponse); };
+    void restoring.then(process, process);
     return true;
   };
 

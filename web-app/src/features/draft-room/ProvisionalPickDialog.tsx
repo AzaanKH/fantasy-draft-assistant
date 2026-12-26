@@ -154,7 +154,7 @@ function ProvisionalPickForm({
   const otherPickInFlight = useStore(pickLock.store, (state) => state.inFlight !== null && state.inFlight.origin !== pickOrigin);
   const canRecord = useDraftView((view) => view.canRecord);
   const draftHistory = useDraftState((state) => state.draftHistory);
-  const preloadedKeepers = useDraftState((state) => state.preloadedKeepers);
+  const keeperPickNumbers = useDraftView((view) => view.keeperPickNumbers);
   const workspace = useWorkspace();
   const mountedRef = React.useRef(true);
   // The failure this open form last rendered, so closing acknowledges only what the user could read.
@@ -188,15 +188,12 @@ function ProvisionalPickForm({
     type: config.draftType, teams: config.totalTeams, rounds: config.totalRounds,
   }), [config.draftType, config.totalTeams, config.totalRounds]);
   const openPickNumbers = React.useMemo(() => {
-    const occupied = new Set(draftHistory.map((pick) => pick.pickNumber));
-    for (const keeper of preloadedKeepers) {
-      occupied.add(order.forTeamRound(keeper.teamIndex, keeper.round).pick);
-    }
+    const occupied = new Set([...draftHistory.map((pick) => pick.pickNumber), ...keeperPickNumbers]);
     return Array.from(
       { length: config.totalTeams * config.totalRounds },
       (_, index) => index + 1
     ).filter((pickNumber) => !occupied.has(pickNumber));
-  }, [config.totalRounds, config.totalTeams, order, draftHistory, preloadedKeepers]);
+  }, [config.totalRounds, config.totalTeams, draftHistory, keeperPickNumbers]);
   const editablePickNumbers = React.useMemo(() => {
     const pickNumbers = [...openPickNumbers];
     if (

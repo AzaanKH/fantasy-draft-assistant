@@ -149,6 +149,28 @@ describe('draftStore', () => {
     expect(getDraftView(store).myRoster.WR).toEqual(['keeper']);
   });
 
+  it('records and corrects into a keeper slot the provider has already released', () => {
+    const store = createDraftStore();
+    store.getState().setConfig({ totalTeams: 2, draftType: 'linear', myPickPosition: 1 });
+    store.getState().setSessionMode('live');
+    store.getState().preloadKeepers([{
+      playerId: 'keeper', playerName: 'Keeper', position: 'WR', teamIndex: 0, round: 2, isMyKeeper: true,
+    }]);
+    const observed = (pickNumber: number, playerId: string) => ({
+      pickNumber, playerId, playerName: playerId, position: 'RB' as const, teamIndex: (pickNumber - 1) % 2,
+      teamName: `Team ${String((pickNumber - 1) % 2 + 1)}`,
+    });
+    expect(store.getState().recordProvisionalPick(observed(3, 'reserved'))).toBe(false);
+    // The provider drafts the keeper at pick 1, so pick 3 is an ordinary pick again.
+    store.getState().reconcileSyncedPicks([{
+      pickNumber: 1, playerId: 'keeper', playerName: 'Keeper', position: 'WR', teamIndex: 0, teamName: 'My Team', isMyPick: true,
+    }], 2);
+    expect(store.getState().recordProvisionalPick(observed(2, 'second'))).toBe(true);
+    expect(store.getState().recordProvisionalPick(observed(3, 'third'))).toBe(true);
+    expect(store.getState().removeProvisionalPick(3)).toBe(true);
+    expect(store.getState().correctProvisionalPick(2, observed(3, 'moved'))).toBe(true);
+  });
+
   it('assigns even-round linear picks to round-one order', () => {
     const store = createDraftStore();
     store.getState().setConfig({ totalTeams: 10, draftType: 'linear', myPickPosition: 2 });

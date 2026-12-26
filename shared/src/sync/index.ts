@@ -7,6 +7,7 @@ export {
   isDraftProvider,
   normalizeSleeperDraftMetadata,
   normalizeSleeperPick,
+  normalizeSleeperPicks,
   resolveSleeperDraftLeagueId,
 } from '../sync.js';
 export type {

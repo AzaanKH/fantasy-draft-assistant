@@ -31,6 +31,7 @@ const sleeperPlayer = /* @__PURE__ */ openStruct({
   age: /* @__PURE__ */ Schema.optional(/* @__PURE__ */ Schema.NullOr(Schema.Finite)),
   yearsExp: /* @__PURE__ */ Schema.optional(/* @__PURE__ */ Schema.NullOr(Schema.Finite)),
   status: optionalString,
+  injuryStatus: /* @__PURE__ */ Schema.optional(/* @__PURE__ */ Schema.NullOr(Schema.String)),
 });
 const ecrPlayer = /* @__PURE__ */ openStruct({
   ...namedPlayer, fantasyProsId: optionalString, fantasyProsTier: optionalNumber,

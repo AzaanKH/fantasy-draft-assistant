@@ -6,6 +6,7 @@ import {
   DraftSyncEngine,
   normalizeSleeperDraftMetadata,
   normalizeSleeperPick,
+  normalizeSleeperPicks,
   resolveSleeperDraftLeagueId,
   type SleeperDraftMetadata,
   type SleeperDraftPick,
@@ -48,6 +49,27 @@ function createPick(
     draft_id: 'draft-123',
   };
 }
+
+describe('normalizeSleeperPicks', () => {
+  const slots = { '1': 7, '2': 4, '3': 9 };
+
+  it('credits a traded pick to the roster that made it, keeping its board column', () => {
+    const draft = { ...createDraft(), slot_to_roster_id: slots };
+    const [own, traded] = normalizeSleeperPicks(draft, [createPick(1, 'p1', 7), createPick(2, 'p2', 9)]);
+    expect(own).toMatchObject({ draftSlot: 1, teamIndex: 0 });
+    expect(traded).toMatchObject({ draftSlot: 2, teamIndex: 2, rosterId: 9 });
+  });
+
+  it.each([
+    ['a mock pick without a roster', slots, null],
+    ['a roster the draft does not map', slots, 99],
+    ['a draft without a slot map', null, 9],
+    ['a slot outside the league', { '11': 9 }, 9],
+  ])('falls back to the board column for %s', (_name, slot_to_roster_id, rosterId) => {
+    const [pick] = normalizeSleeperPicks({ ...createDraft(), slot_to_roster_id }, [createPick(2, 'p2', rosterId)]);
+    expect(pick).toMatchObject({ draftSlot: 2, teamIndex: 1 });
+  });
+});
 
 describe('DraftSyncEngine', () => {
   it.each([

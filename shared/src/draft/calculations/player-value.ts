@@ -132,6 +132,28 @@ function getNewsStatus(status: string | undefined): Player['newsStatus'] {
   return 'unknown';
 }
 
+/**
+ * Sleeper keeps the game designation apart from the roster status: an "Active" player can be "Out". The designation
+ * wins when it says something; "NA" and unknown codes fall back to the roster status.
+ */
+function getSleeperNewsStatus(player: SleeperADPPlayer | undefined): Player['newsStatus'] {
+  switch (player?.injuryStatus?.trim().toLowerCase()) {
+    case 'questionable':
+    case 'doubtful':
+      return 'questionable';
+    case 'out':
+    case 'ir':
+    case 'pup':
+    case 'nfi':
+    case 'sus':
+    case 'cov':
+    case 'dnr':
+      return 'out';
+    default:
+      return getNewsStatus(player?.status);
+  }
+}
+
 interface MergePlayerDataOptions {
   readonly onWarning?: (message: string) => void;
   readonly contractPlayers?: readonly ContractPlayerData[];
@@ -258,7 +280,7 @@ export function mergePlayerData(
     const highlightLevel = determineHighlightLevel(valueScore, isContractYear, teamEnv);
     const offenseScore = teamEnv?.offenseScore ?? 5;
     const nextPickSurvivalProbability = getNextPickSurvivalProbability(valueScore);
-    const newsStatus = newsItem?.status ?? getNewsStatus(sleeper?.status);
+    const newsStatus = newsItem?.status ?? getSleeperNewsStatus(sleeper);
     const modelPrediction = sleeper
       ? predictionIdMap.get(sleeper.playerId)
       : undefined;

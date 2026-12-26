@@ -1,4 +1,4 @@
-import { deriveDraftState } from './source';
+import { deriveDraftState, effectiveKeepers } from './source';
 import { createSlotSequence } from '@fantasy-draft/shared/draft';
 import {
   getKeeperPickNumbers,
@@ -22,7 +22,7 @@ export function createProvisionalActions(
         if (!Number.isInteger(pick.pickNumber) || pick.pickNumber < 1 || pick.pickNumber > totalPicks) return false;
         const expectedTeamIndex = createSlotSequence({ type: state.config.draftType, teams: state.config.totalTeams, rounds: state.config.totalRounds }).at(pick.pickNumber).teamIndex;
         const reservedKeeperPickNumbers = getKeeperPickNumbers(
-          state.preloadedKeepers,
+          effectiveKeepers(state),
           state.config.totalTeams,
           state.config.draftType
         );
@@ -66,11 +66,13 @@ export function createProvisionalActions(
         const totalPicks = state.config.totalTeams * state.config.totalRounds;
         if (!Number.isInteger(replacement.pickNumber) || replacement.pickNumber < 1 || replacement.pickNumber > totalPicks) return false;
         const expectedTeamIndex = createSlotSequence({ type: state.config.draftType, teams: state.config.totalTeams, rounds: state.config.totalRounds }).at(replacement.pickNumber).teamIndex;
-        const keeperPlayerIds = new Set(
-          state.preloadedKeepers.map((keeper) => keeper.playerId)
-        );
+        // Reservations as they stand without the pick being replaced.
+        const keepers = effectiveKeepers({
+          ...state, draftHistory: state.draftHistory.filter((_pick, index) => index !== originalIndex),
+        });
+        const keeperPlayerIds = new Set(keepers.map((keeper) => keeper.playerId));
         const reservedKeeperPickNumbers = getKeeperPickNumbers(
-          state.preloadedKeepers,
+          keepers,
           state.config.totalTeams,
           state.config.draftType
         );
