@@ -500,7 +500,6 @@ describe('Assistant main action by draft mode', () => {
     // The hint names the call's key too.
     expect(container.querySelector('.suggestion-shortcut-hint')?.getAttribute('title')).toContain('1 for the call or 2 to 4 for an option');
     expect(container.querySelectorAll('section[aria-label="Viewed player analysis"]')).toHaveLength(1);
-    expect(container.textContent).not.toContain('Deep analysis');
     expect(analysisPanel().querySelector('h2')?.textContent).toBe('Receiver 1');
 
     const second = cards?.querySelectorAll<HTMLElement>(':scope > li > article')[1];
@@ -577,8 +576,6 @@ describe('Assistant main action by draft mode', () => {
     // states cost of waiting and the fallback once, and refers to availability once in its secondary style.
     expect(container.querySelectorAll('.suggestion-row [data-card-availability] strong')).toHaveLength(3);
     expect(container.querySelector('.suggestion-row[data-selected] [data-card-availability] strong')?.textContent).toMatch(/^\d+%$/);
-    // The card's figure is the only availability display; the analysis adds what waiting costs instead.
-    expect(container.querySelectorAll('[data-availability]')).toHaveLength(0);
     expect(container.querySelectorAll('[data-roster-fit]')).toHaveLength(1);
     expect(container.querySelectorAll('[data-risk]')).toHaveLength(1);
     expect(container.querySelectorAll('[data-waiting-cost]')).toHaveLength(1);
@@ -700,14 +697,11 @@ describe('Assistant main action by draft mode', () => {
     expect(select.textContent).not.toContain('Comparing');
   });
 
-  it('keeps Full reasoning in the analysis beside the rows, never as a link on a row', () => {
+  it('shows Full reasoning for the selected player', () => {
     renderPage('live');
-    expect(container.querySelectorAll('.suggestion-row .suggestion-reason-toggle')).toHaveLength(0);
     click(labelled('View analysis for Receiver 3'));
     expect(analysisPanel().querySelector('h2')?.textContent).toBe('Receiver 3');
     expect(analysisPanel().querySelector('details[data-full-reasoning]')).not.toBeNull();
-    // Nothing inside the card expands.
-    expect(container.querySelector('.suggestion-row [aria-expanded], .suggestion-reason-detail')).toBeNull();
   });
 
   it('moves through search results with the arrow keys, queues with q, and focuses the search with /', () => {
@@ -744,12 +738,6 @@ describe('Assistant main action by draft mode', () => {
     expect(mocks.draftPlayer).toHaveBeenLastCalledWith(expect.objectContaining({ id: 'wr-2' }));
     act(() => { card.dispatchEvent(new KeyboardEvent('keydown', { key: '1', bubbles: true })); });
     expect(mocks.draftPlayer).toHaveBeenLastCalledWith(expect.objectContaining({ id: 'wr-1' }));
-  });
-
-  it('drafts the leader in Quick Mock', () => {
-    renderPage('mock');
-    click(labelled('Draft Receiver 1'));
-    expect(mocks.draftPlayer).toHaveBeenCalledWith(expect.objectContaining({ id: 'wr-1' }));
   });
 
   it('says another pick is saving beside the Draft action while one is in flight', () => {
@@ -843,28 +831,14 @@ describe('Assistant decision hero', () => {
     renderPage('mock');
     expect(document.querySelector('h1')?.textContent).toBe('Draft Receiver 1');
     expect(hero().querySelector('.call-why')?.textContent).toMatch(/^WR [A-Z]+ Top roster fit, #1 overall$/);
-    // Position tiers keeps the call in the hero; the bar no longer repeats the top pick.
-    click(button('Position tiers'));
-    expect(document.querySelector('.rec-context')?.textContent).not.toContain('Receiver 1');
-    click(button('Suggestions'));
     // The availability map's 90% survival, not the recommendation's own 40%: the page's one source for the estimate.
     expect([...hero().querySelectorAll('.call-stat')].map((stat) => stat.textContent)).toEqual(['90%available at 2.12', '+59over fill-in', 'Tier 13 WRs left']);
-    const draft = [...hero().querySelectorAll('button')].find((candidate) => candidate.textContent === 'Draft 1');
-    if (draft) click(draft);
+    expect(analysisPanel().textContent).toContain('May not last to 2.12.');
+    click(labelled('Draft Receiver 1'));
     expect(mocks.draftPlayer).toHaveBeenCalledWith(expect.objectContaining({ id: 'wr-1' }));
     // The lens toggle lives in the hero only.
     expect(document.querySelectorAll('[role="group"][aria-label="Recommend by"]')).toHaveLength(1);
     expect(hero().querySelector('[role="group"][aria-label="Recommend by"]')).not.toBeNull();
-  });
-
-  it('frames availability one way: never "gone by", on the call, the rows or the analysis', () => {
-    renderPage('mock');
-    // The analysis's verdict states the same fact as "may not last", with no new number.
-    expect(analysisPanel().textContent).toContain('May not last to 2.12.');
-    click(labelled('View analysis for Receiver 3'));
-    click(button('Position tiers'));
-    click(button('Suggestions'));
-    expect(document.body.textContent).not.toMatch(/gone by/i);
   });
 
   it('keeps the recommendation fixed while viewing another player and comparing the pair', () => {

@@ -7,13 +7,14 @@ import { afterAll, describe, expect, it } from 'vitest';
 import agent, { baselineRuleIds } from './agent-lint-rules.mjs';
 
 const repoRoot = new URL('..', import.meta.url).pathname;
+const eslint = new ESLint({ cwd: repoRoot });
 const caseInsensitive = existsSync(path.join(repoRoot, 'SERVER'));
 const linkDirectory = mkdtempSync(path.join(tmpdir(), 'agent-lint-'));
 symlinkSync(path.join(repoRoot, 'server/src'), path.join(linkDirectory, 'server-source'));
 afterAll(() => rmSync(linkDirectory, { recursive: true, force: true }));
 
 async function browserMessages(filePath, source) {
-  const config = await new ESLint({ cwd: repoRoot }).calculateConfigForFile(filePath);
+  const config = await eslint.calculateConfigForFile(filePath);
   return new Linter({ cwd: repoRoot }).verify(source, [{
     files: ['**/*.ts'], languageOptions: { parser: tseslint.parser },
     plugins: { agent }, rules: { 'agent/no-node-in-browser': config.rules['agent/no-node-in-browser'] ?? 'off' },
@@ -24,13 +25,12 @@ function messages(source, file = 'cli/src/probe.ts') {
   return new Linter({ cwd: new URL('..', import.meta.url).pathname }).verify(source, [{
     files: ['**/*.ts'],
     languageOptions: { parser: tseslint.parser },
-    plugins: { agent, '@typescript-eslint': tseslint.plugin },
+    plugins: { agent },
     rules: {
       'agent/no-closed-root-import': 'error',
       'agent/no-json-cast': 'error',
       'agent/no-bare-fetch': 'error',
       'agent/no-cross-package-import': 'error',
-      '@typescript-eslint/explicit-module-boundary-types': 'error',
     },
   }], { filename: new URL(`../${file}`, import.meta.url).pathname });
 }
@@ -42,7 +42,6 @@ describe('agent lint rules', () => {
     "const node = import(`@fantasy-draft/shared/node`);",
     "const node = require('@fantasy-draft/shared/node');",
   ])('keeps Node imports out of browser source: %s', async source => {
-    const eslint = new ESLint({ cwd: new URL('..', import.meta.url).pathname });
     for (const filePath of ['extension/src/shared/probe.ts', 'web-app/src/probe.ts']) {
       const config = await eslint.calculateConfigForFile(filePath);
       const result = new Linter().verify(source, [{
@@ -117,7 +116,6 @@ describe('agent lint rules', () => {
     "import { createRequire as make } from 'node:module'; const load = make(import.meta.url); load('node:child_process');",
     "type Child = import('node:child_process').ChildProcess;",
   ])('requires the shared process runner: %s', async source => {
-    const eslint = new ESLint({ cwd: new URL('..', import.meta.url).pathname });
     const filePath = 'scripts/src/process-probe.ts';
     const config = await eslint.calculateConfigForFile(filePath);
     const result = new Linter().verify(source, [{
@@ -141,7 +139,6 @@ describe('agent lint rules', () => {
     ['scripts/other-probe.mjs', true],
     ['extension/config/process.ts', true],
   ])('enforces the process boundary and exact exceptions in %s', async (filePath, enforced) => {
-    const eslint = new ESLint({ cwd: new URL('..', import.meta.url).pathname });
     const config = await eslint.calculateConfigForFile(filePath);
     expect(config.rules['agent/no-bare-child-process'] ?? [0]).toEqual(enforced ? [2] : [0]);
     expect(baselineRuleIds).not.toContain('agent/no-bare-child-process');
@@ -197,7 +194,6 @@ describe('agent lint rules', () => {
     expect(baselineRuleIds).not.toContain('agent/no-bare-fetch');
   });
   it.each(['scripts/probe.mjs', 'web-app/__visual__/probe.ts', 'extension/config/transport.ts'])('enforces native references outside production src in %s', async filePath => {
-    const eslint = new ESLint({ cwd: new URL('..', import.meta.url).pathname });
     const config = await eslint.calculateConfigForFile(filePath);
     expect(config.rules['agent/no-bare-fetch']).toEqual([2]);
     const result = new Linter().verify('window.fetch = mockFetch;', [{
@@ -207,7 +203,6 @@ describe('agent lint rules', () => {
     expect(result).toEqual([expect.objectContaining({ ruleId: 'agent/no-bare-fetch', severity: 2 })]);
   });
   it.each(['server/src/client.test.ts', 'web-app/src/transport.test.tsx', 'scripts/transport.test.mjs'])('excludes mock and local-server harnesses from native fetch enforcement in %s', async filePath => {
-    const eslint = new ESLint({ cwd: new URL('..', import.meta.url).pathname });
     const config = await eslint.calculateConfigForFile(filePath);
     expect(config.rules['agent/no-bare-fetch'] ?? [0]).toEqual([0]);
     const result = new Linter().verify('fetch(localUrl); window.fetch = mockFetch;', [{
@@ -227,10 +222,6 @@ describe('agent lint rules', () => {
   it('allows public packages, same-package paths, and the web-app alias', () => {
     expect(messages("import { x } from '@fantasy-draft/shared/league'; import { y } from './local';")).toEqual([]);
     expect(messages("import { x } from '@/lib/x';", 'web-app/src/probe.ts')).toEqual([]);
-  });
-  it('requires exported function annotations', () => {
-    expect(messages('export function read() { return 1; }')).toEqual([expect.objectContaining({ ruleId: '@typescript-eslint/explicit-module-boundary-types' })]);
-    expect(messages('export function read(): number { return 1; }')).toEqual([]);
   });
 });
 
@@ -271,7 +262,6 @@ describe('league constant rules', () => {
     })]);
   });
   it('enforces the season owner in workspace source and scripts without baseline allowances', async () => {
-    const eslint = new ESLint({ cwd: new URL('..', import.meta.url).pathname });
     for (const [filePath, positions, season] of [
       ['web-app/src/probe.ts', 2, 2], ['scripts/src/probe.ts', 2, 2], ['shared/src/draft/probe.ts', 2, 2],
       ['scripts/persistence/probe.mjs', 0, 2], ['shared/src/league/probe.ts', 0, 2],
@@ -300,7 +290,6 @@ describe('unit constructors', () => {
   });
   it('allows constructors and unrelated casts, and exempts shared/src/units', async () => {
     expect(unitMessages('const p = asProbability(0.4); const n = value as number;')).toEqual([]);
-    const eslint = new ESLint({ cwd: new URL('..', import.meta.url).pathname });
     expect((await eslint.calculateConfigForFile('shared/src/units/brands.ts')).rules['agent/no-unit-cast']).toBeUndefined();
     expect((await eslint.calculateConfigForFile('shared/src/draft/probe.ts')).rules['agent/no-unit-cast']).toEqual([2]);
     expect((await eslint.calculateConfigForFile('web-app/src/probe.test.ts')).rules['agent/no-unit-cast']).toEqual([2]);
@@ -320,7 +309,6 @@ describe('domain clock', () => {
   });
   it('allows explicit times and the clock, and scopes the rule to shared domain code', async () => {
     expect(clockMessages('const d = new Date(now); const t = systemClock.now(); const p = Date.parse(text);')).toEqual([]);
-    const eslint = new ESLint({ cwd: new URL('..', import.meta.url).pathname });
     for (const [filePath, expected] of [
       ['shared/src/sync.ts', [2]], ['shared/src/draft/probe.ts', [2]], ['shared/src/units/clock.ts', undefined],
       ['shared/src/http/runner.ts', undefined], ['shared/src/node/processes.ts', undefined], ['shared/src/sync.test.ts', undefined],
@@ -351,7 +339,6 @@ describe('closed shared root exports', () => {
     }
   });
   it.each(['web-app/__bench__/probe.ts', 'scripts/probe.mjs'])('checks closed names outside src in %s', async (filePath) => {
-    const eslint = new ESLint({ cwd: new URL('..', import.meta.url).pathname });
     const results = await eslint.lintText("import { deriveDraft } from '@fantasy-draft/shared';", { filePath });
     expect(results[0].messages).toEqual([expect.objectContaining({ ruleId: 'agent/no-closed-root-import' })]);
   });
@@ -393,7 +380,6 @@ describe('closed shared root exports', () => {
 
 describe('Effect import boundaries', () => {
   async function effectMessages(source, filePath) {
-    const eslint = new ESLint({ cwd: new URL('..', import.meta.url).pathname });
     const config = await eslint.calculateConfigForFile(filePath);
     return new Linter().verify(source, [{
       files: ['**/*.{ts,tsx}'],
@@ -489,7 +475,6 @@ describe('Effect runners at entry points', () => {
     expect(runnerMessages("import { Effect } from 'effect'; const p = Effect.gen(function* () {}); runtime.runFork(p); runtime.runPromiseExit(p);")).toEqual([]);
   });
   it('applies outside the entry allowlist and tests', async () => {
-    const eslint = new ESLint({ cwd: new URL('..', import.meta.url).pathname });
     for (const [filePath, expected] of [
       ['server/src/sync-server.ts', [2]], ['scripts/src/install-demo-data.ts', [2]], ['web-app/src/probe.tsx', [2]],
       ['cli/src/run.ts', undefined], ['extension/src/background/snapshot-request-ledger.ts', undefined],

@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest';
 import { startEspnContentBridge } from './espn-content-bridge';
 import { receiveExtensionMessage } from '../background/message-security';

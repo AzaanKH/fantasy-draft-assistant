@@ -183,7 +183,7 @@ describe('2026 mock draft calibration', () => {
         keepers,
         config,
         historyModel,
-        freshSelectionLimit: 60,
+        freshSelectionLimit: 50,
       });
       const first50Fresh = picks.filter((pick) => pick.source === 'cpu').slice(0, 50);
       qbCounts.push(first50Fresh.filter((pick) => pick.position === 'QB').length);

@@ -49,10 +49,10 @@ describe('@fantasy-draft/shared package contract', () => {
 
   const subpaths = ['draft', 'catalog', 'league', 'node', 'sync', 'units', 'http'];
 
-  it('rejects the root, temporary draft URL path and undeclared deep paths in plain Node', () => {
+  it('rejects the root and undeclared deep paths in plain Node', () => {
     const output = execFileSync(process.execPath, ['--input-type=module', '-e', `
 const errors = [];
-for (const path of ['', '/draft-url', '/draft/calculations/recommendations']) {
+for (const path of ['', '/draft/calculations/recommendations']) {
   try {
     await import('@fantasy-draft/shared' + path);
     errors.push('resolved');
@@ -62,7 +62,7 @@ for (const path of ['', '/draft-url', '/draft/calculations/recommendations']) {
 }
 console.log(JSON.stringify(errors));
 `], { cwd: SCRIPTS_DIR, encoding: 'utf8' });
-    expect(JSON.parse(output)).toEqual(Array(3).fill('ERR_PACKAGE_PATH_NOT_EXPORTED'));
+    expect(JSON.parse(output)).toEqual(Array(2).fill('ERR_PACKAGE_PATH_NOT_EXPORTED'));
   });
 
   it('loads every exact subpath and every declared runtime export from built output', () => {
@@ -157,86 +157,44 @@ console.log(JSON.stringify({ effectLoads: effects.length, connection, rejected, 
     expect(JSON.parse(output)).toEqual({ effectLoads: 0, connection: { provider: 'sleeper', draftId: 'Draft_1-abc', draftPosition: null }, rejected: null, profile: 'primary-league' });
   });
 
-  it('rejects root access in NodeNext and resolves every declared subpath contract', () => {
-    const diagnostics = consumerDiagnostics(`
-import type { Player } from '@fantasy-draft/shared';
-import type * as Shared from '@fantasy-draft/shared';
-import type { DraftRoomStatus } from '@fantasy-draft/shared/draft-url';
-`);
-    expect(diagnostics).toHaveLength(3);
-    expect(diagnostics.map(diagnostic => diagnostic.code)).toEqual([2307, 2307, 2307]);
-    const contracts = Object.fromEntries(subpaths.map(subpath => {
+  it('resolves the public declarations for a strict NodeNext consumer', () => {
+    const imports = subpaths.flatMap(subpath => {
       const source = readFileSync(join(SCRIPTS_DIR, '..', 'shared', 'src', subpath, 'index.ts'), 'utf8');
       const file = ts.createSourceFile('index.ts', source, ts.ScriptTarget.Latest, true);
-      const names = file.statements.flatMap(node =>
+      return file.statements.flatMap(node =>
         ts.isExportDeclaration(node) && node.exportClause && ts.isNamedExports(node.exportClause)
-          ? node.exportClause.elements.map(element => `${node.isTypeOnly || element.isTypeOnly ? 'type ' : ''}${element.name.text}`)
+          ? node.exportClause.elements.map(({ name }) =>
+            `import type { ${name.text} as ${subpath}_${name.text} } from '@fantasy-draft/shared/${subpath}';`)
           : []);
-      return [subpath, names.sort().join(', ')] as const;
-    }));
-    const source = Object.entries(contracts).flatMap(([subpath, names]) => names.split(', ').map(name => {
-      const exported = name.replace(/^type /, '');
-      return `import type { ${exported} as ${subpath}_${exported} } from '@fantasy-draft/shared/${subpath}';`;
-    })).join('\n');
-    expect(consumerDiagnostics(source)).toEqual([]);
-  });
-
-  it('keeps sync, session and shadow types closed while preserving runtime extras', () => {
-    const diagnostics = consumerDiagnostics(`
-import type { DraftMetadata, DraftPickEvent, EspnDraftSnapshot, DraftSyncSnapshot, DraftSyncUpdate, SleeperDraftPick, SleeperDraftMetadata, DraftSessionSummary } from '@fantasy-draft/shared/sync';
-import type { ShadowRecommendationEvent, ShadowRecommendation } from '@fantasy-draft/shared/draft';
-type Closed<T extends false> = T;
-${['DraftMetadata','DraftPickEvent','EspnDraftSnapshot','DraftSyncSnapshot','DraftSyncUpdate','SleeperDraftPick','SleeperDraftMetadata','DraftSessionSummary','ShadowRecommendationEvent','ShadowRecommendation'].map(name => `type ${name}Closed = Closed<string extends keyof ${name} ? true : false>;`).join('\n')}
-declare const pick: DraftPickEvent;
-pick.playerNmae;
-declare const draft: DraftMetadata;
-draft.leagueSetings;
-declare const shadow: ShadowRecommendationEvent;
-shadow.context.leagueSetingsFingerprint;
-`);
-    expect(diagnostics).toHaveLength(3);
-    expect(diagnostics.some(item => item.code === 2344)).toBe(false);
-  });
-
-  it('rejects unregistered catalog handles at the type boundary', () => {
-    const diagnostics = consumerDiagnostics(`
+    });
+    // Compile one consumer against the built package. An unused @ts-expect-error
+    // catches declarations that silently widened to any.
+    expect(consumerDiagnostics(`
+${imports.join('\n')}
+// @ts-expect-error The package exposes only named subpaths.
+import type * as Shared from '@fantasy-draft/shared';
 import { CATALOG, catalogPath } from '@fantasy-draft/shared/catalog';
-catalogPath(CATALOG.identities);
-catalogPath(Symbol('unregistered'));
-`);
-    expect(diagnostics).toHaveLength(1);
-    expect(diagnostics[0]?.code).toBe(2345);
-  });
-
-  it('closes duplicate roster exports on draft in Node and NodeNext', () => {
-    const names = ['DEFAULT_ROSTER_REQUIREMENTS', 'createEmptyRoster', 'Roster', 'RosterRequirements'];
-    const output = execFileSync(process.execPath, ['--input-type=module', '-e', `
-const draft = await import('@fantasy-draft/shared/draft');
-console.log(JSON.stringify(${JSON.stringify(names)}.filter(name => name in draft)));
-`], { cwd: SCRIPTS_DIR, encoding: 'utf8' });
-    expect(JSON.parse(output)).toEqual([]);
-    const diagnostics = consumerDiagnostics(names.map(name => `import type { ${name} } from '@fantasy-draft/shared/draft';`).join('\n'));
-    expect(diagnostics).toHaveLength(names.length);
-    for (const [index, name] of names.entries()) {
-      expect(diagnostics[index]?.code).toBeOneOf([2305, 2724]);
-      expect(diagnostics[index]?.message).toContain(name);
-    }
-  });
-
-  it('type-checks consumers under NodeNext and rejects nonexistent DraftSyncEngine methods', () => {
-    const source = `
 import { DraftSyncEngine } from '@fantasy-draft/shared/sync';
+catalogPath(CATALOG.identities);
+// @ts-expect-error Handles must come from the catalog.
+catalogPath(Symbol('unregistered'));
 const engine = new DraftSyncEngine('sleeper', 'draft-1');
 engine.getSnapshot();
+// @ts-expect-error An untyped engine would accept arbitrary methods.
 engine.notARealMethod();
-`;
-    const diagnostics = consumerDiagnostics(source);
-
-    expect(diagnostics).toEqual([
-      {
-        code: 2339,
-        message: "Property 'notARealMethod' does not exist on type 'DraftSyncEngine'.",
-      },
-    ]);
+// The built declarations must retain the unit brands.
+type Closed<T extends false> = T;
+type DistinctShares = Closed<units_Percent extends units_Probability ? true : false>;
+type DistinctRanks = Closed<units_Rank extends units_Vor ? true : false>;
+type BrandedProbability = Closed<number extends units_Probability ? true : false>;
+type BrandedPercent = Closed<number extends units_Percent ? true : false>;
+${['sync_DraftMetadata', 'sync_DraftPickEvent', 'sync_EspnDraftSnapshot', 'sync_DraftSyncSnapshot',
+    'sync_DraftSyncUpdate', 'sync_SleeperDraftPick', 'sync_SleeperDraftMetadata', 'sync_DraftSessionSummary',
+    'draft_ShadowRecommendationEvent', 'draft_ShadowRecommendation'].map(name =>
+    `type ${name}Closed = Closed<string extends keyof ${name} ? true : false>;`).join('\n')}
+declare const shadow: draft_ShadowRecommendationEvent;
+// @ts-expect-error The nested context must also reject misspelled fields.
+shadow.context.leagueSetingsFingerprint;
+`)).toEqual([]);
   });
 });

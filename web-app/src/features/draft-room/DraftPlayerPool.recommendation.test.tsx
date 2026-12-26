@@ -152,7 +152,6 @@ it('labels the availability column with the next pick it estimates', () => {
   const header = () => [...container.querySelectorAll('[role="columnheader"]')].map((cell) => cell.textContent);
   // 4-team snake from the 1st slot: on the clock at 1.01, so the estimate is for 2.04.
   expect(header()).toContain('At 2.04');
-  expect(header().join('|')).not.toContain('Available next pick');
   act(() => { store.getState().markPlayerDrafted(rankedFit.playerId, rankedFit.playerName, rankedFit.position, 0, 'My Team'); });
   // Waiting at 1.02, the next pick is 2.04 still.
   expect(header()).toContain('At 2.04');

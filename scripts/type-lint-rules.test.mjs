@@ -5,6 +5,7 @@ import agent from './agent-lint-rules.mjs';
 import { cssParser } from './decoration-lint-rules.mjs';
 
 const root = new URL('..', import.meta.url).pathname;
+const eslint = new ESLint({ cwd: root });
 const rules = { 'agent/no-px-type': 'error' };
 
 function css(source) {
@@ -80,7 +81,7 @@ describe('px type lint', () => {
   it.each([
     'web-app/src/components/probe.tsx', 'web-app/src/probe.css', 'extension/src/sidepanel/probe.css', 'extension/src/probe.ts',
   ])('applies to UI source %s', async (filePath) => {
-    const config = await new ESLint({ cwd: root }).calculateConfigForFile(filePath);
+    const config = await eslint.calculateConfigForFile(filePath);
     expect(config.rules['agent/no-px-type']).toEqual([2]);
   });
 });

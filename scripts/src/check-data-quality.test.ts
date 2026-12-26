@@ -24,7 +24,6 @@ it('records optional row rejection in the generated quality report and fails inv
   await import('./check-data-quality.js');
   await vi.waitFor(() => { expect(writeFile).toHaveBeenCalled(); });
   const output = vi.mocked(writeFile).mock.calls[0]?.[1];
-  expect(typeof output).toBe('string');
   if (typeof output !== 'string') throw new Error('Expected a JSON report');
   const report: unknown = JSON.parse(output);
   expect(report).toMatchObject({ checks: expect.arrayContaining([

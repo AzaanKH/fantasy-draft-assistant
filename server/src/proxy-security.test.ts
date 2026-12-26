@@ -48,8 +48,9 @@ afterAll(async () => {
 
 describe('actual Vite API proxy', () => {
   it('authenticates same-origin fetch and EventSource-style requests without exposing the token', async () => {
-    const response = await fetch(`${base}/api/auth/check`, { headers: { Origin: base } });
+    const response = await fetch(`${base}/api/auth/check`, { headers: { Origin: base, 'X-Sync-Token': crypto.randomUUID() } });
     expect(response.status).toBe(200);
+    expect((await fetch(`${base}/api/auth/check`, { headers: { Origin: 'http://localhost:3000' } })).status).toBe(403);
     expect(await response.text()).not.toContain(TOKEN);
     expect((await fetch(`${base}/api/auth/check`, { headers: { 'Sec-Fetch-Site': 'same-origin' } })).status).toBe(200);
     const controller = new AbortController();

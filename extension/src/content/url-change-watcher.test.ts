@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { pageNavigation, URL_POLL_INTERVAL_MS, watchUrlChanges } from './url-change-watcher';
 

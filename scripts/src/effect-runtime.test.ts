@@ -1,7 +1,7 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { randomUUID } from 'node:crypto';
 import type { AddressInfo } from 'node:net';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Effect } from 'effect';
 import { fetchJson, parseRetryAfter } from './effect-runtime.js';
 
@@ -45,11 +45,9 @@ describe('fetchJson', () => {
 
   it('fails without retrying when Retry-After asks for a longer wait than allowed', async () => {
     const server = await serve((_request, response) => { response.writeHead(429, { 'retry-after': '120' }).end('slow down'); });
-    const started = Date.now();
     const result = await run(server.url);
     expect(result).toMatchObject({ _tag: 'Failure', failure: { status: 429, retryAfterMs: 120_000 } });
     expect(server.hits()).toBe(1);
-    expect(Date.now() - started).toBeLessThan(1000);
   });
 
   it('does not retry client errors', async () => {
@@ -66,8 +64,7 @@ describe('fetchJson', () => {
     });
     const result = await run(server.url, 150);
     expect(result).toMatchObject({ _tag: 'Failure', failure: { message: expect.stringContaining('timed out after 150ms') as string } });
-    await new Promise((resolve) => setTimeout(resolve, 100));
-    expect(server.closed()).toBe(1);
+    await vi.waitFor(() => { expect(server.closed()).toBe(1); }, { interval: 5 });
   });
 
   it('cancels a stalled error body without waiting for the timeout', async () => {
@@ -77,9 +74,8 @@ describe('fetchJson', () => {
     });
     const result = await run(server.url, 150, 0);
     expect(result).toMatchObject({ _tag: 'Failure', failure: { status: 503 } });
-    await new Promise((resolve) => setTimeout(resolve, 100));
     expect(server.hits()).toBe(1);
-    expect(server.closed()).toBe(1);
+    await vi.waitFor(() => { expect(server.closed()).toBe(1); }, { interval: 5 });
   });
 });
 
