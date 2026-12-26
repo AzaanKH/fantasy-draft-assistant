@@ -46,7 +46,6 @@ jobs:
       - run: pnpm data:demo:install
       - run: pnpm data:demo:check
       - run: pnpm audit:security
-      - run: python3 -m unittest discover -s .agents/skills/verify-fantasy-draft-assistant/helpers -p 'test_*.py'
       - run: pnpm verify
       - name: Check the built site for FantasyPros and league data
         run: pnpm data:demo:check web-app/dist

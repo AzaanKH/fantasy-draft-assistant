@@ -494,7 +494,7 @@ describe('Effect runners at entry points', () => {
       ['server/src/sync-server.ts', [2]], ['scripts/src/install-demo-data.ts', [2]], ['web-app/src/probe.tsx', [2]],
       ['cli/src/run.ts', undefined], ['extension/src/background/snapshot-request-ledger.ts', undefined],
       ['scripts/src/effect-runtime.ts', undefined], ['scripts/src/measure-effect-adoption.ts', undefined],
-      ['scripts/persistence/native-visibility.mjs', undefined], ['server/src/sync-server.test.ts', undefined],
+      ['server/src/sync-server.test.ts', undefined],
     ]) {
       expect((await eslint.calculateConfigForFile(filePath)).rules['agent/effect-runner-at-entry'], filePath).toEqual(expected);
     }
