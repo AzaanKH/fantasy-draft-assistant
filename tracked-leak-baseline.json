@@ -646,13 +646,5 @@
     "column": 8,
     "fingerprint": "624a9487924e2240fc705fb62c2a5503ea8ed5d808637f6089b7427ffc082614",
     "reason": "Synthetic provider draft URL verifies pure route parsing without live requests."
-  },
-  {
-    "file": "scripts/native-visibility-helpers.test.mjs",
-    "detector": "named-private-id",
-    "line": 55,
-    "column": 59,
-    "fingerprint": "bc76e2f5104215865059fe1733f029498cce81138353aff61f35c130c6d2545f",
-    "reason": "Deterministic storage-identity fixture used by the native-visibility proof's seed helper test."
   }
 ]

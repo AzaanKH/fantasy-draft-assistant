@@ -4,7 +4,6 @@ import { pathToFileURL } from 'node:url';
 
 const root = path.resolve(import.meta.dirname, '..');
 export const tokenSource = 'docs/design-system/tokens.json';
-const paperTheme = 'docs/design-system/tokens.css';
 const header = (output) => `/* Generated from ${tokenSource} by \`pnpm tokens:write\`. Edit tokens.json, then regenerate ${output}. */\n`;
 
 function formatValue(token) {
@@ -12,7 +11,7 @@ function formatValue(token) {
 }
 
 /**
- * Paper stores type sizes and line heights in px; the web gets them in rem at the 16px default root (11px is
+ * The source stores type sizes and line heights in px; the web gets them in rem at the 16px default root (11px is
  * 0.6875rem), so they render identically at the default font size and follow the reader's chosen font size.
  */
 function webValue(token) {
@@ -20,27 +19,11 @@ function webValue(token) {
   return px && (token.type === 'fontSize' || token.type === 'lineHeight') ? `${String(Number(px[1]) / 16)}rem` : formatValue(token);
 }
 
-/** Paper's Tailwind theme: every token in order, with each font size's matching leading as a line height after the last size. */
-function renderPaperTheme(tokens) {
-  const sizes = tokens.filter(({ type }) => type === 'fontSize');
-  const lines = tokens.flatMap((token) => {
-    const line = `  ${token.name}: ${formatValue(token)};`;
-    if (token !== sizes.at(-1)) return [line];
-    const lineHeights = sizes.map(({ name }) => {
-      const leading = tokens.find((candidate) => candidate.name === name.replace('--text-', '--leading-'));
-      if (!leading) throw new Error(`${tokenSource}: ${name} has no matching --leading token.`);
-      return `  ${name}--line-height: ${formatValue(leading)};`;
-    });
-    return [line, ...lineHeights];
-  });
-  return `${header(paperTheme)}/* Tailwind v4 theme. Values match the tokens saved in Paper. */\n@theme {\n${lines.join('\n')}\n}\n`;
-}
-
 function renderWebThemes(json) {
-  const paper = new Map(json.tokens.map((token) => [token.name, webValue(token)]));
+  const base = new Map(json.tokens.map((token) => [token.name, webValue(token)]));
   const resolve = (value, name) => String(value).replace(/\{([^}]*)\}/g, (_, reference) => {
-    if (!paper.has(reference)) throw new Error(`${tokenSource}: ${name} refers to unknown Paper token ${reference}.`);
-    return paper.get(reference);
+    if (!base.has(reference)) throw new Error(`${tokenSource}: ${name} refers to unknown base token ${reference}.`);
+    return base.get(reference);
   });
   const blocks = json.web.blocks.map(({ selector, groups }) => {
     const body = groups.map(({ comment, values }) => [
@@ -60,7 +43,7 @@ function renderWebThemes(json) {
  */
 function renderExtensionTokens(json) {
   const { output, light, dark, names } = json.extension;
-  const paper = new Map(json.tokens.map((token) => [token.name, webValue(token)]));
+  const base = new Map(json.tokens.map((token) => [token.name, webValue(token)]));
   const block = (selector) => {
     const found = json.web.blocks.find((candidate) => candidate.selector === selector);
     if (!found) throw new Error(`${tokenSource}: extension block ${selector} is not a web block.`);
@@ -69,15 +52,15 @@ function renderExtensionTokens(json) {
   const root = block(':root');
   const resolve = (value, name) => String(value)
     .replace(/\{([^}]*)\}/g, (_, reference) => {
-      if (!paper.has(reference)) throw new Error(`${tokenSource}: ${name} refers to unknown Paper token ${reference}.`);
-      return paper.get(reference);
+      if (!base.has(reference)) throw new Error(`${tokenSource}: ${name} refers to unknown base token ${reference}.`);
+      return base.get(reference);
     })
     .replace(/var\((--[\w-]+)\)/g, (match, reference) => root.has(reference) ? resolve(root.get(reference), reference) : match);
   const lightValues = block(light);
   const darkValues = block(dark);
   const lines = (values, fallback) => names.map((name) => {
-    // A name the web block does not restate (Tailwind's own type scale) comes straight from the Paper token.
-    const value = values.get(name) ?? fallback?.get(name) ?? (paper.has(name) ? `{${name}}` : undefined);
+    // A name the web block does not restate (Tailwind's own type scale) comes straight from the base token.
+    const value = values.get(name) ?? fallback?.get(name) ?? (base.has(name) ? `{${name}}` : undefined);
     if (value === undefined) throw new Error(`${tokenSource}: extension token ${name} has no value in ${light}.`);
     return `  ${name}: ${resolve(value, name)};`;
   });
@@ -89,7 +72,6 @@ function renderExtensionTokens(json) {
 /** Every file generated from the token source, keyed by repository path. */
 export function renderTokenFiles(json) {
   return {
-    [paperTheme]: renderPaperTheme(json.tokens),
     [json.web.output]: renderWebThemes(json),
     ...(json.extension ? { [json.extension.output]: renderExtensionTokens(json) } : {}),
   };

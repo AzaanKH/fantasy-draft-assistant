@@ -51,16 +51,15 @@ describe('design token drift check', () => {
     ]);
   });
 
-  it('fails on every generated file when a Paper value changes without regenerating', async () => {
+  it('fails on the generated file when a base value changes without regenerating', async () => {
     const json = JSON.parse(await readRepo(tokenSource));
     json.tokens.find(({ name }) => name === '--color-position-qb').value = '#FF80AE';
     const failures = await checkTokenFiles(readWith({ [tokenSource]: JSON.stringify(json) }));
-    expect(failures).toHaveLength(2);
-    expect(failures.join('\n')).toContain('docs/design-system/tokens.css');
+    expect(failures).toHaveLength(1);
     expect(failures.join('\n')).toContain('web-app/src/design-tokens.css');
   });
 
-  it('writes each Paper value once and resolves web references to it', async () => {
+  it('writes each base value once and resolves web references to it', async () => {
     const json = JSON.parse(await readRepo(tokenSource));
     const web = renderTokenFiles(json)['web-app/src/design-tokens.css'];
     expect(web).toContain('--night-accent: #03FFFA;');
@@ -69,12 +68,11 @@ describe('design token drift check', () => {
     expect(web).not.toMatch(/\{--/);
   });
 
-  it('writes Paper\'s px type sizes as rem on the web and keeps px in the Paper theme', async () => {
+  it('writes the source px type sizes as rem on the web', async () => {
     const files = renderTokenFiles(JSON.parse(await readRepo(tokenSource)));
     expect(files['web-app/src/design-tokens.css']).toContain('--text-2xs: 0.6875rem;');
     expect(files['web-app/src/design-tokens.css']).toContain('--text-2xs--line-height: 0.875rem;');
     expect(files['extension/src/sidepanel/tokens.css']).toContain('--text-sm: 0.875rem;');
-    expect(files['docs/design-system/tokens.css']).toContain('--text-2xs: 11px;');
     expect(files['web-app/src/design-tokens.css']).not.toMatch(/--(text|leading)-[\w-]+: [\d.]+px/);
   });
 
@@ -105,9 +103,9 @@ describe('design token drift check', () => {
     }
   });
 
-  it('rejects a reference to a token that Paper does not define', async () => {
+  it('rejects a reference to a base token that does not exist', async () => {
     const json = JSON.parse(await readRepo(tokenSource));
     json.web.blocks[0].groups[0].values['--motion-ease-out'] = '{--motion-ease}';
-    expect(() => renderTokenFiles(json)).toThrow('--motion-ease-out refers to unknown Paper token --motion-ease');
+    expect(() => renderTokenFiles(json)).toThrow('--motion-ease-out refers to unknown base token --motion-ease');
   });
 });

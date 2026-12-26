@@ -17,7 +17,6 @@ Tracked files have a 1048576-byte limit, including catalog data and source files
 | `web-app/__bench__/tsconfig.json` | TypeScript configuration for the existing UI benchmark. |
 | `extension/public/manifest.json` | Chrome extension manifest source. |
 | `docs/design-system/tokens.json` | Reviewed design-system tokens and public reference metadata. |
-| `docs/design-system/pending-paper-import.json` | Reviewed design-system source metadata. |
 | `docs/images/assistant.png` | Public assistant reference artwork. |
 | `docs/images/draft-workspace.png` | Public draft workspace reference artwork. |
 | `web-app/src/lib/calculations/__snapshots__/recommendations-linear-pick-50.jsonl` | Existing deterministic recommendation golden output, not a provider or model export; bounded by the ordinary file-size cap. |
