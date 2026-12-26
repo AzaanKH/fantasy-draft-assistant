@@ -72,7 +72,8 @@ describe('fetchJson', () => {
       response.writeHead(503, { 'content-type': 'text/plain' });
       response.write('overloaded');
     });
-    const result = await run(server.url, 150, 0);
+    // The request deadline must outlast the check for an explicit close.
+    const result = await run(server.url, 5000, 0);
     expect(result).toMatchObject({ _tag: 'Failure', failure: { status: 503 } });
     expect(server.hits()).toBe(1);
     await vi.waitFor(() => { expect(server.closed()).toBe(1); }, { interval: 5 });

@@ -188,6 +188,8 @@ type DistinctShares = Closed<units_Percent extends units_Probability ? true : fa
 type DistinctRanks = Closed<units_Rank extends units_Vor ? true : false>;
 type BrandedProbability = Closed<number extends units_Probability ? true : false>;
 type BrandedPercent = Closed<number extends units_Percent ? true : false>;
+type BrandedRank = Closed<number extends units_Rank ? true : false>;
+type BrandedVor = Closed<number extends units_Vor ? true : false>;
 ${['sync_DraftMetadata', 'sync_DraftPickEvent', 'sync_EspnDraftSnapshot', 'sync_DraftSyncSnapshot',
     'sync_DraftSyncUpdate', 'sync_SleeperDraftPick', 'sync_SleeperDraftMetadata', 'sync_DraftSessionSummary',
     'draft_ShadowRecommendationEvent', 'draft_ShadowRecommendation'].map(name =>
