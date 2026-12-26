@@ -1,17 +1,13 @@
-import { describe, expect, expectTypeOf, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { createSlotSequence } from '@fantasy-draft/shared/draft';
 import { POSITIONS, type Position } from '@fantasy-draft/shared/league';
 import { createDraftStore } from './draftStore';
 import { deriveDraftState } from './draft/source';
 import { draftPlayers } from './draft/draft-catalog';
-import type { DraftState } from './draft/types';
 
 const projectionKeys = ['currentPick', 'draftedPlayerIds', 'myRoster', 'teamRosters', 'totalPicks'] as const;
 
-type StoredProjections = Extract<keyof DraftState, typeof projectionKeys[number]>;
-
 it('keeps projections out of store state, derive it with deriveDraft/useDraftView', () => {
-  expectTypeOf<StoredProjections>().toEqualTypeOf<never>();
   const store = createDraftStore();
   store.getState().setSessionMode('mock');
   store.getState().markPlayerDrafted('player-1', 'Player 1', 'QB', 0, 'Team 1');

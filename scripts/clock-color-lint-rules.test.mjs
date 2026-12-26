@@ -5,6 +5,7 @@ import agent from './agent-lint-rules.mjs';
 import { cssParser } from './decoration-lint-rules.mjs';
 
 const root = new URL('..', import.meta.url).pathname;
+const eslint = new ESLint({ cwd: root });
 const rules = { 'agent/clock-color-scope': 'error' };
 
 function tsx(source, file = 'web-app/src/features/assistant/probe.tsx') {
@@ -72,7 +73,7 @@ describe('clock colour scope', () => {
   });
 
   it.each(['web-app/src/components/probe.tsx', 'web-app/src/probe.css', 'extension/src/sidepanel/probe.css'])('applies to UI source %s', async (filePath) => {
-    const config = await new ESLint({ cwd: root }).calculateConfigForFile(filePath);
+    const config = await eslint.calculateConfigForFile(filePath);
     expect(config.rules['agent/clock-color-scope']).toEqual([2]);
   });
 });

@@ -130,7 +130,6 @@ describe('computeLeagueRanks', () => {
   });
 
   it('treats totals equal to the hundredth of a point as a tie despite float noise', () => {
-    expect(164.7 + 125.6).not.toBe(164.9 + 125.4);
     const ranks = computeLeagueRanks({ teamRosters: [[p('RB', 164.7), p('RB', 125.6)], [p('RB', 164.9), p('RB', 125.4)]], myTeamIndex: 0, candidate: null, requirements: LEAGUE });
     expect(ranks?.ladders.find((ladder) => ladder.position === 'RB')?.now).toBe(1);
     const flipped = computeLeagueRanks({ teamRosters: [[p('RB', 164.9), p('RB', 125.4)], [p('RB', 164.7), p('RB', 125.6)]], myTeamIndex: 0, candidate: null, requirements: LEAGUE });

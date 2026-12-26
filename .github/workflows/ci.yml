@@ -9,28 +9,30 @@ on:
 permissions:
   contents: read
 
+env:
+  BROWSER_DATA_SOURCE: demo
+
 jobs:
   verify:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
-    env:
-      # The web build and dev server use demo-data/ files, such as its
-      # recommendation policy, over the tracked data/ copies.
-      BROWSER_DATA_SOURCE: demo
-    strategy:
+    strategy: &node-matrix
       fail-fast: false
       matrix:
         # The declared minimum from package.json engines, and the current LTS.
         node-version: ['22.18.0', 24]
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - &checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
           fetch-depth: 0
-      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5
+      - &pnpm
+        uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5
         with:
           version: 9.15.0
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+      - &node
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: ${{ matrix.node-version }}
           cache: pnpm
@@ -46,27 +48,35 @@ jobs:
       - run: pnpm data:demo:install
       - run: pnpm data:demo:check
       - run: pnpm audit:security
-      - run: pnpm verify
+      - run: pnpm verify --checks-only
       - name: Check the built site for FantasyPros and league data
         run: pnpm data:demo:check web-app/dist
       - name: Assert web static-output policy
         run: pnpm --filter scripts measure:web-bundle
 
+  # Run Vitest on idle runners while verify builds and checks the same commit.
+  # Built-package tests stay with the build that produces their inputs.
+  tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy: *node-matrix
+    steps:
+      - *checkout
+      - *pnpm
+      - *node
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm data:demo:install
+      - run: pnpm test
+
   browser-gate:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
-      BROWSER_DATA_SOURCE: demo
       BROWSER_GATE_MAX_MINUTES: 20
       BROWSER_GATE_CHECK_TIMEOUT_MS: 240000
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        with:
-          persist-credentials: false
-          fetch-depth: 0
-      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5
-        with:
-          version: 9.15.0
+      - *checkout
+      - *pnpm
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: 24
@@ -91,7 +101,7 @@ jobs:
           fi
           echo "tier=$tier" >> "$GITHUB_OUTPUT"
       - name: Install Chromium for the browser gate
-        run: pnpm --filter scripts exec playwright install --with-deps chromium
+        run: pnpm --filter scripts exec playwright install --with-deps --only-shell chromium
       - name: Browser gate
         env:
           GATE_TIER: ${{ steps.tier.outputs.tier }}

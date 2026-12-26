@@ -31,7 +31,9 @@ await runNodeMain(async (signal) => {
   const started = performance.now();
   // Each lint and type-check process holds a whole TypeScript program, so leave cores and memory for everything else.
   const slots = Math.max(2, Math.min(5, availableParallelism() - 2));
-  const outcomes = await runStages(planStages(), slots, async (stage) => {
+  // CI runs pnpm test in parallel on its own runner. Local verify still runs every stage.
+  const stages = process.argv.includes('--checks-only') ? planStages().filter(stage => stage.name !== 'tests') : planStages();
+  const outcomes = await runStages(stages, slots, async (stage) => {
     const outcome = await runStage(stage, signal);
     console.log(`${outcome.ok ? 'pass' : 'FAIL'}  ${seconds(outcome.ms).padStart(6)}  ${stage.name}`);
     return outcome;

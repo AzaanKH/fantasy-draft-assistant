@@ -6,6 +6,7 @@ import agent, { baselineRuleIds } from './agent-lint-rules.mjs';
 import { cssParser } from './decoration-lint-rules.mjs';
 
 const root = new URL('..', import.meta.url).pathname;
+const eslint = new ESLint({ cwd: root });
 const rules = { 'agent/no-pill-shape': 'error', 'agent/no-accent-stripe': 'error' };
 
 function tsx(source) {
@@ -131,7 +132,7 @@ describe('decoration lint', () => {
   it.each([
     'web-app/src/components/probe.tsx', 'web-app/src/probe.css', 'extension/src/sidepanel/probe.css', 'extension/src/probe.ts',
   ])('applies to UI source %s', async (filePath) => {
-    const config = await new ESLint({ cwd: root }).calculateConfigForFile(filePath);
+    const config = await eslint.calculateConfigForFile(filePath);
     expect(config.rules['agent/no-pill-shape']).toEqual([2]);
     expect(config.rules['agent/no-accent-stripe']).toEqual([2]);
   });
@@ -149,7 +150,7 @@ describe('decoration lint', () => {
   });
 
   it.each(['web-app/src/components/probe.test.tsx', 'server/src/probe.ts'])('does not apply to %s', async (filePath) => {
-    const config = await new ESLint({ cwd: root }).calculateConfigForFile(filePath);
+    const config = await eslint.calculateConfigForFile(filePath);
     expect(config.rules['agent/no-pill-shape']).toBeUndefined();
   });
 });

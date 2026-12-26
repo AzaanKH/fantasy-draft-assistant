@@ -46,11 +46,11 @@ describe('validateDraftInput', () => {
   });
 
   it('explains unsupported URLs separately from malformed IDs', () => {
-    const url = validateDraftInput('sleeper', 'https://fantasy.espn.com/football/league?leagueId=4242');
-    expect(url.ok).toBe(false);
-    if (!url.ok) expect(url.message).toContain('not a supported draft room URL');
-    const host = validateDraftInput('sleeper', 'sleeper.com/leagues/1');
-    if (!host.ok) expect(host.message).toContain('not a supported draft room URL');
+    for (const input of ['https://fantasy.espn.com/football/league?leagueId=4242', 'sleeper.com/leagues/1']) {
+      const result = validateDraftInput('sleeper', input);
+      expect(result.ok).toBe(false);
+      expect(result).toHaveProperty('message', expect.stringContaining('not a supported draft room URL'));
+    }
     const id = validateDraftInput('sleeper', 'draft id 12');
     expect(id).toEqual({ ok: false, message: 'Draft IDs can contain only letters, numbers, hyphens, and underscores.' });
   });

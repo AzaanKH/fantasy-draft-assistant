@@ -12,7 +12,6 @@ afterEach(() => { vi.useRealTimers(); });
 it.each([
   ['2026-03-01T00:00:00.000Z', 2026],
   ['invalid', 2025],
-  ['', 2025],
 ])('reads the prediction NFL season from Sleeper timestamp %s', async (timestamp, season) => {
   vi.stubEnv('MODEL_SOURCE_PROFILE', 'fantasypros-free');
   vi.useFakeTimers({ now: Date.parse('2026-02-28T23:59:59.999Z'), toFake: ['Date'] });

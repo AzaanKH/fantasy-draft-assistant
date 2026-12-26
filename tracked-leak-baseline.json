@@ -312,22 +312,6 @@
     "reason": "Fixed synthetic server token authenticates requests to the isolated local sync test server."
   },
   {
-    "file": "server/src/vite-security.test.ts",
-    "detector": "credential-assignment",
-    "line": 46,
-    "column": 88,
-    "fingerprint": "f3ae97eb8a165944c37ca19ae46d5a817e312010ace94372f128aaa723b681ee",
-    "reason": "Deliberate synthetic token header and expected echo value test the local Vite proxy security boundary."
-  },
-  {
-    "file": "server/src/vite-security.test.ts",
-    "detector": "credential-assignment",
-    "line": 48,
-    "column": 95,
-    "fingerprint": "d3bf3f52e13f768421359adb46e01595a72d798cfeeb5d76a2384e8ef6b1d37f",
-    "reason": "Deliberate synthetic token header and expected echo value test the local Vite proxy security boundary."
-  },
-  {
     "file": "shared/src/catalog/boundary-readiness.test.ts",
     "detector": "league-name",
     "line": 21,
@@ -453,22 +437,6 @@
     "line": 22,
     "column": 17,
     "fingerprint": "fdfabe9dfe972e6fa6b490676584ab69508593a4f24e87eec719061b3ba24dad",
-    "reason": "Existing connection-migration fixtures pin historic stored URL/ID behavior; no new live connection or private data retention is introduced."
-  },
-  {
-    "file": "web-app/src/workspace/connection-hints.test.ts",
-    "detector": "private-id",
-    "line": 185,
-    "column": 60,
-    "fingerprint": "3a17d82cba21e8e4bc92214fb593f18b151f7d72fe697f37a4f36ed8eb832180",
-    "reason": "Existing connection-migration fixtures pin historic stored URL/ID behavior; no new live connection or private data retention is introduced."
-  },
-  {
-    "file": "web-app/src/workspace/connection-hints.test.ts",
-    "detector": "private-id",
-    "line": 192,
-    "column": 66,
-    "fingerprint": "0801cfaa868c04955c42f8f6e1fc85c36f76deab8ab75565f44583fd33036f34",
     "reason": "Existing connection-migration fixtures pin historic stored URL/ID behavior; no new live connection or private data retention is introduced."
   },
   {

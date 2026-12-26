@@ -61,12 +61,6 @@ describe('local data preflight', () => {
   it('uses the singular for one missing file', () => {
     expect(missingLocalDataMessage(['x.json'])).toContain('missing 1 file that');
   });
-
-  it('finds the data files this repository imports', async () => {
-    const files = await importedLocalData();
-    expect(files).toContain('fantasypros-snapshot.json');
-    expect(files).not.toContain('predictions.json');
-  });
 });
 
 describe('moduleSpecifiers', () => {

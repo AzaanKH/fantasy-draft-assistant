@@ -36,7 +36,7 @@
     "model:profile": "tsx --conditions=@fantasy-draft/source src/model/profile-model-sources.ts",
     "model:dataset": "tsx --conditions=@fantasy-draft/source src/build-prediction-dataset.ts",
     "model:snapshots": "tsx --conditions=@fantasy-draft/source src/build-historical-snapshots.ts",
-    "test": "vitest run --config ../vitest.config.js --project scripts",
+    "test": "vitest run --config ../vitest.config.js --project scripts --project scripts-process",
     "typecheck": "tsc --noEmit --incremental --tsBuildInfoFile node_modules/.cache/typecheck.tsbuildinfo",
     "lint": "node ../scripts/lint.mjs scripts",
     "clean": "rm -rf dist",

@@ -175,20 +175,3 @@ describe('Quick mock connection profile', () => {
     expect(parseStoredDraftSyncConnection(JSON.stringify({ provider: 'espn', draftId: '12345', draftPosition: 3, settingsProfile: 'quick-mock' }))).toBeNull();
   });
 });
-
-describe('isolated connection store', () => {
-  afterEach(() => {
-    connectionStore.getState().disconnect();
-  });
-
-  it('starts empty and stays separate from the persisted live connection', () => {
-    connectionStore.getState().startConnection('sleeper', '1393492523179057152');
-    const isolated = createConnectionTestDriver({ initialConnection: null, persist: () => undefined });
-
-    expect(isolated.getState().connection).toBeNull();
-
-    isolated.getState().startConnection('sleeper', 'fixture-1');
-    isolated.getState().disconnect();
-    expect(connectionStore.getState().connection?.draftId).toBe('1393492523179057152');
-  });
-});

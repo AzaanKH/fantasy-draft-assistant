@@ -125,10 +125,6 @@ describe('whole generated reference files', () => {
     expect(await generateDocs({ root })).toEqual(['docs/reference/lint-rules.md']);
     expect(await readFile(target, 'utf8')).toBe(original);
   });
-
-  it('checks that the committed reference files are current', async () => {
-    expect(await generateDocs({ check: true })).toEqual([]);
-  });
 });
 
 describe('markdown link check', () => {
@@ -270,9 +266,5 @@ describe('markdown link check', () => {
   it('ends an unfinished link label at the end of its heading', async () => {
     const root = await tree({ 'README.md': ['# Heading [unfinished', 'paragraph](gone.md) and [self](#heading-unfinished)'].join('\n') });
     expect(await markdownLinkFailures({ root, files: ['README.md'] })).toEqual([]);
-  });
-
-  it('finds no broken links in the tracked markdown files', async () => {
-    expect(await markdownLinkFailures()).toEqual([]);
   });
 });
