@@ -3,8 +3,8 @@
 `pnpm report:season-review -- --season <year>` grades the Primary League draft
 against season-to-date results. It answers how each pick returned against its
 draft cost, how opponents built and managed their rosters, how reliable the
-pre-draft rankings were, which risk categories paid off, and which policy
-changes are worth testing. It is a retrospective; it never changes the Decision
+pre-draft rankings were, which risk categories paid off, how your waiver bids,
+misses and drops turned out, and which policy changes are worth testing. It is a retrospective; it never changes the Decision
 Policy or the backtest.
 
 ## Inputs
@@ -98,6 +98,14 @@ an output path is replaced rather than overwritten. Raw provider responses land 
   the current shipped rule replayed on the pre-draft board with neutral live
   inputs; the draft-day app also used live market ADP and the league survival
   model, which cannot be replayed exactly.
+- Waivers: a missed pickup or an early drop is scored by lineup gain, the points
+  the player would have added to your best legal lineup in each week they were
+  not on your roster. Raw points would rank every spare quarterback first even
+  though one can start. It assumes a free roster spot and perfect start/sit, so
+  it is a ceiling. Missed players start at their first week on another team;
+  kickers and defenses are left out because they are streamed. Snap share and
+  carries + targets come from the last game before the pickup or the final drop,
+  so a decision is judged on the role visible at the time.
 - Correlations are Spearman rank correlations with approximate 95% intervals.
   Team-level comparisons have n = 10 and are reported as anecdotes.
 

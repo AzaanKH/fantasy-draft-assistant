@@ -2,6 +2,7 @@
 import type { CorrelationRow, DraftedPick, SeasonReview, TeamSummary } from './analysis.js';
 import { OFFENSIVE_POSITIONS } from '@fantasy-draft/shared/league';
 import { AGE_CLIFF, REACH_THRESHOLD_PICKS, type RiskCategory } from './core.js';
+import type { GameRole } from './waivers.js';
 
 const fmt = (value: number | null | undefined, digits = 1): string =>
   value === null || value === undefined || !Number.isFinite(value) ? '–' : value.toFixed(digits);
@@ -134,6 +135,37 @@ function learnings(review: SeasonReview): string[] {
     );
   }
   return out;
+}
+
+const bidLabel = (bid: number | null): string => bid === null ? 'free' : `$${String(bid)}`;
+
+const roleCells = (role: GameRole | null): readonly (string | number)[] => [pct(role?.snapShare), role?.carriesAndTargets ?? '–'];
+
+function waiverSection(review: SeasonReview, label: string): string[] {
+  const { waivers } = review;
+  const me = waivers.teams.find((team) => team.isManager);
+  return [`## 6. Your waivers (${label})`, '',
+    ...(me ? [`**You spent $${String(me.faabSpent)}${waivers.budget === null ? '' : ` of $${String(waivers.budget)}`} FAAB, $${String(me.faabNeverStarted)} of it on players you never started.** Your pickups gave you ${fmt(me.startedPoints)} started points.`, ''] : []),
+    '### What each pickup returned', '',
+    'Before and after are points per game. A last game far above the average before it is a bid on one big week. Snap share and carries + targets are from that last game, the role you could see at the time; quarterbacks and kickers have none.', '',
+    table(['Player', 'Pos', 'Cost', 'First week', 'Started pts', 'Rostered pts', 'Last game before', 'Snap share', 'Carries + targets', 'Avg before that', 'Avg after'], waivers.myPickups.map((row) => [
+      row.name, row.position, bidLabel(row.faabBid), row.firstWeek, fmt(row.startedPoints), fmt(row.rosteredPoints), fmt(row.lastGameBefore), ...roleCells(row.roleBefore), fmt(row.averageBefore), fmt(row.averageAfter),
+    ])), '',
+    '### Who you missed', '',
+    'Lineup gain is what the player would have added to your best possible lineup, week by week, from their first week on another team. It uses hindsight, so read it as a ceiling and as an order, not as points you would have scored. Kickers and defenses are left out. Budget left is before the waiver run that made the pickup. Snap share and carries + targets are from the player\'s last game before that first week.', '',
+    table(['Player', 'Pos', 'Went to', 'First week', 'Winning bid', 'Your bid', 'Your budget left', 'Snap share', 'Carries + targets','Started pts for them', 'Lineup gain for you'], waivers.missed.map((row) => [
+      row.name, row.position, row.manager, row.firstWeek, bidLabel(row.winningBid), row.myBid === null ? 'none' : `$${String(row.myBid)}`,
+      row.myBudgetLeft === null ? '–' : `$${String(row.myBudgetLeft)}`, ...roleCells(row.roleBefore), fmt(row.startedForWinner), fmt(row.lineupGain),
+    ])), '',
+    '### Who you dropped too early', '',
+    'Counts only the weeks after the first drop when the player was not on your roster. Snap share and carries + targets are from the player\'s last game before your final drop.', '',
+    table(['Player', 'Pos', 'Dropped in week', 'Snap share', 'Carries + targets','Priciest later pickup', 'Pts while gone', 'Lineup gain for you'], waivers.dropped.map((row) => [
+      row.name, row.position, row.dropWeeks.join(', '), ...roleCells(row.roleBefore), row.pickedUpBy ? `${row.pickedUpBy.manager} (${bidLabel(row.pickedUpBy.faabBid)})` : '–', fmt(row.pointsWhileGone), fmt(row.lineupGain),
+    ])), '',
+    '### Pickup returns by team', '',
+    table(['Manager', 'FAAB spent', 'Spent on never started', 'Started pts from pickups'], waivers.teams.map((team) => [
+      `${team.manager}${team.isManager ? ' (you)' : ''}`, `$${String(team.faabSpent)}`, `$${String(team.faabNeverStarted)}`, fmt(team.startedPoints),
+    ])), ''];
 }
 
 function clearOfZero(interval: readonly [number, number] | null): string {
@@ -319,6 +351,8 @@ export function renderSeasonReviewMarkdown(review: SeasonReview): string {
     '',
   );
 
-  sections.push(`## 6. Learnings (${label})`, '', ...learnings(review), '');
+  sections.push(...waiverSection(review, label));
+
+  sections.push(`## 7. Learnings (${label})`, '', ...learnings(review), '');
   return sections.join('\n');
 }

@@ -83,6 +83,8 @@ export const decodeSleeperTransactions = Schema.decodeUnknownSync(Schema.Array(S
   type: Schema.String,
   status: Schema.String,
   created: optNum,
+  /** When Sleeper processed it; every claim in one waiver run shares this time, whatever week each is filed under. */
+  status_updated: optNum,
   leg: optNum,
   roster_ids: Schema.optional(Schema.NullOr(Schema.Array(num))),
   adds: Schema.optional(Schema.NullOr(Schema.Record(Schema.String, num))),

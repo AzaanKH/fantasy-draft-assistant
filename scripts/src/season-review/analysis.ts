@@ -42,6 +42,7 @@ import {
   quantile,
   rankWithinGroups,
   replacementLevels,
+  scoreStats,
   spearman,
   sportsbookProjectionGap,
   starterSlotsFromRoster,
@@ -54,6 +55,7 @@ import {
   type StrategyTag,
 } from './core.js';
 import type { SeasonReviewInputs } from './inputs.js';
+import { buildWaiverReview, gameRole, type WaiverReview } from './waivers.js';
 
 /** Picks either side of a slot that define what the room got there. */
 export const EXPECTED_VALUE_WINDOW = 7;
@@ -290,6 +292,7 @@ export interface SeasonReview {
     readonly byRound: readonly { readonly round: number; readonly best: DraftedPick; readonly worst: DraftedPick }[];
     readonly waiverPickups: readonly WaiverPickup[];
   };
+  readonly waivers: WaiverReview;
 }
 
 interface PlayerInfo {
@@ -1192,7 +1195,8 @@ export function buildSeasonReview(inputs: SeasonReviewInputs): SeasonReview {
     const worst = inRound[inRound.length - 1];
     return best && worst ? [{ round: roundNo, best, worst }] : [];
   });
-  const waiverPickups: WaiverPickup[] = pickupStints(inputs.matchups, addsByRosterPlayer, inputs.throughWeek)
+  const stints = pickupStints(inputs.matchups, addsByRosterPlayer, inputs.throughWeek);
+  const waiverPickups: WaiverPickup[] = [...stints]
     .sort((a, b) => b.started - a.started || b.rostered - a.rostered)
     .slice(0, 15)
     .map((entry) => ({
@@ -1205,6 +1209,19 @@ export function buildSeasonReview(inputs: SeasonReviewInputs): SeasonReview {
       rosteredPoints: entry.rostered,
       startedPoints: entry.started,
     }));
+
+  const budget = inputs.league.settings['waiver_budget'];
+  const statsByWeek = new Map(inputs.weeklyStats.map(({ week, stats }) => [week, stats]));
+  const waivers = buildWaiverReview({
+    managerRosterId, throughWeek: inputs.throughWeek, budget: typeof budget === 'number' ? budget : null,
+    matchups: inputs.matchups, transactions: inputs.transactions, stints, slots, rosterIds, managerOf,
+    playerOf: (playerId) => ({ name: info.get(playerId)?.name ?? playerId, position: positionOf(playerId) }),
+    pointsIn: (week, playerId) => {
+      const line = statsByWeek.get(week)?.[playerId];
+      return line && (line['gp'] ?? 0) > 0 ? scoreStats(line, inputs.league.scoring_settings) : null;
+    },
+    roleIn: (week, playerId) => gameRole(positionOf(playerId), statsByWeek.get(week)?.[playerId]),
+  });
 
   const myTeam = teamSummaries.find((team) => team.isManager);
   return {
@@ -1280,5 +1297,6 @@ export function buildSeasonReview(inputs: SeasonReviewInputs): SeasonReview {
       byRound,
       waiverPickups,
     },
+    waivers,
   };
 }
