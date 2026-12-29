@@ -483,6 +483,8 @@ export interface PickupStint {
   readonly faabBid: number | null;
   readonly rostered: number;
   readonly started: number;
+  /** Weeks in the lineup, so a start that scored zero still counts as a start. */
+  readonly starts: number;
 }
 
 /**
@@ -508,7 +510,7 @@ export function pickupStints(
   for (const add of pickups) {
     stints.set(`${add.transactionId}:${add.playerId}`, {
       transactionId: add.transactionId, rosterId: add.rosterId, playerId: add.playerId, firstWeek: add.week, source: add.type,
-      faabBid: add.type === 'waiver' ? add.faabBid : null, rostered: 0, started: 0,
+      faabBid: add.type === 'waiver' ? add.faabBid : null, rostered: 0, started: 0, starts: 0,
     });
   }
   for (const { week, rows } of [...matchups].sort((a, b) => a.week - b.week)) {
@@ -529,6 +531,7 @@ export function pickupStints(
           firstWeek,
           rostered: round2(entry.rostered + points),
           started: starters.includes(playerId) ? round2(entry.started + points) : entry.started,
+          starts: entry.starts + (starters.includes(playerId) ? 1 : 0),
         });
       }
     }

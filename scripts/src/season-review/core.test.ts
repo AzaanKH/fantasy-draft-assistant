@@ -171,8 +171,8 @@ describe('acquisitions', () => {
       { week: 2, rows: [row(10, true)] }, { week: 3, rows: [row(4, false)] }, { week: 5, rows: [row(20, true)] }, { week: 6, rows: [row(7, true)] },
     ], adds, 6);
     expect(stints).toEqual([
-      { transactionId: 'w1', rosterId: 4, playerId: 'p1', firstWeek: 2, source: 'waiver', faabBid: 12, rostered: 14, started: 10 },
-      { transactionId: 'f1', rosterId: 4, playerId: 'p1', firstWeek: 5, source: 'free_agent', faabBid: null, rostered: 27, started: 27 },
+      { transactionId: 'w1', rosterId: 4, playerId: 'p1', firstWeek: 2, source: 'waiver', faabBid: 12, rostered: 14, started: 10, starts: 1 },
+      { transactionId: 'f1', rosterId: 4, playerId: 'p1', firstWeek: 5, source: 'free_agent', faabBid: null, rostered: 27, started: 27, starts: 2 },
     ]);
   });
 
@@ -186,8 +186,8 @@ describe('acquisitions', () => {
     // p2 is added in week 3's transactions but first plays for the roster in week 4.
     const stints = pickupStints([{ week: 4, rows: [{ roster_id: 4, players: ['p2'], starters: ['p2'], players_points: { p2: 8 } }] }], adds, 6);
     expect(stints).toEqual([
-      { transactionId: 'w1', rosterId: 4, playerId: 'p1', firstWeek: 2, source: 'waiver', faabBid: 3, rostered: 0, started: 0 },
-      { transactionId: 'f2', rosterId: 4, playerId: 'p2', firstWeek: 4, source: 'free_agent', faabBid: null, rostered: 8, started: 8 },
+      { transactionId: 'w1', rosterId: 4, playerId: 'p1', firstWeek: 2, source: 'waiver', faabBid: 3, rostered: 0, started: 0, starts: 0 },
+      { transactionId: 'f2', rosterId: 4, playerId: 'p2', firstWeek: 4, source: 'free_agent', faabBid: null, rostered: 8, started: 8, starts: 1 },
     ]);
   });
 });
