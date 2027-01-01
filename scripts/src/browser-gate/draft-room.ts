@@ -261,6 +261,18 @@ async function assertPhonePanelStops(page: Page, label: string): Promise<void> {
   await queue.click();
   await settled('split');
   assert(await queue.getAttribute('aria-pressed') === 'true', `${label}: Queue did not open from the lowered panel`);
+  // A finger, not a mouse: the browser cancels the pointer if any part of the bar leaves it the touch to scroll with.
+  const touch = await page.context().newCDPSession(page);
+  const at = await queue.boundingBox();
+  assert(at !== null, `${label}: the draft panel has no tabs to touch`);
+  const startY = at.y + at.height / 2;
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y: startY }] });
+  for (let step = 1; step <= 8; step += 1) {
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: startY + (box.y + box.height - 10 - startY) * step / 8 }] });
+  }
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await settled('board');
+  await touch.detach();
 }
 
 /**

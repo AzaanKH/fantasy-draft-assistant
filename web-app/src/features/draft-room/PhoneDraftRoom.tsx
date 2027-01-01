@@ -37,6 +37,7 @@ export function PhoneDraftRoom({ onOpenAssistant, roundWindowSize }: {
   // Once every pick is made the Assistant is the review, so queued names have no analysis to open.
   const draftOver = useDraftView((view) => view.currentPick > totalPicks);
   const roomRef = React.useRef<HTMLDivElement>(null);
+  const stopBeforeSearch = React.useRef<PanelStop>('split');
   const splitRef = React.useRef<HTMLDivElement>(null);
   const barRef = React.useRef<HTMLDivElement>(null);
   const settle = React.useRef(0);
@@ -66,8 +67,12 @@ export function PhoneDraftRoom({ onOpenAssistant, roundWindowSize }: {
     setTab(next);
     if (stop === 'board') setStop('split');
   };
-  const closeSearch = (): void => { setQuery(''); setSearchOpen(false); };
+  const closeSearch = (): void => {
+    flushSync(() => { setQuery(''); setSearchOpen(false); if (stop === 'list') setStop(stopBeforeSearch.current); });
+    roomRef.current?.querySelector<HTMLElement>('.draft-position-filters button')?.focus({ preventScroll: true });
+  };
   const openSearch = (): void => {
+    stopBeforeSearch.current = stop;
     // iOS only raises the keyboard for a focus inside the tap itself, so the field must exist before this returns.
     flushSync(() => { setPosition('ALL'); setSearchOpen(true); setStop('list'); });
     roomRef.current?.querySelector<HTMLInputElement>('.draft-search-input')?.focus({ preventScroll: true });
@@ -130,7 +135,13 @@ export function PhoneDraftRoom({ onOpenAssistant, roundWindowSize }: {
             event.preventDefault();
           }}>
           <button type="button" className="phone-panel-grip" aria-label={stop === 'list' ? 'Show the board' : stop === 'split' ? 'Hide the board' : 'Show the list'}
-            onClick={() => { setStop(stop === 'split' ? 'list' : 'split'); }} />
+            onClick={() => { setStop(stop === 'split' ? 'list' : 'split'); }}
+            onKeyDown={(event) => {
+              const next = event.key === 'ArrowUp' ? stop === 'board' ? 'split' : 'list' : event.key === 'ArrowDown' ? stop === 'list' ? 'split' : 'board' : null;
+              if (next === null) return;
+              event.preventDefault();
+              if (next !== stop) setStop(next);
+            }} />
           <div className="phone-panel-tabs" role="group" aria-label="Show">
             {PHONE_DRAFT_TABS.map((id) => (
               <button key={id} type="button" aria-pressed={tab === id} onClick={() => { openTab(id); }}>

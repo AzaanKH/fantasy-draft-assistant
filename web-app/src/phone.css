@@ -66,27 +66,30 @@
 /* Draft room: the board fills the window between the two bars, and the panel lies over its lower part. */
 .draft-workspace[data-phone] { height: calc(100dvh - var(--draft-header-height, 56px) - var(--phone-tabs-height)); gap: 8px; padding: 0; overflow: hidden; }
 /* The split shows the filters and four players; the board takes the rest, and never less than its header and a round. */
-.phone-room { --panel-bar: max(64px, 1.5rem + 36px); --filter-size: clamp(44px, 2.75rem, 64px); --panel-filters: calc(var(--filter-size) + 12px); --pool-row: max(var(--pool-row-height), 3.25rem);
+.phone-room { --panel-bar: max(68px, 1.5rem + 44px); --filter-size: clamp(44px, 2.75rem, 64px); --panel-filters: calc(var(--filter-size) + 12px); --pool-row: max(var(--pool-row-height), 3.25rem);
   --panel-split: max(min(50%, var(--board-header-height) + var(--board-round-height) + 32px), 100% - var(--panel-bar) - var(--panel-filters) - 4 * var(--pool-row) - 2px); --panel-top: var(--panel-split); position: relative; flex: 1 1 0; min-height: 0; overflow: clip; }
 .phone-room[data-panel=list] { --panel-top: 0px; }
 .phone-room[data-panel=board] { --panel-top: calc(100% - var(--panel-bar)); }
 .phone-split-probe { position: absolute; height: var(--panel-split); visibility: hidden; }
 /* The board runs on under the panel's round corners. */
-.phone-room-board { position: relative; display: flex; flex-direction: column; height: calc(var(--panel-top) + 24px); }
+.phone-room-board { position: relative; isolation: isolate; display: flex; flex-direction: column; height: calc(var(--panel-top) + 24px); }
 /* A covered board keeps its split height, and a moving panel uncovers a board that is already laid out. */
 .phone-room[data-panel=list] .phone-room-board { height: calc(var(--panel-split) + 24px); }
 .phone-room[data-moving] .phone-room-board { height: calc(100% - var(--panel-bar) + 24px); }
 .phone-room-board > .draft-board { flex: 1 1 0; min-height: 0; border: 0; border-radius: 0; }
 .draft-dock.phone-panel { position: absolute; z-index: 30; inset: 0; height: 100%; min-height: 0; border: 0; border-radius: 24px 24px 0 0; background: linear-gradient(var(--color-surface-raised), var(--color-background) 60%); transform: translateY(var(--panel-top)); transition: transform var(--motion-duration-layout) var(--motion-ease-drawer); }
 .phone-room[data-dragging] .phone-panel { transition: none; }
-.phone-panel-bar { height: var(--panel-bar); padding-top: 16px; touch-action: none; }
+.phone-panel-bar { container: phone-panel-bar / inline-size; height: var(--panel-bar); padding-top: 24px; }
+/* Every part of the bar drags, so the browser must not take the touch for a scroll. */
+.phone-panel-bar, .phone-panel-bar * { touch-action: none; }
 .phone-panel-grip { position: absolute; z-index: 1; top: 0; left: calc(50% - 48px); width: 96px; height: 24px; }
 .phone-panel-grip::before { content: ""; position: absolute; top: 8px; left: 30px; width: 36px; height: 4px; border-radius: 2px; background: var(--color-border); }
-.phone-panel-tabs { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(max-content, 1fr); overflow-x: auto; scrollbar-width: none; }
+.phone-panel-tabs { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(max-content, 1fr); overflow: hidden; }
 .phone-panel-tabs button { min-height: 44px; padding-inline: 8px; color: var(--color-muted-foreground); font-size: var(--text-sm); font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; }
 .phone-panel-tabs button[aria-pressed=true] { color: var(--color-foreground); }
 .phone-panel-tabs span { position: relative; display: inline-block; padding-block: 6px; }
 .phone-panel-tabs button[aria-pressed=true] span::after { content: ""; position: absolute; inset: auto 4px 0; height: 2px; border-radius: 1px; background: currentColor; }
+@container phone-panel-bar (max-width: 14rem) { .phone-panel-tabs button { padding-inline: 2px; letter-spacing: 0; text-transform: none; } }
 .phone-panel-bar button:focus-visible { outline: 2px solid var(--color-ring); outline-offset: -3px; }
 .phone-panel-body { display: flex; flex-direction: column; height: calc(100% - var(--panel-bar) - var(--panel-top)); }
 .phone-room[data-panel=board] .phone-panel-body { height: 0; overflow: hidden; }
@@ -133,6 +136,8 @@
 [data-phone] .draft-pool-table .draft-pool-columns { grid-template-columns: var(--phone-draft,) 20px minmax(0, 1fr) 32px 32px 30px 42px; column-gap: 6px; padding-inline: 12px; }
 [data-phone] .has-draft-action { --phone-draft: 58px; }
 [data-phone] .draft-pool-columns > [data-col=value], [data-phone] [data-over] .draft-pool-columns > :is([data-col=queue], [data-col=availability]) { display: none; }
+/* A finished draft has nothing to queue or wait for: only the numbers that are left take a column. */
+[data-phone] .draft-pool-table[data-over] .draft-pool-columns { grid-template-columns: 20px minmax(0, 1fr); grid-auto-columns: 34px; grid-auto-flow: column; }
 [data-phone] .draft-pool-columns > [data-col=adp] { display: block; }
 [data-phone] .draft-pool-columns > [data-col=queue] { order: 1; }
 [data-phone] .draft-pool-columns > :is([data-col=adp], [data-col=proj], [data-col=availability]) { order: 2; padding: 0; text-align: left; }
@@ -210,7 +215,7 @@
 
 /* Tiers: one column of full-height touch rows. */
 [data-phone] .rec-tiers { padding: 12px; }
-[data-phone] .rec-tiers { position: relative; }
+[data-phone] .rec-tiers { position: relative; container: rec-tiers / inline-size; }
 [data-phone] .rec-tiers > .rec-section-heading { min-height: 32px; margin-bottom: 4px; }
 [data-phone] .rec-tiers .rec-checkbox { position: absolute; top: 6px; right: 12px; min-height: 44px; }
 [data-phone] .rec-tier-cliff { padding: 8px 12px; margin-bottom: 8px; }
@@ -240,10 +245,24 @@
   [data-phone] .call-why { font-size: var(--text-sm); }
 }
 
+/* The smallest phones: a turn banner of two lines, whole names and three whole tabs. */
+@media (max-width: 339px) {
+  .phone-header .draft-turn-banner { padding-inline: 12px 8px; }
+  .phone-header .draft-turn-banner-icon { display: none; }
+  .phone-header .draft-turn-banner[data-state=on-clock] strong { font-size: var(--text-lg); }
+  .phone-header .draft-turn-banner[data-state=on-clock] .draft-turn-banner-text span { font-size: var(--text-2xs); }
+  .assistant-workspace[data-phone] .rec-view-tabs button { letter-spacing: 0; }
+  [data-phone] .draft-pool-table .draft-pool-columns { grid-template-columns: var(--phone-draft,) minmax(0, 1fr) 32px 30px 42px; }
+  [data-phone] .draft-pool-table[data-over] .draft-pool-columns { grid-template-columns: minmax(0, 1fr); }
+  [data-phone] .draft-pool-columns > .draft-pool-rank, [data-phone] .draft-pool-heading { display: none; }
+}
+@container rec-tiers (max-width: 14rem) { [data-phone] .rec-tiers .rec-checkbox { position: static; } }
+
 /* Enlarged text: the same rows with fewer columns, and labels that no longer fit give way to their icons. */
 @container draft-pool (max-width: 19rem) {
   [data-phone] .draft-pool-table .draft-pool-columns { grid-template-columns: var(--phone-draft,) minmax(0, 1fr) 44px; }
   [data-phone] .draft-pool-columns > :is(.draft-pool-rank, [data-col=adp], [data-col=proj], [data-col=availability]), [data-phone] .draft-pool-heading { display: none; }
+  [data-phone] .draft-pool-table[data-over] .draft-pool-columns { grid-template-columns: minmax(0, 1fr); }
   [data-phone] .draft-pool-action [data-slot=button] { width: 72px; height: 44px; font-size: .625rem; }
   [data-phone] [data-col=queue] [data-slot=button] { width: 44px; }
   [data-phone] .has-draft-action { --phone-draft: 72px; }
