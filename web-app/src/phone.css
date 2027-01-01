@@ -2,6 +2,7 @@
    scoped to [data-phone] or to phone-only elements, so wider windows never match. */
 :root { --phone-tabs-height: 0px; }
 @media (max-width: 639px) {
+  .dialog-content, .dialog-content .border-t { border-color: var(--color-border); }
   :root { --phone-tabs-height: calc(max(56px, 2.5rem + 16px) + env(safe-area-inset-bottom, 0px)); --pool-row-height: 60px; --pool-heading-height: 30px; }
   html { -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; overscroll-behavior: none; }
   button, a, summary, [role=tab] { touch-action: manipulation; -webkit-user-select: none; user-select: none; }
