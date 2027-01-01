@@ -4,6 +4,7 @@ import type { PositionNeed, Recommendation } from '@fantasy-draft/shared/draft';
 import type { DraftProvider } from '@fantasy-draft/shared/sync';
 import { ChevronDown, ChevronUp, X } from 'lucide-react';
 import * as React from 'react';
+import { useIsPhone } from '@/hooks/useIsPhone';
 import { type AssistantDraftMode, type OpenSlot, type PickTile, countTeamsNeeding, teamsBefore } from './assistant-context';
 import { survivalPercent } from '@fantasy-draft/shared/draft';
 
@@ -100,6 +101,9 @@ function spokenSlots(slots: readonly OpenSlot[]): string {
   return slots.length === 0 ? 'starters set' : `needs ${slots.map((slot) => `${slot.group}${slot.count > 1 ? ` \u00d7${String(slot.count)}` : ''}`).join(', ')}`;
 }
 
+/** Picks a phone lists before "more"; the sentence above them already sums up the rest. */
+const PHONE_UPCOMING = 5;
+
 /**
  * Every pick before the manager's next turn, in pick order, with each team's open starter slots, then their own. The
  * order is projected from the draft format: traded picks are not known until they are made.
@@ -112,7 +116,10 @@ export function UpcomingPicks({
   readonly viewedPosition: Position | null;
 }): React.ReactElement | null {
   const { tiles, mine } = rail;
+  const isPhone = useIsPhone();
+  const [showAll, setShowAll] = React.useState(false);
   if (tiles.length === 0 || mine === null) return null;
+  const listed = isPhone && !showAll && tiles.length > PHONE_UPCOMING + 1 ? tiles.slice(0, PHONE_UPCOMING) : tiles;
   const teams = teamsBefore(tiles).size;
   const needing = viewedPosition ? countTeamsNeeding(tiles, viewedPosition) : 0;
 
@@ -130,13 +137,18 @@ export function UpcomingPicks({
         </p>
       ) : null}
       <ol className="rec-upcoming">
-        {tiles.map((tile) => (
+        {listed.map((tile) => (
           <li key={tile.pick}>
             <span className="rec-pick" data-clock={tile.onClock ? '' : undefined}>{tile.label}</span>
             <span className="rec-upcoming-team" title={tile.teamName}>{tile.teamName}</span>
             <NeedTags slots={tile.openSlots} />
           </li>
         ))}
+        {listed.length < tiles.length ? (
+          <li className="rec-upcoming-rest">
+            <button type="button" className="rec-text-button" onClick={() => { setShowAll(true); }}>{String(tiles.length - listed.length)} more picks</button>
+          </li>
+        ) : null}
         <li>
           <span className="rec-pick" data-mine="">{mine.label}</span>
           <span className="rec-upcoming-team">You</span>

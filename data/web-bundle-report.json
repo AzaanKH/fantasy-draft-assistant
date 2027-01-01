@@ -1,18 +1,25 @@
 {
-  "generatedAt": "2026-12-26T05:16:47.038Z",
+  "generatedAt": "2027-01-01T22:49:38.124Z",
   "budgets": {
     "jsGzipBytes": 450560,
-    "cssGzipBytes": 33792,
+    "cssGzipBytes": 36864,
     "staticOutputBytes": 9437184
   },
   "totals": {
-    "jsGzipBytes": 366456,
-    "cssGzipBytes": 32303,
-    "staticOutputBytes": 4880846
+    "jsGzipBytes": 371261,
+    "cssGzipBytes": 36444,
+    "staticOutputBytes": 4958709
   },
   "prohibitedPaths": [],
   "passed": true,
   "assets": [
+    {
+      "file": "App-B_GVG9Nm.js",
+      "type": "js",
+      "rawBytes": 379247,
+      "gzipBytes": 115319,
+      "brotliBytes": 95532
+    },
     {
       "file": "App-YRcHhiS6.css",
       "type": "css",
@@ -21,18 +28,11 @@
       "brotliBytes": 7075
     },
     {
-      "file": "App-w2nVDOQn.js",
+      "file": "AssistantPage-Dw-iBKYL.js",
       "type": "js",
-      "rawBytes": 368037,
-      "gzipBytes": 112215,
-      "brotliBytes": 92924
-    },
-    {
-      "file": "AssistantPage-8Z4ujwoH.js",
-      "type": "js",
-      "rawBytes": 88478,
-      "gzipBytes": 26758,
-      "brotliBytes": 23654
+      "rawBytes": 92553,
+      "gzipBytes": 28059,
+      "brotliBytes": 24763
     },
     {
       "file": "AssistantPage-spK2XIYe.css",
@@ -42,67 +42,67 @@
       "brotliBytes": 2904
     },
     {
-      "file": "DraftGlossary-ChVB_lLm.js",
+      "file": "DraftGlossary-C5doRlzU.js",
       "type": "js",
       "rawBytes": 3089,
-      "gzipBytes": 1339,
-      "brotliBytes": 1062
+      "gzipBytes": 1340,
+      "brotliBytes": 1067
     },
     {
-      "file": "LeagueSetupDialog-BgubmkwA.js",
+      "file": "LeagueSetupDialog-DolqQOQ2.js",
       "type": "js",
-      "rawBytes": 6078,
+      "rawBytes": 6079,
       "gzipBytes": 2248,
-      "brotliBytes": 1968
+      "brotliBytes": 1975
     },
     {
-      "file": "RosterSettings-CVRg5U1v.js",
+      "file": "RosterSettings-CIKlWINb.js",
       "type": "js",
-      "rawBytes": 3020,
-      "gzipBytes": 1090,
-      "brotliBytes": 946
+      "rawBytes": 3025,
+      "gzipBytes": 1094,
+      "brotliBytes": 951
     },
     {
-      "file": "SidePanelPage-BSxZZx8q.js",
+      "file": "SidePanelPage-DJcLV1xY.js",
       "type": "js",
-      "rawBytes": 23804,
-      "gzipBytes": 7373,
-      "brotliBytes": 6623
+      "rawBytes": 23803,
+      "gzipBytes": 7380,
+      "brotliBytes": 6624
     },
     {
-      "file": "activation-entry-AuFdlrzG.js",
+      "file": "activation-entry-8M09kjVz.js",
       "type": "js",
-      "rawBytes": 60537,
-      "gzipBytes": 17037,
-      "brotliBytes": 15304
+      "rawBytes": 60550,
+      "gzipBytes": 17057,
+      "brotliBytes": 15306
     },
     {
-      "file": "assistant-position-rankings-C33dKfrA.js",
+      "file": "assistant-position-rankings-j-PDsnDl.js",
       "type": "js",
-      "rawBytes": 20846,
-      "gzipBytes": 6933,
-      "brotliBytes": 6180
+      "rawBytes": 21156,
+      "gzipBytes": 6998,
+      "brotliBytes": 6228
     },
     {
-      "file": "connection-hints-CLNyvv7C.js",
+      "file": "connection-hints-BfmqyJhK.js",
       "type": "js",
       "rawBytes": 18977,
-      "gzipBytes": 6912,
-      "brotliBytes": 6318
+      "gzipBytes": 6909,
+      "brotliBytes": 6303
     },
     {
-      "file": "index-Q2HkCXVT.css",
-      "type": "css",
-      "rawBytes": 118486,
-      "gzipBytes": 20969,
-      "brotliBytes": 17739
-    },
-    {
-      "file": "index-pNlIfz45.js",
+      "file": "index-B4ZvU3o3.js",
       "type": "js",
-      "rawBytes": 574272,
-      "gzipBytes": 179904,
-      "brotliBytes": 155228
+      "rawBytes": 575051,
+      "gzipBytes": 180210,
+      "brotliBytes": 155462
+    },
+    {
+      "file": "index-OtJ6UtPG.css",
+      "type": "css",
+      "rawBytes": 141985,
+      "gzipBytes": 25110,
+      "brotliBytes": 21179
     },
     {
       "file": "indexed-db-D_epR34-.js",
@@ -128,28 +128,28 @@
   ],
   "largestStaticFiles": [
     {
-      "path": "assets/index-pNlIfz45.js.map",
-      "bytes": 897260
+      "path": "assets/index-B4ZvU3o3.js.map",
+      "bytes": 898220
     },
     {
       "path": "data/predictions.json",
       "bytes": 644083
     },
     {
-      "path": "assets/index-pNlIfz45.js",
-      "bytes": 574272
+      "path": "assets/index-B4ZvU3o3.js",
+      "bytes": 575051
     },
     {
-      "path": "assets/App-w2nVDOQn.js.map",
-      "bytes": 471676
+      "path": "assets/App-B_GVG9Nm.js.map",
+      "bytes": 485439
     },
     {
       "path": "data/fantasypros-snapshot.json",
       "bytes": 409620
     },
     {
-      "path": "assets/App-w2nVDOQn.js",
-      "bytes": 368037
+      "path": "assets/App-B_GVG9Nm.js",
+      "bytes": 379247
     },
     {
       "path": "data/player-identity.json",
@@ -160,28 +160,28 @@
       "bytes": 242245
     },
     {
-      "path": "assets/AssistantPage-8Z4ujwoH.js.map",
-      "bytes": 121829
+      "path": "assets/index-OtJ6UtPG.css",
+      "bytes": 141985
     },
     {
-      "path": "assets/index-Q2HkCXVT.css",
-      "bytes": 118486
+      "path": "assets/AssistantPage-Dw-iBKYL.js.map",
+      "bytes": 128161
     },
     {
-      "path": "assets/AssistantPage-8Z4ujwoH.js",
-      "bytes": 88478
+      "path": "assets/AssistantPage-Dw-iBKYL.js",
+      "bytes": 92553
     },
     {
-      "path": "assets/activation-entry-AuFdlrzG.js.map",
-      "bytes": 78296
-    },
-    {
-      "path": "assets/activation-entry-AuFdlrzG.js",
-      "bytes": 60537
+      "path": "assets/activation-entry-8M09kjVz.js.map",
+      "bytes": 78393
     },
     {
       "path": "data/contracts.json",
-      "bytes": 54104
+      "bytes": 70387
+    },
+    {
+      "path": "assets/activation-entry-8M09kjVz.js",
+      "bytes": 60550
     },
     {
       "path": "assets/App-YRcHhiS6.css",

@@ -50,29 +50,34 @@ const ICONS = { 'on-clock': Clock, keeper: Lock, 'my-picks-done': CircleCheck, c
  * The loudest element on screen when it is your pick: the board's on-clock fill, the pick label,
  * and the board's turn-start ring. Waiting stays visible but calm. `compact` fits the side panel's status row.
  */
-export function DraftTurnBanner({ variant = 'header', showPick = true, className }: {
+export function DraftTurnBanner({ variant = 'header', showPick = true, className, paused = false }: {
   readonly variant?: 'header' | 'compact';
   /** False where the current pick is already on screen beside the banner (the Assistant, under the app header). */
   readonly showPick?: boolean;
   readonly className?: string;
+  /** The mock is paused and no Resume label says so nearby (a phone's icon-only controls). */
+  readonly paused?: boolean;
 }): React.ReactElement | null {
   const status = useTurnStatus();
-  return status ? <TurnBanner status={status} variant={variant} showPick={showPick} className={className} /> : null;
+  return status ? <TurnBanner status={status} paused={paused} variant={variant} showPick={showPick} className={className} /> : null;
 }
 
-function TurnBanner({ status, variant, showPick, className }: {
+function TurnBanner({ status, variant, showPick, className, paused }: {
   readonly status: TurnStatus;
   readonly variant: 'header' | 'compact';
   readonly showPick: boolean;
   readonly className?: string;
+  readonly paused: boolean;
 }): React.ReactElement {
   const ref = React.useRef<HTMLDivElement>(null);
   useTurnStartPulse(ref, status.kind === 'on-clock' ? status.overallPick : null);
   const announcement = useTurnAnnouncement(status);
   const described = describeTurnStatus(status);
-  const headline = described.headline;
+  // A turn needs acting on, paused or not; only waiting is explained by the pause.
+  const waitsOnPause = paused && status.kind === 'waiting';
+  const headline = waitsOnPause ? 'Paused' : described.headline;
   // On the clock the detail is only the pick; a keeper's detail (who fills the slot) always stays.
-  const detail = showPick || status.kind !== 'on-clock' ? described.detail : null;
+  const detail = waitsOnPause ? described.headline : showPick || status.kind !== 'on-clock' ? described.detail : null;
   const Icon = ICONS[status.kind];
   return (
     <div ref={ref} data-state={status.kind} data-variant={variant} className={cn('draft-turn-banner', className)}>

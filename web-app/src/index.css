@@ -4,6 +4,7 @@
 @import "./draft-design.css";
 @import "./components/football.css";
 @import "./features/draft-room/draft-board.css";
+@import "./phone.css";
 
 .metric-help-trigger {
   font: inherit;

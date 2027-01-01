@@ -1,12 +1,15 @@
 import { DECISION_LENS_LABELS, type DecisionLens, type DraftDecisionOutput, type DraftDecisionView, type PositionNeed, type SeasonRange } from '@fantasy-draft/shared/draft';
 import type { Player, Position, RosterRequirements } from '@fantasy-draft/shared/league';
 import type { DraftProvider } from '@fantasy-draft/shared/sync';
-import { ArrowLeftRight, GitCompareArrows } from 'lucide-react';
+import { ArrowLeftRight, ChevronDown, GitCompareArrows } from 'lucide-react';
 import * as React from 'react';
 import { FADE_KEYFRAMES, MOTION_MS, useChangeAnimation, usePrefersReducedMotion } from '@/components/motion';
 import { PlayerHeadshot } from '@/components/PlayerHeadshot';
 import { RangeBar } from '@/components/RangeBar';
 import { Button } from '@/components/ui/button';
+import { useTurnStatus } from '@/features/draft-room/DraftTurnBanner';
+import { useIsPhone } from '@/hooks/useIsPhone';
+import { useViewFlag } from '@/lib/use-view-param';
 import { SUGGESTION_COUNT } from '@/features/draft-room/SuggestionActionsContext';
 import { getRecommendationVerdict } from '@/features/draft-room/suggestion-reasons';
 import { getNextPickAvailability, type NextPickAvailability } from '@/lib/next-pick-availability';
@@ -47,6 +50,8 @@ export function DecisionHero({
   previewName,
   comparing = false,
   onCompare,
+  onAnalyse,
+  queue,
 }: {
   /** The selected lens's order. */
   readonly view: DraftDecisionView;
@@ -76,6 +81,10 @@ export function DecisionHero({
   readonly comparing?: boolean;
   /** Opens or closes Compare top 4 when every lens agrees; `origin` gets focus back when it closes. */
   readonly onCompare: (origin: HTMLElement) => void;
+  /** Opens the call's own analysis; only a phone, where no analysis sits beside it, offers this. */
+  readonly onAnalyse?: (playerId: string) => void;
+  /** The queue, for a phone's hero while the manager waits for a turn. */
+  readonly queue?: { readonly playerIds: ReadonlySet<string>; readonly onToggle: (playerId: string) => void };
 }): React.ReactElement {
   const hero = view.preferred;
   const heroId = hero?.playerId;
@@ -119,6 +128,8 @@ export function DecisionHero({
             previewName={previewName}
             comparing={comparing}
             onCompare={onCompare}
+            onAnalyse={onAnalyse}
+            queue={queue}
           />
         </div>
       ) : <h1 className="sr-only">Assistant</h1>}
@@ -126,7 +137,7 @@ export function DecisionHero({
   );
 }
 
-function HeroCall({ view, output, lens, onLensChange, byPosition, availabilityById, player, range, experts, scale, need, roster, draft, cardCount, pickTiles, previewName, comparing, onCompare }: {
+function HeroCall({ view, output, lens, onLensChange, byPosition, availabilityById, player, range, experts, scale, need, roster, draft, cardCount, pickTiles, previewName, comparing, onCompare, onAnalyse, queue }: {
   readonly view: DraftDecisionView;
   readonly output: HeroOutput;
   readonly lens: DecisionLens;
@@ -145,7 +156,12 @@ function HeroCall({ view, output, lens, onLensChange, byPosition, availabilityBy
   readonly previewName: string | undefined;
   readonly comparing: boolean;
   readonly onCompare: (origin: HTMLElement) => void;
+  readonly onAnalyse: ((playerId: string) => void) | undefined;
+  readonly queue: { readonly playerIds: ReadonlySet<string>; readonly onToggle: (playerId: string) => void } | undefined;
 }): React.ReactElement | null {
+  const isPhone = useIsPhone();
+  const onClock = useTurnStatus()?.kind === 'on-clock';
+  const [whyOpen, setWhyOpen] = useViewFlag('why');
   // Roster needs' own test, so the call never claims value the lineup preview shows on the bench.
   const starts = React.useMemo(
     () => player ? startsInLineup(previewCandidate(roster.players, player, roster.requirements)) : undefined,
@@ -182,6 +198,37 @@ function HeroCall({ view, output, lens, onLensChange, byPosition, availabilityBy
   ];
   const short = shortPlayerName(hero.playerName, hero.position, onScreen);
 
+  const statRow = stats.length > 0 ? (
+    <div className="call-stats">
+      {stats.map((stat) => (
+        <div key={stat.key} className="call-stat" title={stat.title} data-urgent={stat.urgent || undefined}>
+          <strong>{stat.value}</strong>
+          <span>{stat.label}</span>
+        </div>
+      ))}
+    </div>
+  ) : null;
+  const skipRow = skip && skipAt ? (
+    <div className="call-skip">
+      <span className="call-skip-label">{getSkipRowLabel(skipAt)}</span>
+      <ul>
+        {skip.players.map((item) => {
+          const percent = Math.round(item.probability * 100);
+          return (
+            <li key={item.playerId} title={`${String(percent)}% chance ${item.playerName} is still there at ${skipAt}`}>
+              <span className="call-skip-name">{item.playerName}</span>
+              {/* A full 0-100 track with a tick at 50%, so 77% and 90% read differently. */}
+              <span className="call-skip-bar" aria-hidden="true"><i style={{ width: `${String(percent)}%` }} /></span>
+              <strong>{percent}%</strong>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  ) : null;
+  const whyNowLine = whyNow ? <p className="call-now" title={WHY_NOW_CAVEAT}><b>Why now:</b> {whyNow}</p> : null;
+  const rangeRow = <SeasonRangeRow range={range} scale={scale} experts={expertRankText(experts)} />;
+
   return (
     <>
       {/* Key 1 acts on the call (data-suggestion-call); the list below holds 2-4. */}
@@ -190,13 +237,15 @@ function HeroCall({ view, output, lens, onLensChange, byPosition, availabilityBy
           <PlayerHeadshot playerId={hero.playerId} name={hero.playerName} position={hero.position} team={player?.team} className="call-headshot-image helmet" />
         </span>
         <div className="call-copy">
-          <h1 className="call-name" title={`Draft ${hero.playerName}`}><span className="call-verb">Draft</span> {hero.playerName}</h1>
+          <h1 className="call-name" title={`Draft ${hero.playerName}`}>{/* While a phone's button says Queue, a headline saying Draft would contradict it. */}
+            {isPhone && draft.mode === 'mock' && !onClock ? null : <><span className="call-verb">Draft</span> </>}{hero.playerName}</h1>
           <p className="call-why" title={reason}><span className="position-text" data-position={hero.position}>{hero.position}</span>{player?.team ? <span className="ml-1"> {player.team}</span> : null}<span className="ml-2"> {reason}</span></p>
         </div>
         <div className="call-actions">
           <ViewedPlayerAction player={player} playerName={hero.playerName} mode={draft.mode} provider={draft.provider}
-            nextPickLabel={draft.nextPickLabel} draftLabel={`Draft ${short}`} quiet={comparing} keepsFocus />
-          {other ? (
+            nextPickLabel={draft.nextPickLabel} draftLabel={`Draft ${short}`} quiet={comparing} keepsFocus
+            {...(isPhone && queue ? { queueLabel: `Queue ${short}`, isQueued: queue.playerIds.has(hero.playerId), onQueue: queue.onToggle } : {})} />
+          {other && !isPhone ? (
             <Button variant="outline" className="call-secondary" title={`Switch to ${DECISION_LENS_LABELS[other.lens]}`}
               onClick={() => { onLensChange(other.lens); }}>
               <ArrowLeftRight className="size-4" aria-hidden="true" />
@@ -205,46 +254,31 @@ function HeroCall({ view, output, lens, onLensChange, byPosition, availabilityBy
           ) : (
             <Button variant="outline" className="call-secondary" aria-expanded={comparing} aria-controls={comparing ? 'cmp' : undefined}
               onClick={(event) => { onCompare(event.currentTarget); }}>
-              <GitCompareArrows className="size-4" aria-hidden="true" /> Compare top {String(Math.min(view.recommendations.length, 4))}
+              <GitCompareArrows className="size-4" aria-hidden="true" /> Compare{isPhone ? '' : ` top ${String(Math.min(view.recommendations.length, 4))}`}
             </Button>
           )}
         </div>
       </div>
-      {whyNow ? <p className="call-now" title={WHY_NOW_CAVEAT}><b>Why now:</b> {whyNow}</p> : null}
-      {/* Under the call, after its "Why now" line: the season range and the experts' ranks. */}
-      <SeasonRangeRow range={range} scale={scale} experts={expertRankText(experts)} />
-      {stats.length > 0 || skip ? (
-        <div className="call-foot">
-          {stats.length > 0 ? (
-            <div className="call-stats">
-              {stats.map((stat) => (
-                <div key={stat.key} className="call-stat" title={stat.title} data-urgent={stat.urgent || undefined}>
-                  <strong>{stat.value}</strong>
-                  <span>{stat.label}</span>
-                </div>
-              ))}
-            </div>
-          ) : null}
-          {skip && skipAt ? (
-            <div className="call-skip">
-              <span className="call-skip-label">{getSkipRowLabel(skipAt)}</span>
-              <ul>
-                {skip.players.map((item) => {
-                  const percent = Math.round(item.probability * 100);
-                  return (
-                    <li key={item.playerId} title={`${String(percent)}% chance ${item.playerName} is still there at ${skipAt}`}>
-                      <span className="call-skip-name">{item.playerName}</span>
-                      {/* A full 0-100 track with a tick at 50%, so 77% and 90% read differently. */}
-                      <span className="call-skip-bar" aria-hidden="true"><i style={{ width: `${String(percent)}%` }} /></span>
-                      <strong>{percent}%</strong>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          ) : null}
-        </div>
-      ) : null}
+      {isPhone ? (
+        // The answer, then three numbers. The supporting detail is one tap away and stays open from pick to pick.
+        <>
+          {statRow}
+          <details className="call-more" open={whyOpen} onToggle={(event) => { setWhyOpen(event.currentTarget.open); }}>
+            <summary>Why {short}? <ChevronDown className="size-4" aria-hidden="true" /></summary>
+            {whyNowLine}
+            {rangeRow}
+            {skipRow}
+            {onAnalyse ? <Button variant="outline" className="call-analyse" onClick={() => { onAnalyse(hero.playerId); }}>Full analysis</Button> : null}
+          </details>
+        </>
+      ) : (
+        <>
+          {whyNowLine}
+          {/* Under the call, after its "Why now" line: the season range and the experts' ranks. */}
+          {rangeRow}
+          {stats.length > 0 || skip ? <div className="call-foot">{statRow}{skipRow}</div> : null}
+        </>
+      )}
     </>
   );
 }

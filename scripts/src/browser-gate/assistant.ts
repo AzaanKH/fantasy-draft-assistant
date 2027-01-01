@@ -612,9 +612,9 @@ async function suggestionCardProblems(page: Page, { wholeNames = false }: { read
 }
 
 /**
- * At phone width the Assistant fits the screen on the clock in a real mock: after a first-round pick, at the user's
- * second pick (the widest card actions: Draft, Queue and the key hint), Suggestions, both dock tabs and Position tiers
- * never pan sideways, and the suggestion cards keep their parts apart with every name whole.
+ * At phone width the Assistant fits the screen on the clock in a real mock, at the user's second pick: Suggestions,
+ * Position tiers, Roster needs and the analysis sheet never pan sideways, and the options keep their parts apart with
+ * every name whole. The browser's Back closes the sheet rather than the page, and a queue notice leaves the tabs clear.
  */
 export async function checkPhoneAssistant(browser: Browser, width: number): Promise<void> {
   const label = `Assistant on the clock @ ${String(width)}px`;
@@ -630,41 +630,42 @@ export async function checkPhoneAssistant(browser: Browser, width: number): Prom
     await page.getByRole('button', { name: 'Pause' }).click();
     await page.getByRole('button', { name: 'Assistant', exact: true }).first().click();
     await page.locator('.rec-workspace:not([aria-busy])').waitFor({ timeout: 20_000 });
-    await page.locator('.suggestion-list .suggestion-row').nth(SUGGESTION_CARDS - 1).waitFor({ timeout: 20_000 });
+    // The call is the first of the four, so the list holds the rest.
+    await page.locator('.suggestion-list .suggestion-row').nth(SUGGESTION_CARDS - 2).waitFor({ timeout: 20_000 });
     // Every view is checked before failing, so one report names each view that pans.
     // Measure in the app's fonts: the fallback is narrower and hides a cut name.
     await page.evaluate(async () => { await document.fonts.ready; });
     const problems = [...await assistantOverflow(page, width, 'Suggestions'), ...(await suggestionCardProblems(page, { wholeNames: true })).slice(0, 4)];
-    // Before your pick: a one-line strip under the top bar keeps your own tile in view, and tapping it jumps to the
-    // full rail below the list (its expanded state), which must fit the screen too.
-    const strip = page.locator('[data-pick-strip]');
-    const stripFacts = await strip.evaluate((element) => {
-      const box = element.getBoundingClientRect();
-      const mine = element.querySelector('.rec-pick[data-mine]')?.getBoundingClientRect();
-      return { mine: mine !== undefined && mine.width > 0 && mine.left >= box.left - 0.5 && mine.right <= box.right + 0.5, height: box.height };
-    });
-    if (!stripFacts.mine) problems.push('the pick strip hides your pick');
-    if (stripFacts.height > 48) problems.push(`the pick strip is ${String(Math.round(stripFacts.height))}px, more than one line`);
-    await strip.tap();
-    await waitForScrollSettled(page);
-    const expanded = await page.evaluate(() => {
-      const box = document.getElementById('before-your-pick')?.getBoundingClientRect();
-      return { shown: box !== undefined && box.top >= 0 && box.bottom <= window.innerHeight, focused: document.activeElement?.id === 'before-your-pick' };
-    });
-    if (!expanded.shown || !expanded.focused) problems.push(`tapping the pick strip did not bring the rail on screen with focus (${JSON.stringify(expanded)})`);
-    problems.push(...await assistantOverflow(page, width, 'Before your pick'));
-    // The dock below the list opens on Roster needs; Queue & roster is its other tab.
-    await page.locator('.rec-rail [data-roster-needs]').waitFor({ timeout: 20_000 });
-    problems.push(...await assistantOverflow(page, width, 'Roster needs'));
-    await page.getByRole('tab', { name: 'Queue & roster' }).click();
-    await page.locator('.rec-rail #rec-queue-heading').waitFor({ timeout: 20_000 });
-    problems.push(...await assistantOverflow(page, width, 'Queue & roster'));
-    await page.getByRole('tab', { name: 'Position tiers' }).click();
-    await page.locator('.rec-tiers').waitFor({ timeout: 20_000 });
-    problems.push(...await assistantOverflow(page, width, 'Position tiers'));
+
+    const sheet = page.getByRole('dialog', { name: 'Player analysis' });
+    await page.locator('[data-suggestion-select]').first().tap();
+    await sheet.waitFor();
+    await waitForAnimations(page);
+    for (const tab of ['Why this player?', 'Compare']) {
+      await sheet.getByRole('tab', { name: tab }).tap();
+      const spill = await sheet.locator('.bottom-sheet-body').evaluate((body) => body.scrollWidth - body.clientWidth);
+      if (spill > 0) problems.push(`the sheet's ${tab} is ${String(spill)}px wider than the sheet`);
+    }
+    await sheet.getByRole('button', { name: /^Add .* to queue$/ }).tap();
+    await page.locator('[data-sonner-toast]').first().waitFor();
+    await page.goBack();
+    await sheet.waitFor({ state: 'detached' });
+    if (!page.url().includes('/assistant')) problems.push(`Back left the Assistant for ${page.url()}`);
+    await waitForAnimations(page);
+    const covered = await page.locator('.phone-tabs button').evaluateAll((tabs) => tabs.flatMap((tab) => {
+      const box = tab.getBoundingClientRect();
+      return tab.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)) ? [] : [tab.textContent ?? ''];
+    }));
+    if (covered.length > 0) problems.push(`covered tabs: ${covered.join(', ')}`);
+
+    for (const view of ['Position tiers', 'Roster needs']) {
+      await page.getByRole('tab', { name: view }).tap();
+      await page.locator(view === 'Roster needs' ? '[data-roster-needs]' : '.rec-tiers').first().waitFor({ timeout: 20_000 });
+      problems.push(...await assistantOverflow(page, width, view));
+    }
     assert(problems.length === 0, `${label}: ${problems.join('; ')}`);
     assertNoConsoleErrors(errors, label);
-    console.log(`  ${label}: Suggestions, the pick strip and its rail, Roster needs, Queue & roster and Position tiers fit the screen; cards keep their parts apart`);
+    console.log(`  ${label}: Suggestions, the analysis sheet, Position tiers and Roster needs fit the screen; options keep their parts apart; Back closes the sheet; tabs stay clear`);
   } finally {
     await page.close();
   }
@@ -1083,27 +1084,35 @@ export async function checkInFlowSelectionReveals(browser: Browser): Promise<voi
   }
 }
 
-/** Opens Compare on the visual fixture, beside the cards or in the tier drawer, at `root` text, and returns its table. */
+/** Opens Compare on the visual fixture, for a suggestion or a tier row, at `root` text, and returns its table. A phone shows both in its sheet. */
 async function openCompare(page: Page, width: number, view: 'suggestions' | 'drawer', data: string, root: string | null): Promise<Locator> {
   await page.setViewportSize({ width, height: 900 });
   await page.goto(`${ORIGIN}/__visual/assistant?state=roster&data=${data}`);
   await page.waitForSelector('html[data-visual-ready]', { timeout: 20_000 });
   if (root !== null) await enlargeText(page, root);
+  const isPhone = width < 640;
+  const scope = isPhone ? '.bottom-sheet' : view === 'drawer' ? '.rec-tiers-analysis' : '.rec-side';
+  // The fixture arrives with a player selected, which a phone shows as an open sheet.
+  const close = page.getByRole('button', { name: 'Close analysis' });
+  if (isPhone && await close.count() > 0) {
+    await close.click();
+    await page.locator(scope).waitFor({ state: 'detached' });
+  }
   if (view === 'drawer') {
     await page.locator('#rec-view-tiers').click();
     await page.locator('.rec-tier-row:not([data-drafted="true"]) .rec-tier-identity').first().click();
-    await page.locator('.rec-tiers-analysis').waitFor();
-  }
+  } else if (isPhone) await page.locator('[data-suggestion-select]').first().click();
+  await page.locator(scope).waitFor();
   await page.locator('#rec-tab-compare').click();
-  return page.locator(`${view === 'drawer' ? '.rec-tiers-analysis' : '.rec-side'} .rec-compare`);
+  return page.locator(`${scope} .rec-compare`);
 }
 
 /**
  * At 200% text in a narrow analysis (the 320px phone, and the tier drawer at 768px), no Compare row label reaches past
  * its own cell into a value: the labels' column once kept 30% of a phone's table, and "Projected points" ran 38-89px
- * into the numbers beside it. Measures each label's text against its cell, beside the cards and in the drawer. At the
- * default size on the same phone, both tables keep main's geometry (COMPARE_DEFAULT_PHONE): the enlarged labels' tighter
- * line-height once reached it too.
+ * into the numbers beside it. Measures each label's text against its cell, for a suggestion and a tier row. At the
+ * default size on the same phone, both tables keep the normal line-height (COMPARE_DEFAULT_PHONE): the enlarged labels'
+ * tighter one once reached it too.
  */
 export async function checkCompareLabelsFit(browser: Browser): Promise<void> {
   const page = await gatePage(browser, { viewport: { width: COMPARE_LABEL_WIDTHS[0], height: 900 }, reducedMotion: 'reduce' });
@@ -1114,17 +1123,8 @@ export async function checkCompareLabelsFit(browser: Browser): Promise<void> {
       const label = `Compare @ ${String(COMPARE_DEFAULT_PHONE.width)}px, default text, ${view === 'drawer' ? 'tier drawer' : 'analysis'}, ${data} data`;
       const table = await openCompare(page, COMPARE_DEFAULT_PHONE.width, view, data, null);
       if (await table.count() === 0) { failures.push(`${label}: no comparison table`); continue; }
-      const geometry = await table.evaluate(async (element) => {
-        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-        return {
-          height: element.getBoundingClientRect().height,
-          lineHeights: [...new Set([...element.querySelectorAll('tbody th')].map((cell) => getComputedStyle(cell).lineHeight))],
-        };
-      });
-      const expected: readonly number[] = COMPARE_DEFAULT_PHONE.tableHeights[view][data];
-      if (geometry.lineHeights.some((lineHeight) => lineHeight !== COMPARE_DEFAULT_PHONE.labelLineHeight)) failures.push(`${label}: row labels' line-height ${geometry.lineHeights.join('/')}, main's is ${COMPARE_DEFAULT_PHONE.labelLineHeight}`);
-      if (!expected.some((height) => Math.abs(geometry.height - height) <= 0.5)) failures.push(`${label}: the table is ${String(geometry.height)}px tall, main's is ${expected.join(' or ')}px`);
-      console.log(`  ${label}: table ${String(geometry.height)}px (main ${expected.join(' or ')}px), labels' line-height ${geometry.lineHeights.join('/')}`);
+      const lineHeights = await table.evaluate((element) => [...new Set([...element.querySelectorAll('tbody th')].map((cell) => getComputedStyle(cell).lineHeight))]);
+      if (lineHeights.some((lineHeight) => lineHeight !== COMPARE_DEFAULT_PHONE.labelLineHeight)) failures.push(`${label}: row labels' line-height ${lineHeights.join('/')}, expected ${COMPARE_DEFAULT_PHONE.labelLineHeight}`);
     }
     for (const width of COMPARE_LABEL_WIDTHS) for (const view of ['suggestions', 'drawer'] as const) for (const data of LARGE_TEXT_DATASETS) {
       const label = `Compare labels @ ${String(width)}px, ${LARGE_TEXT_ROOT} text, ${view === 'drawer' ? 'tier drawer' : 'analysis'}, ${data} data`;

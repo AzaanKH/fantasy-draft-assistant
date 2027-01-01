@@ -137,6 +137,28 @@ describe('mock draft rules', () => {
     expect(useLeagueSetupStore.getState().quickMock.totalTeams).toBe(10);
   });
 
+  it('offers numbers as lists on a phone, and keeps the slot within a smaller league', () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('max-width'), media: query, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+    store.getState().setSessionMode('setup');
+    store.getState().setConfig({ totalTeams: 12, myPickPosition: 12 });
+    render({ onBoard: true, sessionMode: 'setup' });
+    act(() => { button('Start mock').click(); });
+    const list = (name: string): HTMLSelectElement => {
+      const select = [...document.body.querySelectorAll('label')].find((label) => label.firstElementChild?.textContent === name)?.querySelector('select');
+      if (!select) throw new Error(`No list "${name}"`);
+      return select;
+    };
+    expect([...list('Your draft slot').options].at(-1)?.value).toBe('12');
+    act(() => {
+      list('Teams').value = '10';
+      list('Teams').dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    expect(list('Your draft slot').value).toBe('10');
+    expect([...list('Your draft slot').options].at(-1)?.value).toBe('10');
+    expect(store.getState().config).toMatchObject({ totalTeams: 10, myPickPosition: 10 });
+    vi.unstubAllGlobals();
+  });
+
   it('keeps rounds and scoring with the team count in the start dialog', () => {
     store.getState().setSessionMode('setup');
     render({ onBoard: true, sessionMode: 'setup' });

@@ -1,0 +1,327 @@
+/* Phones (useIsPhone, under 640px): one header row, one screen per task and a tab bar within thumb reach. Everything is
+   scoped to [data-phone] or to phone-only elements, so wider windows never match. */
+:root { --phone-tabs-height: 0px; }
+@media (max-width: 639px) {
+  .dialog-content, .dialog-content .border-t { border-color: var(--color-border); }
+  :root { --phone-tabs-height: calc(max(48px, 1.5rem + 20px) + env(safe-area-inset-bottom, 0px)); --pool-row-height: 52px; --pool-heading-height: 1px; --board-header-height: 2.125rem; --board-round-height: 2.875rem; --radius-sm: 10px; --radius-md: 14px; --radius-lg: 20px; --phone-round: 22px; }
+  [data-slot=button], .draft-workspace .draft-pill-action { border-radius: var(--phone-round); }
+  html { -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; overscroll-behavior: none; }
+  button, a, summary, [role=tab] { touch-action: manipulation; -webkit-user-select: none; user-select: none; }
+  /* iOS zooms the page into any smaller input. */
+  input, select, textarea { font-size: 1rem !important; }
+  .pick-failure-notice, .command-notice { bottom: calc(var(--phone-tabs-height) + 12px); }
+}
+
+/* Header */
+.phone-header { border-bottom: 0; container: phone-header / inline-size; padding-top: env(safe-area-inset-top, 0px); }
+.phone-header-row { display: flex; align-items: center; gap: 4px; min-height: 56px; padding: 6px 8px 6px 12px; }
+/* One line tall: a name that no longer fits beside the mark wraps out of sight instead of being cut. */
+.phone-brand { overflow: hidden; display: flex; flex-wrap: wrap; height: max(26px, 1.5rem); flex: 1; align-items: center; gap: 8px; min-width: 0; font-size: var(--text-base); font-weight: 700; }
+.phone-brand img { width: 26px; }
+.phone-brand:has(~ .phone-header-actions:not(:empty)) { flex: 0 0 44px; }
+.phone-brand ~ .phone-header-actions { flex: 1; }
+.phone-brand ~ .phone-header-actions > div { justify-content: center; }
+.phone-brand ~ .phone-header-actions [data-variant=default] { flex: 0 1 240px; font-size: var(--text-sm); font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.phone-header .draft-turn-banner { flex: 1 1 0; height: auto; min-height: 44px; padding: 4px 16px; border-radius: var(--phone-round); white-space: normal; }
+.phone-header .draft-turn-banner-text { flex-direction: column; gap: 0; align-items: flex-start; }
+.phone-header .draft-turn-banner[data-state=on-clock] strong { line-height: 1.15; }
+.phone-header .draft-turn-banner[data-state=on-clock] .draft-turn-banner-text span { font-size: var(--text-xs); line-height: 1.15; }
+.phone-header-actions > div { flex-wrap: nowrap; gap: 0; }
+/* Icons only; the words stay as the buttons' names. Resume needs no single-pick step beside it. */
+.phone-header-actions [data-slot=button]:has(> .mock-control-label) { width: 44px; padding: 0; border-color: transparent; background: transparent; box-shadow: none; }
+.phone-header-actions .mock-control-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.phone-header-actions svg { width: 18px; height: 18px; }
+.phone-header-actions [data-slot=button]:has(> .mock-control-label):nth-child(2):not(:last-child) { display: none; }
+.phone-header-more { position: absolute; inset: 100% 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px; border-block: 1px solid var(--color-border); background: var(--color-background); box-shadow: 0 16px 24px -12px rgb(0 0 0 / .4); }
+.phone-header-more[data-pinned] { position: static; padding-block: 8px; border-bottom: 0; box-shadow: none; }
+.phone-header-more > button { min-width: 44px; min-height: 44px; font-size: var(--text-sm); }
+.phone-header-more:not([data-pinned]) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.phone-header-more[hidden] { display: none; }
+.phone-header-more:not([data-pinned]) > :first-child { justify-self: start; order: -2; }
+.phone-header-more:not([data-pinned]) > :last-child { justify-self: end; order: -1; }
+
+.phone-header-scrim { position: absolute; inset: 100% 0 auto; height: 100dvh; background: rgb(0 0 0 / .4); }
+/* The finished draft's one next step is its review. */
+[data-complete] > .phone-header-row > .phone-header-actions { display: none; }
+
+/* Enlarged text: the turn takes its own line, instead of a column one word wide. */
+@container phone-header (max-width: 14rem) {
+  .phone-header-row:has(> .draft-turn-banner) { flex-wrap: wrap; }
+  .phone-header .phone-header-row > .draft-turn-banner { flex-basis: 100%; }
+  .phone-brand:has(~ .phone-header-actions:not(:empty)) { display: none; }
+  .phone-brand ~ .phone-header-actions [data-variant=default] { padding-inline: 8px; letter-spacing: 0; }
+}
+
+/* Tab bar */
+.phone-tabs { position: fixed; z-index: 40; inset: auto 0 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); height: var(--phone-tabs-height); padding-bottom: env(safe-area-inset-bottom, 0px); background: var(--color-background); }
+.phone-tabs { container: phone-tabs / inline-size; }
+/* Enlarged text: the words say more than the icons. */
+@container phone-tabs (max-width: 14rem) { .phone-tabs svg { display: none; } }
+.phone-tabs button { display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 0; color: var(--color-muted-foreground); font-size: var(--text-sm); line-height: 1; font-weight: 600; }
+.phone-tabs button > span:last-child { max-width: 100%; overflow: hidden; }
+.phone-tabs button[aria-current] { color: var(--color-primary); }
+.phone-tabs button:active { background: var(--color-surface-raised); }
+.phone-tabs button:focus-visible { outline: 2px solid var(--color-ring); outline-offset: -3px; }
+
+/* Draft room: the board fills the window between the two bars, and the panel lies over its lower part. */
+.draft-workspace[data-phone] { height: calc(100dvh - var(--draft-header-height, 56px) - var(--phone-tabs-height)); gap: 8px; padding: 0; overflow: hidden; }
+/* The split shows the filters and four players; the board takes the rest, and never less than its header and a round. */
+.phone-room { --panel-bar: max(68px, 1.5rem + 44px); --filter-size: clamp(44px, 2.75rem, 64px); --panel-filters: calc(var(--filter-size) + 12px); --pool-row: max(var(--pool-row-height), 3.25rem);
+  --panel-split: max(min(50%, var(--board-header-height) + var(--board-round-height) + 32px), 100% - var(--panel-bar) - var(--panel-filters) - 4 * var(--pool-row) - 2px); --panel-top: var(--panel-split); position: relative; flex: 1 1 0; min-height: 0; overflow: clip; }
+.phone-room[data-panel=list] { --panel-top: 0px; }
+.phone-room[data-panel=board] { --panel-top: calc(100% - var(--panel-bar)); }
+.phone-split-probe { position: absolute; height: var(--panel-split); visibility: hidden; }
+/* The board runs on under the panel's round corners. */
+.phone-room-board { position: relative; isolation: isolate; display: flex; flex-direction: column; height: calc(var(--panel-top) + 24px); }
+/* A covered board keeps its split height, and a moving panel uncovers a board that is already laid out. */
+.phone-room[data-panel=list] .phone-room-board { height: calc(var(--panel-split) + 24px); }
+.phone-room[data-moving] .phone-room-board { height: calc(100% - var(--panel-bar) + 24px); }
+.phone-room-board > .draft-board { flex: 1 1 0; min-height: 0; border: 0; border-radius: 0; }
+.draft-dock.phone-panel { position: absolute; z-index: 30; inset: 0; height: 100%; min-height: 0; border: 0; border-radius: 24px 24px 0 0; background: linear-gradient(var(--color-surface-raised), var(--color-background) 60%); transform: translateY(var(--panel-top)); transition: transform var(--motion-duration-layout) var(--motion-ease-drawer); }
+.phone-room[data-dragging] .phone-panel { transition: none; }
+.phone-panel-bar { container: phone-panel-bar / inline-size; height: var(--panel-bar); padding-top: 24px; }
+/* Every part of the bar drags, so the browser must not take the touch for a scroll. */
+.phone-panel-bar, .phone-panel-bar * { touch-action: none; }
+.phone-panel-grip { position: absolute; z-index: 1; top: 0; left: calc(50% - 48px); width: 96px; height: 24px; }
+.phone-panel-grip::before { content: ""; position: absolute; top: 8px; left: 30px; width: 36px; height: 4px; border-radius: 2px; background: var(--color-border); }
+.phone-panel-tabs { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(max-content, 1fr); overflow: hidden; }
+.phone-panel-tabs button { min-height: 44px; padding-inline: 8px; color: var(--color-muted-foreground); font-size: var(--text-sm); font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; }
+.phone-panel-tabs button[aria-pressed=true] { color: var(--color-foreground); }
+.phone-panel-tabs span { position: relative; display: inline-block; padding-block: 6px; }
+.phone-panel-tabs button[aria-pressed=true] span::after { content: ""; position: absolute; inset: auto 4px 0; height: 2px; border-radius: 1px; background: currentColor; }
+@container phone-panel-bar (max-width: 14rem) { .phone-panel-tabs button { padding-inline: 2px; letter-spacing: 0; text-transform: none; } }
+.phone-panel-bar button:focus-visible { outline: 2px solid var(--color-ring); outline-offset: -3px; }
+.phone-panel-body { display: flex; flex-direction: column; height: calc(100% - var(--panel-bar) - var(--panel-top)); }
+.phone-room[data-panel=board] .phone-panel-body { height: 0; overflow: hidden; }
+.phone-room[data-moving] .phone-panel-body { height: calc(100% - var(--panel-bar)); }
+.phone-panel-body > .draft-dock-panel { flex: 1 1 0; min-height: 0; padding: 0 12px; }
+@media (prefers-reduced-motion: reduce) { .draft-dock.phone-panel { transition: none; } }
+.phone-checklist { flex: none; max-height: 40%; overflow-y: auto; padding: 8px 12px 0; }
+
+/* Board: the header and the yellow cell already name the pick, so only "Jump to live pick" stays, over the board. */
+[data-phone] .board-toolbar { position: absolute; z-index: 31; right: 0; bottom: 24px; padding: 8px; }
+[data-phone] :is(.board-toolbar > :first-child, .board-current-pick, .board-round, .board-corner) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+[data-phone] .board-view-toggle { display: none; }
+[data-phone] .board-jump-live { height: 44px; padding-inline: 16px; border-radius: var(--phone-round); box-shadow: 0 4px 12px rgb(0 0 0 / .4); }
+[data-phone] .board-grid { position: relative; }
+[data-phone] .board-scroll { padding: 0 6px 34px; scrollbar-width: none; }
+[data-phone] .board-team-header { flex-direction: row; gap: 2px; padding: 0; }
+[data-phone] .board-team-header::before { display: none; }
+[data-phone] .board-team-avatar { width: 22px; font-size: var(--text-2xs); }
+[data-phone] .board-team-name { font-size: var(--text-2xs); }
+[data-phone] .board-slot { border-radius: 8px; }
+[data-phone] .board-slot.is-my-team:not(.is-on-clock) { background: color-mix(in srgb, var(--color-foreground) 8%, var(--board-slot-raised)); }
+[data-phone] .board-slot > * { padding-block: 5px 4px; }
+[data-phone] .board-empty-pick .board-pick-number { top: 6px; right: 6px; }
+[data-phone] .board-filled-pick .board-player-name { display: block; white-space: nowrap; text-overflow: ellipsis; letter-spacing: -.02em; }
+[data-phone] .board-filled-pick .board-player-meta { margin-top: 0; }
+[data-phone] .board-filled-pick .board-pick-number { right: 6px; bottom: 4px; }
+[data-phone] .board-pick-direction { right: 6px; bottom: 4px; left: auto; }
+[data-phone] .board-clock-label { padding: 15px 0 0; }
+[data-phone] .board-next-pick { inset: 18px 6px auto; line-height: 1.1; }
+[data-phone] :is(.board-clock-label, .board-next-pick) + .board-pick-direction { display: none; }
+
+/* Player list: Draft, rank, player, queue, then the numbers with their names above them. */
+[data-phone] .player-pool-toolbar { flex-wrap: nowrap; gap: 8px; height: var(--panel-filters); margin: 0 -12px; padding: 0 12px; }
+[data-phone] .draft-position-filters { display: flex; flex: 1; gap: 10px; margin: 0 -12px; padding: 4px 12px; scrollbar-width: none; }
+[data-phone] .draft-position-filter { flex: none; width: var(--filter-size); height: var(--filter-size); padding: 0; text-transform: uppercase; border-radius: 50%; background: color-mix(in srgb, var(--color-foreground) 7%, transparent); line-height: 1; }
+[data-phone] .draft-position-filter[aria-pressed=true] { background: var(--color-foreground); }
+[data-phone] .draft-position-filter[aria-pressed=false] > span { color: inherit; }
+.draft-position-filter > small { font-size: var(--text-2xs); font-weight: 500; line-height: .875rem; opacity: .75; font-variant-numeric: tabular-nums; }
+[data-phone] .draft-search-input { height: 44px; padding-right: 12px; border-radius: var(--phone-round); }
+[data-phone] .draft-search-kbd, .phone-panel-body:not([data-search]) .draft-player-search, [data-search] .draft-position-filters { display: none; }
+[data-search] .draft-player-search { flex: 1; width: auto; }
+[data-phone] .draft-pool-scroll { margin-inline: -12px; border: 0; scrollbar-gutter: auto; scrollbar-width: none; overflow-x: hidden; }
+[data-phone] .draft-pool-table.draft-pool-table { min-width: 0; }
+[data-phone] .draft-pool-table .draft-pool-columns { grid-template-columns: var(--phone-draft,) 20px minmax(0, 1fr) 32px 32px 30px 42px; column-gap: 6px; padding-inline: 12px; }
+[data-phone] .has-draft-action { --phone-draft: 58px; }
+[data-phone] .draft-pool-columns > [data-col=value], [data-phone] [data-over] .draft-pool-columns > :is([data-col=queue], [data-col=availability]) { display: none; }
+/* A finished draft has nothing to queue or wait for: only the numbers that are left take a column. */
+[data-phone] .draft-pool-table[data-over] .draft-pool-columns { grid-template-columns: 20px minmax(0, 1fr); grid-auto-columns: 34px; grid-auto-flow: column; }
+[data-phone] .draft-pool-columns > [data-col=adp] { display: block; }
+[data-phone] .draft-pool-columns > [data-col=queue] { order: 1; }
+[data-phone] .draft-pool-columns > :is([data-col=adp], [data-col=proj], [data-col=availability]) { order: 2; padding: 0; text-align: left; }
+[data-phone] .draft-pool-heading { overflow: hidden; border: 0; opacity: 0; }
+[data-phone] .draft-pool-row { height: var(--pool-row); border: 0; }
+[data-phone] [data-label]::before { content: attr(data-label); display: block; color: var(--color-muted-foreground); font-size: var(--text-2xs); font-weight: 600; line-height: 1rem; text-transform: uppercase; white-space: nowrap; }
+[data-phone] .draft-pool-rank { font-size: var(--text-xs); text-align: center; }
+[data-phone] .draft-pool-name { font-size: .9375rem; line-height: 1.25rem; }
+[data-phone] .draft-pool-meta { align-items: center; gap: 4px; font-size: var(--text-xs); line-height: 1rem; }
+[data-phone] .draft-pool-row .position-text { display: inline-flex; align-items: center; gap: 4px; color: var(--color-foreground); }
+[data-phone] .draft-pool-row .position-text::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--position-color); }
+[data-phone] .draft-pool-row .position-text::after { content: "-"; }
+[data-phone] .draft-pool-meta .status-chip { min-width: 0; height: auto; padding: 0; background: none; font-size: inherit; }
+[data-phone] .draft-pool-action [data-slot=button] { width: 58px; min-width: 0; height: 32px; padding: 0; font-size: var(--text-xs); letter-spacing: .03em; text-transform: uppercase; }
+[data-phone] .draft-pool-action [data-slot=button]:disabled { background: color-mix(in srgb, var(--color-foreground) 10%, transparent); color: var(--color-muted-foreground); opacity: 1; }
+[data-phone] [data-col=queue] [data-slot=button] { width: 32px; background: var(--color-primary-subtle); color: var(--color-primary); }
+[data-phone] [data-col=queue] [aria-pressed=true] { background: var(--color-primary); color: var(--color-primary-foreground); }
+
+/* Queue: Draft on each row, or the order controls while editing. */
+[data-phone] .draft-queue-list { grid-template-columns: minmax(0, 1fr); align-content: start; }
+[data-phone] .draft-queue-row:has([aria-label^=Move]) { flex-wrap: wrap; gap: 0; }
+[data-phone] .draft-queue-row:has([aria-label^=Move]) > .min-w-0 { min-width: 6.5rem; }
+[data-phone] .draft-queue-row:has([aria-label^=Move]) > .player-headshot { display: none; }
+[data-phone] .draft-queue-row:has([aria-label^=Move]) > .draft-queue-index { margin-right: 10px; }
+.phone-queue-heading { display: flex; align-items: center; justify-content: space-between; font-weight: 700; }
+.phone-queue-view { max-width: 100%; min-height: 24px; text-align: left; }
+
+/* Assistant */
+.assistant-workspace[data-phone] { gap: 12px; padding: 0 12px calc(var(--phone-tabs-height) + 16px); }
+.assistant-workspace[data-phone] .rec-context { margin-inline: -12px; padding-inline: 12px; }
+.assistant-workspace[data-phone] .rec-view-tabs { display: flex; flex: 1; justify-content: space-between; gap: 0; overflow-x: auto; }
+.assistant-workspace[data-phone] .rec-view-tabs button { min-height: 46px; font-size: var(--text-xs); font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+.assistant-workspace[data-phone] .rec-view-tabs button[aria-selected=true] { border-bottom-color: currentColor; }
+[data-phone] .draft-queue-empty button, [data-phone] .roster-needs summary { min-height: 44px; }
+[data-phone] .roster-needs summary { display: flex; align-items: center; }
+[data-phone] .rec-tier-row[data-best] .rec-tier-team { display: none; }
+.rec-phone-heading { margin-top: 4px; font-size: var(--text-base); font-weight: 700; }
+.rec-phone-needs { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.rec-phone-card { min-width: 0; padding: 14px; border-radius: var(--radius-md); background: var(--color-card); }
+
+.rec-upcoming > .rec-upcoming-rest { display: block; }
+.rec-upcoming-rest button { width: 100%; min-height: 40px; text-align: left; }
+
+[data-phone] .call-top { min-height: 0; padding-bottom: 0; }
+[data-phone] .rec-lens, [data-phone] .rec-lens button { border-radius: var(--phone-round); }
+[data-phone] .call-top .rec-lens button { min-height: 40px; }
+[data-phone] .call-name { padding-bottom: .1em; }
+[data-phone] .call-main { padding-bottom: 12px; }
+[data-phone] .cmp button { min-height: 44px; }
+[data-phone] .call-actions { gap: 8px; }
+[data-phone] .call-actions .rec-viewed-action { flex: 1 1 auto; }
+[data-phone] .call-actions .call-secondary { flex: 0 0 auto; width: auto; padding-inline: 14px; }
+[data-phone] .call-actions .rec-action { min-height: 48px; font-size: var(--text-base); }
+[data-phone] .call-stats { padding-inline: 2px; }
+[data-phone] .call-stat { padding-block: 4px 12px; }
+.call-more { border-top: 1px solid var(--color-border); }
+.call-more summary { display: flex; align-items: center; justify-content: space-between; min-height: 46px; padding-inline: var(--call-pad); color: var(--color-primary); font-size: var(--text-sm); font-weight: 600; list-style: none; cursor: pointer; }
+.call-more summary::-webkit-details-marker { display: none; }
+.call-more[open] summary svg { transform: rotate(180deg); }
+.call-more .call-skip { padding-block: 8px; }
+.call-analyse { width: calc(100% - 2 * var(--call-pad)); min-height: 44px; margin: 6px var(--call-pad) 14px; }
+
+/* Option rows: who, the chance at the next pick, and one action. The reasoning is in the sheet the row opens. */
+[data-phone] .suggestion-row { grid-template-columns: 40px auto minmax(0, 1fr) auto; grid-template-areas: "head title title actions" "head confidence signals actions" "error error error error"; gap: 2px 10px; padding: 10px 12px; }
+[data-phone] .suggestion-row > .suggestion-identity { display: contents; }
+[data-phone] .suggestion-title { grid-area: title; gap: 0 6px; }
+[data-phone] .suggestion-row .suggestion-name { flex: 1 1 calc(100% - 2.5rem); }
+[data-phone] .suggestion-meta { flex: 1 1 100%; }
+[data-phone] .suggestion-row .suggestion-signals { grid-area: signals; flex-wrap: wrap; height: 22px; overflow: hidden; }
+[data-phone] .suggestion-row .suggestion-signals > .suggestion-reason, [data-phone] .suggestion-key { display: none; }
+[data-phone] .suggestion-row > .suggestion-confidence { flex-wrap: nowrap; column-gap: 4px; }
+[data-phone] .suggestion-row > .suggestion-actions > button:nth-child(n) { width: 72px; min-width: 0; height: 44px; padding: 0; }
+[data-phone] .suggestion-row > .suggestion-actions > button > svg { display: none; }
+[data-phone] .suggestion-row > .suggestion-actions > button:not([aria-pressed]) ~ [aria-pressed] { display: none; }
+
+/* Tiers: one column of full-height touch rows. */
+[data-phone] .rec-tiers { padding: 12px; }
+[data-phone] .rec-tiers { position: relative; container: rec-tiers / inline-size; }
+[data-phone] .rec-tiers > .rec-section-heading { min-height: 32px; margin-bottom: 4px; }
+[data-phone] .rec-tiers .rec-checkbox { position: absolute; top: 6px; right: 12px; min-height: 44px; }
+[data-phone] .rec-tier-cliff { padding: 8px 12px; margin-bottom: 8px; }
+[data-phone] .rec-tier-cliff .rec-muted { display: none; }
+[data-phone] .rec-tiers > .rec-section-heading h1, [data-phone] .rec-tier-colhead, [data-phone] .rec-tier-column[data-key=OVERALL] > .rec-tier-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+[data-phone] .rec-tiers .rec-search { width: 100%; min-height: 44px; }
+[data-phone] .rec-tiers .rec-filters { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; width: 100%; }
+[data-phone] .rec-tiers .rec-filters button { min-width: 0; min-height: 44px; padding: 0; align-items: center; border-radius: var(--phone-round); }
+[data-phone] .rec-tier-column { --tier-flag-width: 22px; --tier-value-width: 36px; --tier-queue-width: 40px; --tier-rank-width: 24px; }
+[data-phone] .rec-tier-row { min-height: 46px; }
+[data-phone] .rec-tier-identity { min-height: 44px; gap: 6px; }
+[data-phone] .rec-tier-row .rec-tier-identity .rec-candidate-name { font-size: var(--text-sm); }
+[data-phone] .rec-tier-row:not([data-drafted=true]) .rec-tier-identity .rec-candidate-name { text-decoration: none; }
+[data-phone] .rec-tier-row .rec-icon-button { width: 40px; height: 44px; }
+
+/* A zero-width first item: a chip that does not fit wraps to the clipped second line instead of being cut in half. */
+[data-phone] .suggestion-row .suggestion-signals::before { content: ""; width: 0; height: 22px; margin-right: -8px; }
+[data-phone] .rec-upcoming > li { height: auto; padding-block: 6px; }
+
+/* Small phones: drop what repeats, so names and chips stay whole. */
+@media (max-width: 389px) {
+  [data-phone] .draft-pool-table .draft-pool-columns { grid-template-columns: var(--phone-draft,) 20px minmax(0, 1fr) 32px 30px 42px; }
+  [data-phone] .draft-pool-columns > [data-col=adp], [data-phone] .suggestion-title svg, [data-phone] .rec-tier-row .rec-tier-team { display: none; }
+  [data-phone] .suggestion-row { grid-template-columns: 32px auto minmax(0, 1fr) auto; column-gap: 8px; }
+  [data-phone] .suggestion-row > .suggestion-actions > button:nth-child(n) { width: 64px; }
+  [data-phone] .suggestion-row .player-headshot { width: 32px; height: 32px; }
+  [data-phone] .call-why { font-size: var(--text-sm); }
+}
+
+/* The smallest phones: a turn banner of two lines, whole names and three whole tabs. */
+@media (max-width: 339px) {
+  .phone-header .draft-turn-banner { padding-inline: 12px 8px; }
+  .phone-header .draft-turn-banner-icon { display: none; }
+  .phone-header .draft-turn-banner[data-state=on-clock] strong { font-size: var(--text-lg); }
+  .phone-header .draft-turn-banner[data-state=on-clock] .draft-turn-banner-text span { font-size: var(--text-2xs); }
+  .assistant-workspace[data-phone] .rec-view-tabs button { letter-spacing: 0; }
+  [data-phone] .draft-pool-table .draft-pool-columns { grid-template-columns: var(--phone-draft,) minmax(0, 1fr) 32px 30px 42px; }
+  [data-phone] .draft-pool-table[data-over] .draft-pool-columns { grid-template-columns: minmax(0, 1fr); }
+  [data-phone] .draft-pool-columns > .draft-pool-rank, [data-phone] .draft-pool-heading { display: none; }
+}
+@container rec-tiers (max-width: 14rem) { [data-phone] .rec-tiers .rec-checkbox { position: static; } }
+
+/* Enlarged text: the same rows with fewer columns, and labels that no longer fit give way to their icons. */
+@container draft-pool (max-width: 19rem) {
+  [data-phone] .draft-pool-table .draft-pool-columns { grid-template-columns: var(--phone-draft,) minmax(0, 1fr) 44px; }
+  [data-phone] .draft-pool-columns > :is(.draft-pool-rank, [data-col=adp], [data-col=proj], [data-col=availability]), [data-phone] .draft-pool-heading { display: none; }
+  [data-phone] .draft-pool-table[data-over] .draft-pool-columns { grid-template-columns: minmax(0, 1fr); }
+  [data-phone] .draft-pool-action [data-slot=button] { width: 72px; height: 44px; font-size: .625rem; }
+  [data-phone] [data-col=queue] [data-slot=button] { width: 44px; }
+  [data-phone] .has-draft-action { --phone-draft: 72px; }
+}
+@container suggestion-list (max-width: 19rem) {
+  [data-phone] .suggestion-row { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "title title" "confidence signals" "actions actions" "error error"; }
+  [data-phone] .suggestion-row .player-headshot { display: none; }
+  [data-phone] .suggestion-row > .suggestion-actions > button:nth-child(n) { width: 100%; }
+}
+
+/* Bottom sheet */
+.bottom-sheet { position: fixed; z-index: 50; inset: auto 0 0; display: flex; flex-direction: column; height: 88dvh; border-radius: 24px 24px 0 0; background: linear-gradient(var(--color-surface-raised), var(--color-card) 30%); color: var(--color-foreground); outline: none; transition: transform var(--motion-duration-layout) var(--motion-ease-drawer); }
+.bottom-sheet[data-dragging] { transition: none; }
+.bottom-sheet[data-state=open] { animation: bottom-sheet-in var(--motion-duration-layout) var(--motion-ease-drawer); }
+.bottom-sheet[data-state=closed] { animation: bottom-sheet-out var(--motion-duration-layout) var(--motion-ease-out) forwards; }
+.bottom-sheet-bar { position: relative; display: flex; flex: none; align-items: center; justify-content: space-between; min-height: 52px; padding: 8px 4px 0 14px; touch-action: none; }
+.bottom-sheet-bar::before { content: ""; position: absolute; top: 7px; left: calc(50% - 18px); width: 36px; height: 4px; border-radius: 2px; background: var(--color-border); }
+.bottom-sheet-title { color: var(--color-muted-foreground); font-size: var(--text-sm); font-weight: 600; }
+.bottom-sheet-close { display: grid; place-items: center; width: 44px; height: 44px; border-radius: var(--radius-sm); color: var(--color-muted-foreground); }
+.bottom-sheet-close:focus-visible { outline: 2px solid var(--color-ring); outline-offset: -4px; }
+/* The sheet covers the page's own hero, and its Compare tab already offers the leader. */
+.bottom-sheet .rec-analysis-heading button { display: none; }
+.bottom-sheet .rec-analysis-heading:not(:has(> :not(button))) { display: none; }
+/* The sentence below the name already says who took a drafted player off the board. */
+.bottom-sheet .rec-analysis[data-gone] :is(.rec-viewed-action, .rec-card-label) { display: none; }
+.bottom-sheet .rec-decision-facts { grid-template-columns: minmax(0, 1fr); }
+.bottom-sheet .rec-decision-facts > div { padding: 6px 0; }
+.bottom-sheet .rec-decision-facts .metric-help-trigger { min-height: 0; margin-left: -2px; }
+.bottom-sheet-body { overflow-y: auto; overscroll-behavior: contain; padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
+.bottom-sheet .rec-analysis .rec-tabs button { min-height: 44px; }
+.bottom-sheet .rec-analysis-identity .rec-viewed-action-buttons [data-slot=button] { min-height: 44px; min-width: 44px; }
+/* The names stay in view, so the two columns of numbers keep their owners. */
+.bottom-sheet .rec-compare thead th { position: sticky; top: 0; z-index: 1; background: var(--color-card); }
+
+/* Draft review */
+[data-phone] > .review { padding-top: 12px; }
+[data-phone] .review-compare { table-layout: fixed; }
+[data-phone] .review-toggle { min-height: 44px; }
+[data-phone] .review-standing { grid-template-columns: 2.25em minmax(0, 1fr) 4em 3em 3.5em; min-height: 44px; }
+[data-phone] .review-standing > .review-name { display: -webkit-box; overflow: hidden; overflow-wrap: break-word; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+[data-phone] .review-byes { min-width: 0; }
+[data-phone] .review-byes th:first-child { width: 46%; }
+[data-phone] .review .roster-table-scroll > .roster-table th[scope=row] { min-width: 4.5rem; }
+[data-phone] .review .roster-table-scroll > .roster-table :is(th, td) { padding-inline: 4px; }
+[data-phone] .review-detail .roster-table :is(th, td) { overflow-wrap: break-word; }
+[data-phone] .review-detail .roster-table th:first-child { width: 3.5rem; white-space: nowrap; }
+
+@keyframes bottom-sheet-in { from { transform: translateY(100%); } }
+@keyframes bottom-sheet-out { to { transform: translateY(100%); } }
+@media (prefers-reduced-motion: reduce) {
+  .bottom-sheet { transition: none; }
+  .bottom-sheet[data-state=open] { animation: dialog-fade-in var(--motion-duration-content) var(--motion-ease-out); }
+  .bottom-sheet[data-state=closed] { animation: dialog-fade-out var(--motion-duration-exit) var(--motion-ease-out) forwards; }
+}
+/* viewport-fit=cover paints under a landscape notch; wider layouts keep their content beside it. */
+@media (min-width: 640px) { body { padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px); } }
+@media (max-width: 389px) {
+  [data-phone] .review-standing { grid-template-columns: 2.25em minmax(0, 1fr) 3em 3.5em; grid-template-areas: "rank name delta total"; }
+  [data-phone] .review-standing-bar { display: none; }
+  [data-phone] .review .roster-table-scroll > .roster-table :is(th, td) { padding-inline: 2px; }
+  [data-phone] .review .roster-table-scroll > .roster-table th[scope=row] { min-width: 3.5rem; }
+}

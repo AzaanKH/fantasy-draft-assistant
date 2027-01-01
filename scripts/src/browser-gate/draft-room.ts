@@ -234,6 +234,47 @@ export async function checkRouteFailure(browser: Browser): Promise<void> {
   }
 }
 
+/** The phone's draft panel drags from its split to the whole board and, tapped, comes back; a press that drags never switches lists. */
+async function assertPhonePanelStops(page: Page, label: string): Promise<void> {
+  const room = page.locator('.phone-room');
+  const settled = async (stop: string): Promise<void> => { await page.locator(`.phone-room[data-panel="${stop}"]:not([data-moving])`).waitFor({ timeout: 5_000 }); };
+  const queue = page.locator('.phone-panel-tabs button', { hasText: 'Queue' });
+  await settled('split');
+  const wholeRows = await page.locator('.phone-room .draft-pool-scroll').evaluate((list) => {
+    const view = list.getBoundingClientRect();
+    return [...list.querySelectorAll('[data-player-row]')].map((row) => row.getBoundingClientRect())
+      .filter((row) => row.top >= view.top - 1 && row.bottom <= view.bottom + 1).length;
+  });
+  assert(wholeRows === 4, `${label}: the split panel shows ${String(wholeRows)} whole players instead of 4`);
+  const grip = await queue.boundingBox();
+  const box = await room.boundingBox();
+  assert(grip !== null && box !== null, `${label}: the draft panel has no tabs to drag`);
+  const x = grip.x + grip.width / 2;
+  await page.mouse.move(x, grip.y + grip.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(x, box.y + box.height - 10, { steps: 6 });
+  await page.mouse.up();
+  await settled('board');
+  assert(await queue.getAttribute('aria-pressed') === 'false', `${label}: dragging the panel by a tab switched to that tab`);
+  const board = await page.locator('.phone-room .board-scroll').boundingBox();
+  assert(board !== null && board.height > box.height * 0.7, `${label}: the board did not take the room the panel left (${String(board?.height)} of ${String(box.height)}px)`);
+  await queue.click();
+  await settled('split');
+  assert(await queue.getAttribute('aria-pressed') === 'true', `${label}: Queue did not open from the lowered panel`);
+  // A finger, not a mouse: the browser cancels the pointer if any part of the bar leaves it the touch to scroll with.
+  const touch = await page.context().newCDPSession(page);
+  const at = await queue.boundingBox();
+  assert(at !== null, `${label}: the draft panel has no tabs to touch`);
+  const startY = at.y + at.height / 2;
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y: startY }] });
+  for (let step = 1; step <= 8; step += 1) {
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: startY + (box.y + box.height - 10 - startY) * step / 8 }] });
+  }
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await settled('board');
+  await touch.detach();
+}
+
 /**
  * A paused mock at the user's pick on a phone: the on-clock banner wraps inside the header row instead of
  * pushing the page sideways, even at the widest frame of its turn-start ring, and pool headers stay in their columns.
@@ -269,6 +310,7 @@ export async function checkPhoneMock(browser: Browser, width: number): Promise<v
       return inner.some((rect) => rect.left < box.left - 5 || rect.right > box.right + 5) ? [`"${(cell.textContent ?? '').trim()}"`] : [];
     }));
     assert(spilling.length === 0, `${label}: pool headers spill into the next column: ${spilling.join(', ')}`);
+    await assertPhonePanelStops(page, label);
     assertNoConsoleErrors(errors, label);
     console.log(`  ${label}: banner ends at ${banner.right.toFixed(1)}px, no page overflow at full ring scale, pool headers inside their columns`);
   } finally {

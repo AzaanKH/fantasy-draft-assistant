@@ -1,10 +1,12 @@
 /** Fallback for the sticky team header; the rendered height is measured because laptop heights compact it. */
 const STICKY_HEADER_HEIGHT = 76;
+/** The sticky header also paints the grid's row gap under it (see .board-team-header), so scrolled picks never show there. */
+const ROW_GAP = 4;
 /** Width of the board's sticky round column on wide boards. */
 export const STICKY_ROUND_COLUMN_WIDTH = 56;
 
 export function getStickyHeaderHeight(container: HTMLElement): number {
-  return container.querySelector<HTMLElement>('.board-team-header')?.offsetHeight || STICKY_HEADER_HEIGHT;
+  return (container.querySelector<HTMLElement>('.board-team-header')?.offsetHeight || STICKY_HEADER_HEIGHT) + ROW_GAP;
 }
 
 interface DraftBoardScrollTargetInput {

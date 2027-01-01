@@ -97,8 +97,6 @@
 .board-provisional-label { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 16px; margin-top: 2px; background: var(--color-background); color: var(--night-warning); border-radius: var(--radius-xs); }
 .is-provisional .board-player-name { -webkit-line-clamp: 1; }
 .board-name-short { display: none; }
-.is-compact .board-player-identity { padding-right: 17px; }
-.is-compact .board-player-name { font-size: var(--text-xs); }
 /* Narrow team columns (10-12 teams at 1280-1440px): the short name gets the whole first line, the pick number
    moves down to the meta line, and the photo, bye and a filled cell's arrow (history, not the next move) drop out. */
 .board-slot { container: board-slot / inline-size; }

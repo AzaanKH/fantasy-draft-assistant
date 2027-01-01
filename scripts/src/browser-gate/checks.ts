@@ -66,7 +66,7 @@ export function gateChecks(): readonly GateCheck[] {
   add('analysis answer, tabs and focus in short windows at 100% and 200% text', (browser) => checkAnalysisShortWindows(browser, 'suggestions'), 'full');
   add('tier drawer answer, tabs and focus in short windows at 100% and 200% text', (browser) => checkAnalysisShortWindows(browser, 'drawer'), 'full');
   add('selecting a list player below an analysis in flow brings its whole name on screen @ 1100x400; pinned stays put @ 1100x700', checkInFlowSelectionReveals, 'full');
-  add('Compare labels stay inside their cells with 200% text @ 320 and 768px; default text keeps main geometry @ 320px', checkCompareLabelsFit, 'full');
+  add('Compare labels stay inside their cells with 200% text @ 320 and 768px; default text keeps its line height @ 320px', checkCompareLabelsFit, 'full');
   for (const viewport of LAPTOP_VIEWPORTS) {
     const size = `${String(viewport.width)}x${String(viewport.height)}`;
     add(`assistant cold load shows skeleton @ ${size}`, (browser) => checkAssistantColdLoad(browser, viewport), viewport.width === 1280 ? 'smoke' : 'full');

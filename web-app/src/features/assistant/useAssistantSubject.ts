@@ -50,6 +50,8 @@ export interface AnalysisSubject {
 /** The subject plus the controls that change it. */
 export interface AssistantSubjectState {
   readonly subject: AnalysisSubject;
+  /** The reader's own selection; null while the analysis follows the leader. */
+  readonly selectedPlayerId: string | null;
   readonly viewedPlayerId: string | undefined;
   readonly viewedPosition: Position | null;
   readonly tab: AnalysisTab;
@@ -122,7 +124,9 @@ export function useAssistantSubject({
   readonly availabilityById: ReadonlyMap<string, NextPickAvailability>;
   readonly finalPick: boolean;
 }): AssistantSubjectState {
-  const [selectedPlayerId, setSelectedPlayerId] = useViewParam<string | null>('player', initialSelectedPlayerId);
+  // The starting selection applies until a reset; falling back to it afterwards would undo the reset.
+  const [startingPlayerId, setStartingPlayerId] = React.useState(initialSelectedPlayerId);
+  const [selectedPlayerId, setSelectedPlayerId] = useViewParam<string | null>('player', startingPlayerId);
   const [comparisonPlayerId, setComparisonPlayerId] = useViewParam<string | null>('against', null);
   const [tab, setTab] = useViewParam<AnalysisTab>('analysis', toAnalysisTab(initialLens), ['why', 'compare']);
   const [focusRequest, setFocusRequest] = React.useState({ count: 0, reveal: true });
@@ -150,6 +154,7 @@ export function useAssistantSubject({
     setFocusRequest((current) => ({ count: current.count + 1, reveal }));
   }, [choose, setTab]);
   const reset = React.useCallback((): void => {
+    setStartingPlayerId(null);
     setSelectedPlayerId(null);
     setComparisonPlayerId(null);
     setExpandRequest((current) => ({ playerId: null, count: current.count }));
@@ -226,6 +231,7 @@ export function useAssistantSubject({
 
   return {
     subject,
+    selectedPlayerId,
     viewedPlayerId,
     viewedPosition: recommendation?.position ?? (viewed.kind === 'unavailable' ? viewed.position : null),
     tab,

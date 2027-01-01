@@ -1,4 +1,5 @@
 import { useRankingLens } from '@/features/recommendations/useRankingLens';
+import { useIsPhone } from '@/hooks/useIsPhone';
 import { useViewParam } from '@/lib/use-view-param';
 import { useDraftState } from '@/workspace/WorkspaceProvider';
 import { useDraftView } from '@/workspace/useDraftView';
@@ -22,7 +23,16 @@ import './decision-hero.css';
  * from the main chunk, with placeholders where the page shows data.
  */
 
-export type AssistantView = 'suggestions' | 'tiers';
+export type AssistantView = 'suggestions' | 'tiers' | 'needs';
+
+const WIDE_VIEWS = ['suggestions', 'tiers'] as const;
+/** On a phone Roster needs is a view of its own; wider windows keep it in the dock under Suggestions. */
+const PHONE_VIEWS = ['suggestions', 'tiers', 'needs'] as const;
+const VIEW_LABELS: Readonly<Record<AssistantView, string>> = { suggestions: 'Suggestions', tiers: 'Position tiers', needs: 'Roster needs' };
+
+export function useAssistantView(): readonly [AssistantView, (view: AssistantView) => void] {
+  return useViewParam<AssistantView>('view', 'suggestions', useIsPhone() ? PHONE_VIEWS : WIDE_VIEWS);
+}
 
 /**
  * The analysis tabs. "Can I wait?" is not a tab: the take-now-or-wait answer is always visible above them, so a
@@ -55,6 +65,7 @@ export function AssistantViewTabs({
   /** Omitted while the page loads, which disables the tabs. */
   readonly onChange?: (view: AssistantView) => void;
 }): React.ReactElement {
+  const views = useIsPhone() ? PHONE_VIEWS : WIDE_VIEWS;
   return (
     <div
       className="rec-tabs rec-view-tabs"
@@ -63,14 +74,15 @@ export function AssistantViewTabs({
       onKeyDown={(event) => {
         if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
         event.preventDefault();
-        const next = view === 'suggestions' ? 'tiers' : 'suggestions';
-        const target = event.key === 'Home' ? 'suggestions' : event.key === 'End' ? 'tiers' : next;
-        if (!onChange) return;
+        const step = event.key === 'ArrowRight' ? 1 : -1;
+        const index = event.key === 'Home' ? 0 : event.key === 'End' ? views.length - 1 : ((views as readonly AssistantView[]).indexOf(view) + step + views.length) % views.length;
+        const target = views[index];
+        if (!onChange || !target) return;
         onChange(target);
         document.getElementById(`rec-view-${target}`)?.focus();
       }}
     >
-      {(['suggestions', 'tiers'] as const).map((item) => (
+      {views.map((item) => (
         <button
           key={item}
           id={`rec-view-${item}`}
@@ -83,7 +95,7 @@ export function AssistantViewTabs({
           disabled={!onChange}
           onClick={() => { onChange?.(item); }}
         >
-          {item === 'suggestions' ? 'Suggestions' : 'Position tiers'}
+          {VIEW_LABELS[item]}
         </button>
       ))}
     </div>
@@ -233,6 +245,8 @@ export function HeroTopRow({
   const currentLabel = currentPick <= config.totalTeams * config.totalRounds ? order.label(currentPick) : null;
   const nextLabel = pickWindow.nextPick === null ? null : order.label(pickWindow.nextPick);
   const nextTurn = formatNextTurn(picksUntilTurn(pickWindow), nextLabel);
+  // A phone's header already says whose turn it is.
+  if (useIsPhone()) return <div className="call-top"><LensToggle lens={lens} onChange={onLensChange} /></div>;
   return (
     <div className="call-top">
       {/* Waiting, the banner is visually hidden (the line beside it counts the picks) but stays mounted, so its
@@ -296,6 +310,8 @@ export function LeadHeading({
   readonly cardCount?: number;
 }): React.ReactElement {
   const shown = cardsShown && cardCount !== 0;
+  // A phone has no number keys, and searches on the Players screen.
+  if (useIsPhone()) return <h2 className="rec-phone-heading" hidden={!shown}>Other options</h2>;
   return (
     <div className="rec-section-heading rec-lead-heading">
       {/* Kept in the layout while hidden, so the row does not shift when a search starts. */}
@@ -328,6 +344,8 @@ export function SuggestionsLayout({
   /** An AssistantDockFrame. */
   readonly dock: React.ReactNode;
 }): React.ReactElement {
+  // A phone opens the analysis as a sheet, and the dock's panels are screens of their own.
+  if (useIsPhone()) return <div id="rec-view-panel-suggestions" role="tabpanel" aria-labelledby="rec-view-suggestions" className="rec-main">{main}</div>;
   return (
     <div id="rec-view-panel-suggestions" role="tabpanel" aria-labelledby="rec-view-suggestions">
       <div className="rec-layout">
@@ -354,19 +372,21 @@ export function AssistantSkeleton({
   readonly dock?: AssistantDock;
 }): React.ReactElement {
   const [lens] = useRankingLens();
-  const [view] = useViewParam<AssistantView>('view', 'suggestions', ['suggestions', 'tiers']);
+  const isPhone = useIsPhone();
+  const [view] = useAssistantView();
   const [tab] = useViewParam<AnalysisTab>('analysis', toAnalysisTab(analysisTab), ['why', 'compare']);
   const [storedDock] = useAssistantDock(analysisTab === 'roster');
   const dock = shownDock ?? storedDock;
   return (
-    <main className="assistant-workspace rec-workspace" aria-busy="true" data-suggestion-keys="">
+    <main className="assistant-workspace rec-workspace" aria-busy="true" data-suggestion-keys="" data-phone={isPhone ? '' : undefined}>
       <LoadingStatus label="Loading the Assistant" />
-      <DecisionHeroPlaceholder lens={lens} />
+      {isPhone ? null : <DecisionHeroPlaceholder lens={lens} />}
       <div className="rec-context">
         <AssistantViewTabs view={view} />
       </div>
-      {view === 'tiers' ? (
-        <div id="rec-view-panel-tiers" className="grid gap-3" aria-hidden="true">
+      {isPhone && view === 'suggestions' ? <DecisionHeroPlaceholder lens={lens} /> : null}
+      {view !== 'suggestions' ? (
+        <div id={`rec-view-panel-${view}`} className="grid gap-3" aria-hidden="true">
           <SkeletonBlock className="h-10 w-full" />
           {Array.from({ length: 8 }, (_, index) => <SkeletonBlock key={index} className="h-9 w-full" />)}
         </div>

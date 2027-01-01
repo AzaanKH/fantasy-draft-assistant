@@ -9,6 +9,7 @@ import { OFFENSIVE_POSITIONS, POSITIONS, type Player, type Position } from '@fan
 import { DECISION_LENS_LABELS, type Recommendation } from '@fantasy-draft/shared/draft';
 import { MAX_PLAYER_NAME_LENGTH } from '@fantasy-draft/shared/units';
 import { ArrowDown, ArrowLeft, ArrowRight, Check, Plus, Search, X } from 'lucide-react';
+import { useIsPhone } from '@/hooks/useIsPhone';
 import * as React from 'react';
 import { describeMissingAvailability, formatAvailabilityPercent, getNextPickAvailability, type NextPickAvailability } from '@/lib/next-pick-availability';
 import { useAssistantData } from './AssistantDataContext';
@@ -386,7 +387,13 @@ export function PositionTiersView({
   }, [players, filter, draftedPlayerIds, deferredQuery, showDrafted, bandSize]);
   // Only columns with matches render, and the grid declares exactly that many tracks: a sparse search never leaves
   // empty tracks for "More columns" to scroll into (R9-5).
-  const renderedColumns = React.useMemo(() => columns.filter((column) => column.groups.length > 0), [columns]);
+  // A phone shows one column: All is the overall order, and the position filter swaps in the others.
+  const isPhone = useIsPhone();
+  const overallOnly = isPhone && filter === 'ALL';
+  const renderedColumns = React.useMemo(
+    () => columns.filter((column) => column.groups.length > 0 && (!overallOnly || column.key === 'OVERALL')),
+    [columns, overallOnly]
+  );
   const anyMatches = renderedColumns.length > 0;
   const hasDraftedMatch = React.useMemo(() => {
     if (anyMatches || showDrafted || deferredQuery.trim() === '') return false;
@@ -478,7 +485,8 @@ export function PositionTiersView({
       </div>
       {cliff ? <CliffBanner cliff={cliff} /> : null}
       <div className="rec-pool-toolbar">
-        <label className="rec-search">
+        {/* On a phone, search belongs to Players; here it would only push the tiers down. A linked search still shows. */}
+        {isPhone && !query ? null : <label className="rec-search">
           <Search className="size-4" aria-hidden="true" />
           <span className="sr-only">Search players in tiers</span>
           <input ref={searchRef} maxLength={MAX_PLAYER_NAME_LENGTH} value={query} onChange={(event) => { setQuery(event.target.value); }} placeholder="Search player or team" aria-keyshortcuts="/"
@@ -488,7 +496,7 @@ export function PositionTiersView({
               <X className="size-3.5" aria-hidden="true" />
             </button>
           ) : null}
-        </label>
+        </label>}
         <div className="rec-filters" role="group" aria-label="Filter tiers by position">
           {FILTERS.map((position) => {
             const need = position === 'ALL' ? undefined : needs.find((item) => item.position === position);

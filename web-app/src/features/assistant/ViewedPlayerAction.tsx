@@ -15,7 +15,7 @@ import type { AssistantDraftMode } from './assistant-context';
  * trip back to the cards: Draft on your turn in a mock, Record (the Provisional Pick dialog) during live Manual
  * Continuity, and plain guidance otherwise. Both actions respect the workspace's shared pick lock.
  */
-export function ViewedPlayerAction({ player, playerName, mode, provider, nextPickLabel, isQueued = false, quiet = false, draftLabel = 'Draft', keepsFocus = false, onQueue }: {
+export function ViewedPlayerAction({ player, playerName, mode, provider, nextPickLabel, isQueued = false, quiet = false, draftLabel = 'Draft', keepsFocus = false, queueLabel, onQueue }: {
   /** Undefined when the viewed player has been drafted. */
   readonly player: Player | undefined;
   readonly playerName: string;
@@ -32,6 +32,8 @@ export function ViewedPlayerAction({ player, playerName, mode, provider, nextPic
    * turn again) instead of letting focus fall to the page while the button is disabled or gone. The decision hero.
    */
   readonly keepsFocus?: boolean;
+  /** A phone's hero: while the manager waits for a turn, queueing the call is the action, so it takes Draft's place. */
+  readonly queueLabel?: string;
   /** Queue toggle beside Draft; omitted for a drafted subject. */
   readonly onQueue?: (playerId: string) => void;
 }): React.ReactElement {
@@ -60,6 +62,14 @@ export function ViewedPlayerAction({ player, playerName, mode, provider, nextPic
   let note: string;
   if (mode === 'mock') {
     if (!player) note = `${playerName} can no longer be drafted.`;
+    else if (!canDraft && queueLabel && onQueue) {
+      note = '';
+      control = (
+        <Button className="rec-action" variant={isQueued || quiet ? 'outline' : 'default'} aria-pressed={isQueued} onClick={() => { onQueue(player.id); }}>
+          {isQueued ? <><Check aria-hidden="true" /> Queued</> : queueLabel}
+        </Button>
+      );
+    }
     else if (!canDraft) note = isMyTurn ? 'A keeper occupies this pick.' : `Waiting for your turn${nextPickLabel ? ` at ${nextPickLabel}` : ''}.`;
     else if (!canDraftPlayer(player)) note = `${player.position} limit reached.`;
     else {
@@ -104,7 +114,7 @@ export function ViewedPlayerAction({ player, playerName, mode, provider, nextPic
       {control || (player && onQueue) ? (
         <span className="rec-viewed-action-buttons">
           {control ? <span ref={controlRef} className="rec-viewed-action-control">{control}</span> : null}
-          {player && onQueue ? (
+          {player && onQueue && !queueLabel ? (
             <Button variant={isQueued ? 'secondary' : 'outline'} size="icon-sm" aria-pressed={isQueued}
               aria-label={isQueued ? `Remove ${player.name} from queue` : `Add ${player.name} to queue`}
               title={isQueued ? 'Remove from queue' : 'Add to queue'} onClick={() => { onQueue(player.id); }}>

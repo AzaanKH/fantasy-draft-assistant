@@ -72,9 +72,9 @@ export function compactPlayerName(name: string, { form, position, among = [] }: 
 const BOARD_NAME_MAX = 12;
 
 /** The board's narrow-column name: the short name, or the surname alone when even that is too long. */
-export function boardPlayerName(name: string, position?: Position, team?: string): string {
+export function boardPlayerName(name: string, position?: Position, team?: string, maxLength = BOARD_NAME_MAX): string {
   const short = shortPlayerName(name, position, team);
-  if (short.length <= BOARD_NAME_MAX || position === 'DEF') return short;
+  if (short.length <= maxLength || position === 'DEF') return short;
   const parts = short.split(' ');
   return parts.length > 1 && parts[0]?.endsWith('.') ? parts.slice(1).join(' ') : short;
 }

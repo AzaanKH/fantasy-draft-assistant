@@ -7,6 +7,7 @@ import { createSlotSequence } from '@fantasy-draft/shared/draft';
 import { type DraftType } from '@fantasy-draft/shared/sync';
 import * as React from 'react';
 import { useLeagueTimingEvidence } from '@/hooks/useLeagueTimingEvidence';
+import { useIsPhone } from '@/hooks/useIsPhone';
 import { Pause, Play, RotateCcw, Settings2, SkipForward } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -104,6 +105,7 @@ export function MockDraftControls({
   readonly isMockReady: boolean;
   readonly sessionMode: DraftSessionMode;
 }): React.ReactElement | null {
+  const isPhone = useIsPhone();
   const workspace = useWorkspace();
   // Other surfaces (Practice without a league, Mock rules) open this dialog through the store flag.
   const [isOpen, setIsOpen] = React.useState(() => workspace.draft.getState().mockAutoAdvance.settingsOpen);
@@ -290,7 +292,25 @@ export function MockDraftControls({
   const requestRestart = (): void => { if (needsConfirm) setConfirming('restart'); else restart(); };
   // Mid-draft rule edits only apply on restart, so the footer offers restart or discard instead of a plain close.
   const pendingRules = draftStarted && rulesChanged;
-  const ruleInput = (label: string, key: 'teams' | 'rounds' | 'slot', min: number, max: number): React.ReactElement => (
+  /** A phone picks the number from its native list, which needs no keyboard and offers only valid values. */
+  const ruleSelect = (label: string, key: 'teams' | 'rounds' | 'slot', min: number, max: number): React.ReactElement => (
+    <label className="grid content-start gap-1 text-xs text-muted-foreground last:odd:col-span-2">
+      <span>{label}</span>
+      <Select
+        className={`w-full min-w-0 ${TOUCH}`}
+        value={rules[key]}
+        onValueChange={(value) => {
+          const next = { ...rules, [key]: value };
+          // Fewer teams can leave the chosen slot off its own list.
+          next.slot = String(Math.min(Number(next.slot), Number(next.teams)));
+          setRules(next);
+          if (!draftStarted) commitRules(next);
+        }}
+        options={Array.from({ length: max - min + 1 }, (_, index) => ({ value: String(min + index), label: String(min + index) }))}
+      />
+    </label>
+  );
+  const ruleInput = (label: string, key: 'teams' | 'rounds' | 'slot', min: number, max: number): React.ReactElement => isPhone ? ruleSelect(label, key, min, max) : (
     <label className="grid content-start gap-1 text-xs text-muted-foreground">
       <span>{label}</span>
       <Input
@@ -322,7 +342,7 @@ export function MockDraftControls({
             disabled={currentPick > totalPicks}
           >
             {isPaused ? <Play className="size-3.5" /> : <Pause className="size-3.5" />}
-            {isPaused ? 'Resume' : 'Pause'}
+            <span className="mock-control-label">{isPaused ? 'Resume' : 'Pause'}</span>
           </Button>
           {isPaused ? (
             <Button
@@ -336,7 +356,7 @@ export function MockDraftControls({
               disabled={(isMyTurn && !keeperAtCurrentPick) || currentPick > totalPicks}
             >
               <SkipForward className="size-3.5" />
-              CPU pick
+              <span className="mock-control-label">CPU pick</span>
             </Button>
           ) : null}
         </>
@@ -350,7 +370,7 @@ export function MockDraftControls({
         className={`text-xs ${TOUCH}`}
       >
         {sessionMode === 'mock' ? <Settings2 className="size-3.5" /> : <Play className="size-3.5" />}
-        {sessionMode === 'mock' ? 'Settings' : 'Start mock'}
+        {sessionMode === 'mock' ? <span className="mock-control-label">Settings</span> : 'Start mock'}
       </Button>
 
       <Dialog open={isOpen} onOpenChange={setIsOpen}>
@@ -467,13 +487,13 @@ export function MockDraftControls({
           </section>
 
           <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-            <span className="mr-1">CPU pick speed</span>
+            <span className="mr-1 max-sm:basis-full">CPU pick speed</span>
             {CPU_PICK_PACE_OPTIONS.map((option) => (
               <Button
                 key={option.value}
                 variant={mockSettings.cpuPickPace === option.value ? 'secondary' : 'outline'}
                 size="sm"
-                className={`h-8 text-xs ${TOUCH}`}
+                className={`h-8 text-xs max-sm:flex-1 ${TOUCH}`}
                 aria-pressed={mockSettings.cpuPickPace === option.value}
                 onClick={() => {
                   sendWorkspaceCommand(workspace, 'setMockSettings', { cpuPickPace: option.value });
