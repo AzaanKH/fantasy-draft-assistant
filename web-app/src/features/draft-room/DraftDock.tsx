@@ -1,4 +1,4 @@
-import { usePhoneDraftTab, type PhoneDraftTab } from '@/components/PhoneTabBar';
+import { PhoneQueueToggle, usePhoneDraftTab, type PhoneDraftTab } from '@/components/PhoneTabBar';
 import { useViewParam } from '@/lib/use-view-param';
 import { DECISION_LENS_LABELS } from '@fantasy-draft/shared/draft';
 import { useDraftView } from '@/workspace/useDraftView';
@@ -39,7 +39,7 @@ function DockTab({
   );
 }
 
-/** The phone's Players, Queue or Roster screen: the dock's panel without its tabs (PhoneTabBar switches them). */
+/** The phone's Players (all or queued) or Roster screen: the dock's panel without its tabs (PhoneTabBar switches them). */
 export function PhoneDraftPanel({ tab, onOpenAssistant }: {
   readonly tab: Exclude<PhoneDraftTab, 'board'>;
   readonly onOpenAssistant: (target: AssistantNavigationTarget) => void;
@@ -51,8 +51,8 @@ export function PhoneDraftPanel({ tab, onOpenAssistant }: {
   return (
     <section className="draft-dock" aria-label={tab === 'players' ? 'Available players' : tab === 'queue' ? 'Your queue' : 'Your roster'} data-focus-return="">
       <div className={cn('draft-dock-panel', tab === 'players' && 'is-pool')}>
-        {tab === 'players' ? <DraftPlayerPool onOpenAssistant={onOpenAssistant} />
-          : tab === 'queue' ? <DraftQueuePanel onBrowse={() => { setTab('players'); }} onView={draftOver ? undefined : (playerId) => { onOpenAssistant({ lens: 'why', selectedPlayerId: playerId }); }} />
+        {tab === 'players' ? <DraftPlayerPool onOpenAssistant={onOpenAssistant} toolbarEnd={<PhoneQueueToggle />} />
+          : tab === 'queue' ? <DraftQueuePanel headingEnd={<PhoneQueueToggle />} onBrowse={() => { setTab('players'); }} onView={draftOver ? undefined : (playerId) => { onOpenAssistant({ lens: 'why', selectedPlayerId: playerId }); }} />
             : <DraftRosterPanel />}
       </div>
     </section>

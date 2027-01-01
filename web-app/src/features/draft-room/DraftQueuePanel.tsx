@@ -26,7 +26,9 @@ function QueueRowPlaceholder({ index }: { readonly index: number }): React.React
   );
 }
 
-export function DraftQueuePanel({ onBrowse, onView }: {
+export function DraftQueuePanel({ headingEnd, onBrowse, onView }: {
+  /** A phone's way back to every player, kept beside the heading in every state. */
+  readonly headingEnd?: React.ReactNode;
   readonly onBrowse?: () => void;
   /** Opens a player's analysis from their name. */
   readonly onView?: ((playerId: string) => void) | undefined;
@@ -49,10 +51,19 @@ export function DraftQueuePanel({ onBrowse, onView }: {
     return player ? [player] : [];
   });
 
+  const phoneHeading = isPhone ? (
+    <div className="phone-queue-heading">
+      <h2>Your queue</h2>
+      {queuedPlayers.length > 0 ? <Button variant="ghost" className="h-11" aria-pressed={editing} onClick={() => { setEditing(!editing); }}>{editing ? 'Done' : 'Edit'}</Button> : null}
+      {headingEnd}
+    </div>
+  ) : null;
+
   // The queue's length is known before its players' details load.
   if (isLoading && queuedPlayerIds.length > 0) {
     return (
       <div className="draft-queue-list">
+        {phoneHeading}
         {queuedPlayerIds.map((playerId, index) => <QueueRowPlaceholder key={playerId} index={index} />)}
       </div>
     );
@@ -60,21 +71,19 @@ export function DraftQueuePanel({ onBrowse, onView }: {
 
   if (queuedPlayers.length === 0) {
     return (
-      <div className="draft-queue-empty">
-        <p className="text-sm font-medium">Your queue is empty</p>
-        {onBrowse ? <Button variant="outline" size="sm" className="mt-3" onClick={onBrowse}>Browse players</Button> : null}
-      </div>
+      <>
+        {phoneHeading}
+        <div className="draft-queue-empty">
+          <p className="text-sm font-medium">Your queue is empty</p>
+          {onBrowse ? <Button variant="outline" size="sm" className="mt-3" onClick={onBrowse}>Browse players</Button> : null}
+        </div>
+      </>
     );
   }
 
   return (
     <div className="draft-queue-list">
-      {isPhone ? (
-        <div className="phone-queue-heading">
-          <h2>{String(queuedPlayers.length)} queued</h2>
-          <Button variant="ghost" className="h-11" aria-pressed={editing} onClick={() => { setEditing(!editing); }}>{editing ? 'Done' : 'Edit'}</Button>
-        </div>
-      ) : null}
+      {phoneHeading}
       {queuedPlayers.map((player, index) => (
         <div key={player.id} className="draft-queue-row">
           <span className="draft-queue-index">

@@ -6,7 +6,7 @@ import { DraftQueuePanel } from '@/features/draft-room/DraftQueuePanel';
 import { createDraftStore, type DraftStoreApi } from '@/stores/draftStore';
 import { VISUAL_PLAYERS } from '@/visual/VisualApp';
 import { WorkspaceTestProvider } from '@/workspace/workspace-test-helpers';
-import { PhoneTabBar } from './PhoneTabBar';
+import { PhoneQueueToggle, PhoneTabBar } from './PhoneTabBar';
 import { BottomSheet } from './ui/sheet';
 
 vi.mock('@/hooks/usePlayerData', () => ({ usePlayerDataQuery: () => ({ players: VISUAL_PLAYERS, isLoading: false }) }));
@@ -45,13 +45,26 @@ it('opens a draft screen from the Assistant and leads to the review once the dra
   store.getState().setSessionMode('mock');
   render(createElement(PhoneTabBar, { route: 'assistant', onNavigate }));
   expect(button('Assistant').getAttribute('aria-current')).toBe('page');
-  tap('Queue');
+  tap('Board');
   expect(onNavigate).toHaveBeenCalledWith('draft');
-  expect(window.location.search).toBe('?tools=queue');
+  expect(window.location.search).toBe('?tools=board');
   VISUAL_PLAYERS.slice(0, 2).forEach((player, index) => {
     act(() => { store.getState().markPlayerDrafted(player.id, player.name, player.position, index, 'Team'); });
   });
   expect(button('Review')).toBeTruthy();
+});
+
+it('opens the queue inside Players and goes back from the same button', () => {
+  const [first] = VISUAL_PLAYERS;
+  if (!first) throw new Error('Missing fixture');
+  store.getState().togglePlayerShortlisted(first.id);
+  render(createElement('div', null, createElement(PhoneQueueToggle), createElement(PhoneTabBar, { route: 'draft', onNavigate: vi.fn() })));
+  tap('Queue, 1 player');
+  expect(window.location.search).toBe('?tools=queue');
+  expect(button('Queue, 1 player').getAttribute('aria-pressed')).toBe('true');
+  expect(button('Players').getAttribute('aria-current')).toBe('page');
+  tap('Queue, 1 player');
+  expect(button('Queue, 1 player').getAttribute('aria-pressed')).toBe('false');
 });
 
 it('swaps Draft for the order controls while the queue is edited', () => {
