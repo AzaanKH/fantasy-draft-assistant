@@ -1,7 +1,6 @@
 import * as React from 'react';
 import { createPortal } from 'react-dom';
 import { PHONE_ACTIONS_ID } from '@/components/phone-actions';
-import { usePhoneDraftTab } from '@/components/PhoneTabBar';
 import { useIsPhone } from '@/hooks/useIsPhone';
 import type { AssistantNavigationTarget } from '@/features/assistant/assistant-navigation';
 import { LoadingStatus } from '@/components/skeletons';
@@ -9,7 +8,8 @@ import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { usePlayerDataQuery } from '@/hooks/usePlayerData';
 import { LAYOUT_TOKENS, useLayoutPx } from '@/lib/layout-tokens';
 import { DraftBoard } from './DraftBoard';
-import { DraftDock, PhoneDraftPanel } from './DraftDock';
+import { DraftDock } from './DraftDock';
+import { PhoneDraftRoom } from './PhoneDraftRoom';
 import {
   clampBoardHeight,
   clearStoredBoardHeight,
@@ -94,10 +94,9 @@ export function DraftWorkspace(props: DraftWorkspaceProps): React.ReactElement {
   return useIsPhone() ? <PhoneDraftWorkspace {...props} /> : <WideDraftWorkspace {...props} />;
 }
 
-/** One screen per tab, each the height of the window, so a phone never nests a list's scroll inside the page's. */
+/** As tall as the window, so a phone never nests a list's scroll inside the page's. */
 function PhoneDraftWorkspace({ notices, onOpenAssistant, roundWindowSize, setupChecklist, toolbarActions }: DraftWorkspaceProps): React.ReactElement {
   const { isLoading } = usePlayerDataQuery();
-  const [tab] = usePhoneDraftTab();
   // The header renders before this page, but only its committed slot can hold the portal.
   const [slot, setSlot] = React.useState<HTMLElement | null>(null);
   React.useLayoutEffect(() => { setSlot(document.getElementById(PHONE_ACTIONS_ID)); }, []);
@@ -108,9 +107,7 @@ function PhoneDraftWorkspace({ notices, onOpenAssistant, roundWindowSize, setupC
       {slot && toolbarActions ? createPortal(toolbarActions, slot) : null}
       {notices}
       {setupChecklist ? <div className="phone-checklist">{setupChecklist}</div> : null}
-      <div className="draft-workspace-stack">
-        {tab === 'board' ? <DraftBoard fillsSpace roundWindowSize={roundWindowSize} /> : <PhoneDraftPanel tab={tab} onOpenAssistant={onOpenAssistant} />}
-      </div>
+      <PhoneDraftRoom roundWindowSize={roundWindowSize} onOpenAssistant={onOpenAssistant} />
     </main>
   );
 }

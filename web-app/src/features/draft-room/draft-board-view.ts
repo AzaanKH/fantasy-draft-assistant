@@ -5,30 +5,11 @@ import type { DraftType } from '@fantasy-draft/shared/sync';
 interface DraftBoardCurrentView {
   readonly activeRound: number | null;
   readonly activeTeamIndex: number;
-  readonly mobileTeamIndices: readonly number[];
   readonly upcomingMyPickNumber: number | null;
 }
 
 function clamp(value: number, minimum: number, maximum: number): number {
   return Math.min(maximum, Math.max(minimum, value));
-}
-
-export function getCenteredTeamSlice(
-  centerTeamIndex: number,
-  totalTeams: number,
-  requestedSize: number = 3
-): readonly number[] {
-  if (totalTeams <= 0 || requestedSize <= 0) return [];
-
-  const size = Math.min(totalTeams, requestedSize);
-  const normalizedCenter = clamp(centerTeamIndex, 0, totalTeams - 1);
-  const start = clamp(
-    normalizedCenter - Math.floor(size / 2),
-    0,
-    totalTeams - size
-  );
-
-  return Array.from({ length: size }, (_, offset) => start + offset);
 }
 
 export function getDraftBoardCurrentView({
@@ -64,7 +45,6 @@ export function getDraftBoardCurrentView({
   return {
     activeRound: isComplete ? null : order.at(activePickNumber).round,
     activeTeamIndex,
-    mobileTeamIndices: getCenteredTeamSlice(activeTeamIndex, totalTeams),
     upcomingMyPickNumber: picksUntilMyTurn === null
       ? null
       : currentPick + picksUntilMyTurn,

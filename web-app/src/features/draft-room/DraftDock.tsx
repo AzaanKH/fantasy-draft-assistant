@@ -1,8 +1,6 @@
-import { PhoneQueueToggle, usePhoneDraftTab, type PhoneDraftTab } from '@/components/PhoneTabBar';
 import { useViewParam } from '@/lib/use-view-param';
 import { DECISION_LENS_LABELS } from '@fantasy-draft/shared/draft';
 import { useDraftView } from '@/workspace/useDraftView';
-import { useDraftState } from '@/workspace/WorkspaceProvider';
 import { RANKING_LABELS } from '@/lib/demo-mode';
 import * as React from 'react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
@@ -36,26 +34,6 @@ function DockTab({
       {label}
       {count !== undefined ? <span className="draft-dock-count">{count}</span> : null}
     </TabsTrigger>
-  );
-}
-
-/** The phone's Players (all or queued) or Roster screen: the dock's panel without its tabs (PhoneTabBar switches them). */
-export function PhoneDraftPanel({ tab, onOpenAssistant }: {
-  readonly tab: Exclude<PhoneDraftTab, 'board'>;
-  readonly onOpenAssistant: (target: AssistantNavigationTarget) => void;
-}): React.ReactElement {
-  const [, setTab] = usePhoneDraftTab();
-  // Once every pick is made the Assistant is the review, so queued names have no analysis to open.
-  const totalPicks = useDraftState((state) => state.config.totalTeams * state.config.totalRounds);
-  const draftOver = useDraftView((view) => view.currentPick > totalPicks);
-  return (
-    <section className="draft-dock" aria-label={tab === 'players' ? 'Available players' : tab === 'queue' ? 'Your queue' : 'Your roster'} data-focus-return="">
-      <div className={cn('draft-dock-panel', tab === 'players' && 'is-pool')}>
-        {tab === 'players' ? <DraftPlayerPool onOpenAssistant={onOpenAssistant} toolbarEnd={<PhoneQueueToggle />} />
-          : tab === 'queue' ? <DraftQueuePanel headingEnd={<PhoneQueueToggle />} onBrowse={() => { setTab('players'); }} onView={draftOver ? undefined : (playerId) => { onOpenAssistant({ lens: 'why', selectedPlayerId: playerId }); }} />
-            : <DraftRosterPanel />}
-      </div>
-    </section>
   );
 }
 

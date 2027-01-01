@@ -19,10 +19,10 @@ import { useBoardFollowLive } from './useBoardFollowLive';
 import { getDraftBoardCurrentView } from './draft-board-view';
 import { usePrefersReducedMotion } from '@/components/motion';
 
-/** Tailwind's sm breakpoint: below it the current-pick view shows only the teams around the live pick. */
+/** Tailwind's sm breakpoint: below it the board is always the full one, swiped sideways. */
 const WIDE_BOARD_QUERY = '(min-width: 40rem)';
 
-const MOBILE_ROUND_COLUMN_WIDTH = 44;
+const PHONE_ROUND_COLUMN_WIDTH = 44;
 /**
  * Narrow enough that 10 and 12 teams fit without sideways scrolling from 1280px; below 120px a cell switches to
  * its narrow layout (draft-board.css). 14+ teams still scroll.
@@ -67,7 +67,6 @@ function EmptyPick({
   isActive,
   isUpcoming,
   isMyTeam,
-  compact,
 }: {
   readonly pickNumber: number;
   readonly slot: SlotRef;
@@ -75,11 +74,10 @@ function EmptyPick({
   readonly isActive: boolean;
   readonly isUpcoming: boolean;
   readonly isMyTeam: boolean;
-  readonly compact: boolean;
 }): React.ReactElement {
   const Direction = slot.endsRound ? ArrowDown : slot.direction === 'forward' ? ArrowRight : ArrowLeft;
   return (
-    <div className={cn('board-empty-pick', compact && 'is-compact')}>
+    <div className="board-empty-pick">
       <span className="board-pick-number">{slot.label}</span>
       {isActive ? (
         <div className="board-clock-label">
@@ -104,21 +102,18 @@ function FilledPick({
   pick,
   player,
   isLanding,
-  compact,
   slot,
 }: {
   readonly pick: BoardPick;
   readonly player?: Player;
   /** The pick just landed in this session: its position colour wipes in once. */
   readonly isLanding: boolean;
-  readonly compact: boolean;
   readonly slot: SlotRef;
 }): React.ReactElement {
   const Direction = slot.endsRound ? ArrowDown : slot.direction === 'forward' ? ArrowRight : ArrowLeft;
   return (
     <div className={cn(
       'board-filled-pick',
-      compact && 'is-compact',
       pick.source === 'provisional' && 'is-provisional',
       pick.source === 'reserved' && 'is-keeper',
       isLanding && 'is-landing'
@@ -143,17 +138,15 @@ function FilledPick({
         ) : null}
       </div>
       <Direction className="board-pick-direction" aria-hidden="true" size={13} />
-      {!compact ? (
-        <span data-pick-identity className="board-player-photo">
-          <PlayerHeadshot
-            playerId={pick.playerId}
-            name={pick.playerName}
-            position={pick.position}
-            className="size-full rounded-tl-lg"
-            imageClassName="object-top"
-          />
-        </span>
-      ) : null}
+      <span data-pick-identity className="board-player-photo">
+        <PlayerHeadshot
+          playerId={pick.playerId}
+          name={pick.playerName}
+          position={pick.position}
+          className="size-full rounded-tl-lg"
+          imageClassName="object-top"
+        />
+      </span>
     </div>
   );
 }
@@ -164,7 +157,8 @@ interface DraftGridProps {
   readonly activeSlotRef: React.RefObject<HTMLDivElement | null>;
   readonly boardHeight: number;
   readonly boardRef: React.RefObject<HTMLDivElement | null>;
-  readonly compact: boolean;
+  /** Phones give the round labels less room, and the teams more. */
+  readonly narrowRounds: boolean;
   readonly currentPick: number;
   readonly draftType: DraftType;
   readonly latestPickNumber: number;
@@ -186,7 +180,7 @@ function DraftGrid({
   activeSlotRef,
   boardHeight,
   boardRef,
-  compact,
+  narrowRounds,
   currentPick,
   draftType,
   latestPickNumber,
@@ -204,16 +198,12 @@ function DraftGrid({
   const totalRounds = Math.ceil(totalPicks / totalTeams);
   const order = React.useMemo(() => createSlotSequence({ type: draftType, teams: totalTeams, rounds: totalRounds }),
     [draftType, totalTeams, totalRounds]);
-  const roundColumnWidth = compact
-    ? MOBILE_ROUND_COLUMN_WIDTH
+  const roundColumnWidth = narrowRounds
+    ? PHONE_ROUND_COLUMN_WIDTH
     : STICKY_ROUND_COLUMN_WIDTH;
   const gridStyle: React.CSSProperties = {
-    gridTemplateColumns: compact
-      ? `${String(roundColumnWidth)}px repeat(${String(teamIndices.length)}, minmax(0, 1fr))`
-      : `${String(roundColumnWidth)}px repeat(${String(teamIndices.length)}, minmax(${String(TEAM_COLUMN_MIN_WIDTH)}px, 1fr))`,
-    minWidth: compact
-      ? '100%'
-      : `${String(roundColumnWidth + teamIndices.length * TEAM_COLUMN_MIN_WIDTH)}px`,
+    gridTemplateColumns: `${String(roundColumnWidth)}px repeat(${String(teamIndices.length)}, minmax(${String(TEAM_COLUMN_MIN_WIDTH)}px, 1fr))`,
+    minWidth: `${String(roundColumnWidth + teamIndices.length * TEAM_COLUMN_MIN_WIDTH)}px`,
   };
 
   return (
@@ -304,7 +294,6 @@ function DraftGrid({
                         slot={slot}
                         player={playersById.get(pick.playerId)}
                         isLanding={pickNumber === landingPickNumber}
-                        compact={compact}
                       />
                     ) : (
                       <EmptyPick
@@ -314,7 +303,6 @@ function DraftGrid({
                         isActive={isActive}
                         isUpcoming={isUpcoming}
                         isMyTeam={isMyTeam}
-                        compact={compact}
                       />
                     )}
                   </div>
@@ -394,9 +382,11 @@ export function DraftBoard({
   const currentPick = useDraftView((view) => view.currentPick);
   const draftHistory = useDraftState((state) => state.draftHistory);
   const preloadedKeepers = useDraftState((state) => state.preloadedKeepers);
-  const [mode, setMode] = useViewParam<BoardMode>('board', 'current', ['current', 'full']);
+  const [chosenMode, setMode] = useViewParam<BoardMode>('board', 'current', ['current', 'full']);
   const reduceMotion = usePrefersReducedMotion();
   const isWideBoard = useMediaQuery(WIDE_BOARD_QUERY);
+  // A phone swipes across the whole board; it has no view to choose.
+  const mode = isWideBoard ? chosenMode : 'full';
   const currentBoardRef = React.useRef<HTMLDivElement>(null);
   const currentSlotRef = React.useRef<HTMLDivElement>(null);
   const fullBoardRef = React.useRef<HTMLDivElement>(null);
@@ -503,7 +493,9 @@ export function DraftBoard({
     picksByNumber,
     playersById,
     roundNumbers,
+    teamIndices: allTeamIndices,
     teamNames,
+    narrowRounds: !isWideBoard,
     totalPicks,
     totalTeams: config.totalTeams,
     draftType: config.draftType,
@@ -554,16 +546,12 @@ export function DraftBoard({
           {...gridProps}
           boardRef={currentBoardRef}
           activeSlotRef={currentSlotRef}
-          teamIndices={isWideBoard ? allTeamIndices : currentView.mobileTeamIndices}
-          compact={!isWideBoard}
         />
       ) : (
         <DraftGrid
           {...gridProps}
           boardRef={fullBoardRef}
           activeSlotRef={fullSlotRef}
-          teamIndices={allTeamIndices}
-          compact={false}
         />
       )}
     </section>

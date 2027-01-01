@@ -3,7 +3,7 @@
 :root { --phone-tabs-height: 0px; }
 @media (max-width: 639px) {
   .dialog-content, .dialog-content .border-t { border-color: var(--color-border); }
-  :root { --phone-tabs-height: calc(max(56px, 2.5rem + 16px) + env(safe-area-inset-bottom, 0px)); --pool-row-height: 60px; --pool-heading-height: 30px; }
+  :root { --phone-tabs-height: calc(max(48px, 1.5rem + 20px) + env(safe-area-inset-bottom, 0px)); --pool-row-height: 60px; --pool-heading-height: 30px; --board-header-height: 40px; --board-round-height: 56px; }
   html { -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; overscroll-behavior: none; }
   button, a, summary, [role=tab] { touch-action: manipulation; -webkit-user-select: none; user-select: none; }
   /* iOS zooms the page into any smaller input. */
@@ -12,7 +12,7 @@
 }
 
 /* Header */
-.phone-header { padding-top: env(safe-area-inset-top, 0px); }
+.phone-header { container: phone-header / inline-size; padding-top: env(safe-area-inset-top, 0px); }
 .phone-header-row { display: flex; align-items: center; gap: 4px; min-height: 56px; padding: 6px 4px 6px 12px; }
 /* One line tall: a name that no longer fits beside the mark wraps out of sight instead of being cut. */
 .phone-brand { overflow: hidden; display: flex; flex-wrap: wrap; height: max(26px, 1.5rem); flex: 1; align-items: center; gap: 8px; min-width: 0; font-size: var(--text-base); font-weight: 700; }
@@ -39,35 +39,65 @@
 /* The finished draft's one next step is its review. */
 [data-complete] > .phone-header-row > .phone-header-actions { display: none; }
 
+/* Enlarged text: the turn takes its own line, instead of a column one word wide. */
+@container phone-header (max-width: 14rem) {
+  .phone-header-row:has(> .draft-turn-banner) { flex-wrap: wrap; }
+  .phone-header .phone-header-row > .draft-turn-banner { flex-basis: 100%; }
+}
+
 /* Tab bar */
-.phone-tabs { position: fixed; z-index: 40; inset: auto 0 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); height: var(--phone-tabs-height); padding-bottom: env(safe-area-inset-bottom, 0px); border-top: 1px solid var(--color-border); background: var(--color-card); }
+.phone-tabs { position: fixed; z-index: 40; inset: auto 0 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); height: var(--phone-tabs-height); padding-bottom: env(safe-area-inset-bottom, 0px); border-top: 1px solid var(--color-border); background: var(--color-card); }
 .phone-tabs { container: phone-tabs / inline-size; }
-@container phone-tabs (max-width: 19rem) { .phone-tabs button > span:last-child { font-size: .5625rem; } }
-.phone-tabs button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-width: 0; color: var(--color-muted-foreground); font-size: var(--text-2xs); line-height: 1; font-weight: 600; }
+/* Enlarged text: the words say more than the icons. */
+@container phone-tabs (max-width: 14rem) { .phone-tabs svg { display: none; } }
+.phone-tabs button { display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 0; color: var(--color-muted-foreground); font-size: var(--text-sm); line-height: 1; font-weight: 600; }
 .phone-tabs button > span:last-child { max-width: 100%; overflow: hidden; }
 .phone-tabs button[aria-current] { color: var(--color-primary); }
 .phone-tabs button:active { background: var(--color-surface-raised); }
 .phone-tabs button:focus-visible { outline: 2px solid var(--color-ring); outline-offset: -3px; }
 
-/* Draft room: each screen fills the window between the two bars. */
+/* Draft room: the board fills the window between the two bars, and the panel lies over its lower part. */
 .draft-workspace[data-phone] { height: calc(100dvh - var(--draft-header-height, 56px) - var(--phone-tabs-height)); gap: 8px; padding: 0; overflow: hidden; }
-.draft-workspace[data-phone] > .draft-workspace-stack > * { flex: 1 1 0; min-height: 0; border: 0; border-radius: 0; }
-.draft-workspace[data-phone] .draft-dock { background: var(--color-background); }
-.draft-workspace[data-phone] .draft-dock-panel { padding: 12px 12px 0; }
+.phone-room { --panel-bar: max(56px, 1.5rem + 24px); --panel-top: var(--panel-split-top, 178px); position: relative; flex: 1 1 0; min-height: 0; overflow: clip; }
+.phone-room[data-panel=list] { --panel-top: 0px; }
+.phone-room[data-panel=board] { --panel-top: calc(100% - var(--panel-bar)); }
+.phone-room-board { display: flex; flex-direction: column; height: var(--panel-top); }
+/* A covered board keeps its split height, and a moving panel uncovers a board that is already laid out. */
+.phone-room[data-panel=list] .phone-room-board { height: var(--panel-split-top, 178px); }
+.phone-room[data-moving] .phone-room-board { height: calc(100% - var(--panel-bar)); }
+.phone-room-board > .draft-board { flex: 1 1 0; min-height: 0; border: 0; border-radius: 0; }
+.draft-dock.phone-panel { position: absolute; z-index: 30; inset: 0; height: 100%; min-height: 0; border: 0; border-top: 1px solid var(--color-border); border-radius: var(--radius-lg) var(--radius-lg) 0 0; background: var(--color-background); box-shadow: 0 -12px 24px -12px rgb(0 0 0 / .5); transform: translateY(var(--panel-top)); transition: transform var(--motion-duration-layout) var(--motion-ease-drawer); }
+.phone-room[data-panel=list]:not([data-moving]) .phone-panel { border-top-color: transparent; border-radius: 0; }
+.phone-room[data-dragging] .phone-panel { transition: none; }
+.phone-panel-bar { position: relative; display: flex; align-items: center; height: var(--panel-bar); padding: 8px 4px 0 8px; touch-action: none; }
+.phone-panel-bar::before { content: ""; position: absolute; top: 6px; left: calc(50% - 18px); width: 36px; height: 4px; border-radius: 2px; background: var(--color-border); }
+.phone-panel-tabs { display: flex; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; touch-action: pan-x; }
+.phone-panel-tabs button { position: relative; flex: none; min-height: 44px; padding-inline: 8px; color: var(--color-muted-foreground); font-size: var(--text-sm); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.phone-panel-tabs button[aria-pressed=true] { color: var(--color-foreground); }
+.phone-panel-tabs button[aria-pressed=true]::after { content: ""; position: absolute; inset: auto 8px 4px; height: 2px; background: var(--color-primary); }
+.phone-panel-icon { display: grid; flex: none; place-items: center; width: 44px; height: 44px; border-radius: var(--radius-sm); color: var(--color-muted-foreground); }
+.phone-panel-bar button:focus-visible { outline: 2px solid var(--color-ring); outline-offset: -3px; }
+.phone-panel-body { display: flex; flex-direction: column; height: calc(100% - var(--panel-bar) - var(--panel-top)); }
+.phone-room[data-panel=board] .phone-panel-body { height: 0; overflow: hidden; }
+.phone-room[data-moving] .phone-panel-body { height: calc(100% - var(--panel-bar)); }
+.phone-panel-body > .draft-dock-panel { flex: 1 1 0; min-height: 0; padding: 4px 12px 0; }
+.phone-panel-body:not([data-search]) .draft-player-search { display: none; }
+@media (prefers-reduced-motion: reduce) { .draft-dock.phone-panel { transition: none; } }
 .phone-checklist { flex: none; max-height: 40%; overflow-y: auto; padding: 8px 12px 0; }
 
-/* Board: the header and the yellow cell already name the pick. */
-[data-phone] .board-toolbar { flex-direction: row; align-items: center; justify-content: space-between; padding: 8px 12px; }
-[data-phone] .board-title, [data-phone] .board-current-pick { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-[data-phone] .board-subtitle { margin: 0; }
-[data-phone] .board-view-toggle button { height: 44px; padding-inline: 10px; }
+/* Board: the header and the yellow cell already name the pick, so only "Jump to live pick" stays, over the board. */
+[data-phone] .board-toolbar { position: absolute; z-index: 31; right: 0; bottom: 0; padding: 8px; }
+[data-phone] .phone-room-board { position: relative; }
+[data-phone] .board-toolbar > :first-child, [data-phone] .board-current-pick, [data-phone] .board-view-toggle { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+[data-phone] .board-view-toggle { display: none; }
+[data-phone] .board-jump-live { height: 44px; box-shadow: 0 4px 12px rgb(0 0 0 / .4); }
+[data-phone] .board-team-header { flex-direction: row; gap: 4px; padding: 0 2px; }
+[data-phone] .board-team-avatar { width: 30px; font-size: var(--text-xs); }
 
 /* Player list: rank, player, projection, chance at the next pick and one action (Draft on your turn, else Queue). */
 [data-phone] .player-pool-toolbar { gap: 8px; margin-bottom: 4px; }
 [data-phone] .player-pool-toolbar .draft-position-filters { flex: 1 1 100%; width: auto; }
 [data-phone] .draft-search-input { height: 44px; padding-right: 8px; }
-[data-phone] .draft-player-search { flex: 1 1 0; width: auto; min-width: 9rem; }
-[data-phone] .player-pool-toolbar .draft-position-filters { order: 1; }
 [data-phone] .draft-pool-scroll { margin-inline: -12px; border-bottom: 0; scrollbar-gutter: auto; overflow-x: hidden; }
 [data-phone] .draft-pool-table.draft-pool-table { min-width: 0; }
 [data-phone] .draft-pool-table .draft-pool-columns { grid-template-columns: 20px minmax(0, 1fr) 32px 44px 58px; column-gap: 6px; padding-inline: 12px; }
@@ -99,11 +129,7 @@
 [data-phone] .draft-queue-row:has([aria-label^=Move]) > .min-w-0 { min-width: 6.5rem; }
 [data-phone] .draft-queue-row:has([aria-label^=Move]) > .player-headshot { display: none; }
 [data-phone] .draft-queue-row:has([aria-label^=Move]) > .draft-queue-index { margin-right: 10px; }
-.phone-queue-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 4px; font-weight: 700; }
-.phone-queue-heading h2 { flex: 1 0 auto; }
-.phone-queue-toggle.phone-queue-toggle { display: inline-flex; flex: none; align-items: center; gap: 6px; height: 44px; padding-inline: 12px; border: 1px solid var(--color-border); border-radius: var(--radius-md); color: var(--color-foreground); font-size: var(--text-sm); font-weight: 600; font-variant-numeric: tabular-nums; }
-.phone-queue-toggle[aria-pressed=true] { border-color: var(--color-primary); background: var(--color-primary-subtle); }
-.phone-queue-toggle:focus-visible { outline: 2px solid var(--color-ring); outline-offset: 2px; }
+.phone-queue-heading { display: flex; align-items: center; justify-content: space-between; font-weight: 700; }
 .phone-queue-view { max-width: 100%; min-height: 24px; text-align: left; }
 
 /* Assistant */
