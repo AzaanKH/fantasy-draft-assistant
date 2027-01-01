@@ -1,9 +1,8 @@
 import * as React from 'react';
 import { flushSync } from 'react-dom';
-import { ChevronDown, ChevronUp, Search, X } from 'lucide-react';
+import { Search, X } from 'lucide-react';
 import { PHONE_DRAFT_TABS, usePhoneDraftTab, type PhoneDraftTab } from '@/components/PhoneTabBar';
 import type { AssistantNavigationTarget } from '@/features/assistant/assistant-navigation';
-import { LAYOUT_TOKENS, useLayoutPx } from '@/lib/layout-tokens';
 import { useViewParam } from '@/lib/use-view-param';
 import { useDraftState } from '@/workspace/WorkspaceProvider';
 import { useDraftView } from '@/workspace/useDraftView';
@@ -11,7 +10,7 @@ import { DraftBoard } from './DraftBoard';
 import { DraftPlayerPool } from './DraftPlayerPool';
 import { DraftQueuePanel } from './DraftQueuePanel';
 import { DraftRosterPanel } from './DraftRosterPanel';
-import { nextPanelStop, splitPanelTop, type PanelStop } from './phone-panel';
+import { nextPanelStop, type PanelStop } from './phone-panel';
 
 const TAB_LABELS: Record<PhoneDraftTab, string> = { players: 'Players', queue: 'Queue', roster: 'Roster' };
 /** A finger must travel this far before a press on the bar becomes a drag instead of a tap. */
@@ -29,30 +28,21 @@ export function PhoneDraftRoom({ onOpenAssistant, roundWindowSize }: {
 }): React.ReactElement {
   const [tab, setTab] = usePhoneDraftTab();
   const [query, setQuery] = useViewParam<string>('q', '');
+  // The field replaces the filters, so a search always covers every position.
+  const [, setPosition] = useViewParam<string>('poolPosition', 'ALL');
   const [searchOpen, setSearchOpen] = React.useState(query !== '');
   const [stop, setStopState] = React.useState<PanelStop>(lastStop);
   const queued = useDraftView((view) => view.shortlistedPlayerIds.length);
   const totalPicks = useDraftState((state) => state.config.totalTeams * state.config.totalRounds);
   // Once every pick is made the Assistant is the review, so queued names have no analysis to open.
   const draftOver = useDraftView((view) => view.currentPick > totalPicks);
-  const headerHeight = useLayoutPx(LAYOUT_TOKENS.boardHeaderHeight, 40);
-  const roundHeight = useLayoutPx(LAYOUT_TOKENS.boardRoundHeight, 56);
   const roomRef = React.useRef<HTMLDivElement>(null);
+  const splitRef = React.useRef<HTMLDivElement>(null);
   const barRef = React.useRef<HTMLDivElement>(null);
   const settle = React.useRef(0);
   const dragListeners = React.useRef<AbortController | null>(null);
   const suppressClick = React.useRef(false);
 
-  // Written to the element, not to state: a rotation or Safari's toolbar resizes the room without a render.
-  React.useLayoutEffect(() => {
-    const room = roomRef.current;
-    if (!room || typeof ResizeObserver === 'undefined') return undefined;
-    const observer = new ResizeObserver(() => {
-      room.style.setProperty('--panel-split-top', `${String(splitPanelTop(room.clientHeight, headerHeight, roundHeight))}px`);
-    });
-    observer.observe(room);
-    return () => { observer.disconnect(); };
-  }, [headerHeight, roundHeight]);
   React.useEffect(() => () => { window.clearTimeout(settle.current); dragListeners.current?.abort(); }, []);
 
   /** While the panel travels, the board and the list are laid out at full height, so neither shows a gap. */
@@ -69,7 +59,7 @@ export function PhoneDraftRoom({ onOpenAssistant, roundWindowSize }: {
   };
   const stopTops = (): Record<PanelStop, number> => {
     const height = roomRef.current?.clientHeight ?? 0;
-    return { list: 0, split: splitPanelTop(height, headerHeight, roundHeight), board: height - (barRef.current?.offsetHeight ?? 0) };
+    return { list: 0, split: splitRef.current?.offsetHeight ?? 0, board: height - (barRef.current?.offsetHeight ?? 0) };
   };
 
   const openTab = (next: PhoneDraftTab): void => {
@@ -79,7 +69,7 @@ export function PhoneDraftRoom({ onOpenAssistant, roundWindowSize }: {
   const closeSearch = (): void => { setQuery(''); setSearchOpen(false); };
   const openSearch = (): void => {
     // iOS only raises the keyboard for a focus inside the tap itself, so the field must exist before this returns.
-    flushSync(() => { setTab('players'); setSearchOpen(true); setStop('list'); });
+    flushSync(() => { setPosition('ALL'); setSearchOpen(true); setStop('list'); });
     roomRef.current?.querySelector<HTMLInputElement>('.draft-search-input')?.focus({ preventScroll: true });
   };
 
@@ -126,6 +116,8 @@ export function PhoneDraftRoom({ onOpenAssistant, roundWindowSize }: {
 
   return (
     <div ref={roomRef} className="phone-room" data-panel={stop}>
+      {/* As tall as the split board: the stylesheet decides that height, and dragging reads it here. */}
+      <div ref={splitRef} className="phone-split-probe" aria-hidden="true" />
       <div className="phone-room-board" inert={stop === 'list'}><DraftBoard fillsSpace roundWindowSize={roundWindowSize} /></div>
       <section className="draft-dock phone-panel" aria-label="Draft tools" data-focus-return="">
         <div ref={barRef} className="phone-panel-bar"
@@ -137,25 +129,21 @@ export function PhoneDraftRoom({ onOpenAssistant, roundWindowSize }: {
             event.stopPropagation();
             event.preventDefault();
           }}>
+          <button type="button" className="phone-panel-grip" aria-label={stop === 'list' ? 'Show the board' : stop === 'split' ? 'Hide the board' : 'Show the list'}
+            onClick={() => { setStop(stop === 'split' ? 'list' : 'split'); }} />
           <div className="phone-panel-tabs" role="group" aria-label="Show">
             {PHONE_DRAFT_TABS.map((id) => (
               <button key={id} type="button" aria-pressed={tab === id} onClick={() => { openTab(id); }}>
-                {TAB_LABELS[id]}{id === 'queue' && queued > 0 ? ` ${String(queued)}` : ''}
+                <span>{TAB_LABELS[id]}{id === 'queue' && queued > 0 ? ` ${String(queued)}` : ''}</span>
               </button>
             ))}
           </div>
-          <button type="button" className="phone-panel-icon" aria-label={searchOpen && tab === 'players' ? 'Close search' : 'Search players'}
-            onClick={() => { if (searchOpen && tab === 'players') closeSearch(); else openSearch(); }}>
-            {searchOpen && tab === 'players' ? <X className="size-5" aria-hidden="true" /> : <Search className="size-5" aria-hidden="true" />}
-          </button>
-          <button type="button" className="phone-panel-icon" aria-label={stop === 'list' ? 'Show the board' : stop === 'split' ? 'Hide the board' : 'Show the list'}
-            onClick={() => { setStop(stop === 'split' ? 'list' : 'split'); }}>
-            {stop === 'list' ? <ChevronDown className="size-5" aria-hidden="true" /> : <ChevronUp className="size-5" aria-hidden="true" />}
-          </button>
         </div>
         <div className="phone-panel-body" inert={stop === 'board'} data-search={searchOpen || undefined}>
           <div className={tab === 'players' ? 'draft-dock-panel is-pool' : 'draft-dock-panel'}>
-            {tab === 'players' ? <DraftPlayerPool onOpenAssistant={onOpenAssistant} />
+            {tab === 'players' ? <DraftPlayerPool onOpenAssistant={onOpenAssistant}
+              filtersStart={<button type="button" className="draft-position-filter" aria-label="Search players" onClick={openSearch}><Search className="size-5" aria-hidden="true" /></button>}
+              toolbarEnd={searchOpen ? <button type="button" className="draft-position-filter" aria-label="Close search" onClick={closeSearch}><X className="size-5" aria-hidden="true" /></button> : undefined} />
               : tab === 'queue' ? <DraftQueuePanel onBrowse={() => { setTab('players'); }} onView={draftOver ? undefined : (playerId) => { onOpenAssistant({ lens: 'why', selectedPlayerId: playerId }); }} />
                 : <DraftRosterPanel />}
           </div>

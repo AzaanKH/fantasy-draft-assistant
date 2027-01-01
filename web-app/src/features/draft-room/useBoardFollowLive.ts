@@ -15,7 +15,7 @@ interface BoardRefs {
 }
 
 function roundColumnWidth(container: HTMLElement): number {
-  return Number(container.dataset.roundColumnWidth) || STICKY_ROUND_COLUMN_WIDTH;
+  return Number(container.dataset.roundColumnWidth ?? STICKY_ROUND_COLUMN_WIDTH);
 }
 
 /** Frames the board's size must hold still before a resize counts as settled. */

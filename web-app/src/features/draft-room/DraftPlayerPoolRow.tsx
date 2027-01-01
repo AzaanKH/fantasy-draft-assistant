@@ -13,6 +13,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { formatTierScarcity, SCARCE_TIER_REMAINING } from '@/features/assistant/assistant-tiers';
 import type { DraftActionStatus } from '@/hooks/useDraftPlayerAction';
 import { formatAdp, formatBye, formatPositionRank, getPlayerAdp } from '@/lib/player-status';
+import { shortPlayerName } from '@/lib/player-name';
 import { getPlayerRisk } from '@/lib/player-risk';
 import { cn } from '@/lib/utils';
 import { POOL_ACTIVE_HINT_ID, poolCellId, poolRowId } from './usePoolKeyboard';
@@ -25,10 +26,10 @@ import { POOL_ACTIVE_HINT_ID, poolCellId, poolRowId } from './usePoolKeyboard';
 export const OPTIONAL_POOL_COLUMNS = ['pos', 'adp', 'bye', 'inj', 'vsadp'] as const;
 
 /** Draft button label and state for this row's pending or failed save. */
-function DraftButton({ player, canDraft, positionFull, recommended, status, onDraft }: {
+function DraftButton({ player, canDraft, positionFull, primary, status, onDraft }: {
   readonly player: Player;
-  /** Only the recommended row keeps the primary (cyan) button: one cyan fill per view. */
-  readonly recommended: boolean;
+  /** Cyan: only the recommended row's on a wide pool, one fill per view; every row's on a phone. */
+  readonly primary: boolean;
   readonly canDraft: boolean;
   readonly positionFull: boolean;
   readonly status: DraftActionStatus['state'] | undefined;
@@ -37,7 +38,7 @@ function DraftButton({ player, canDraft, positionFull, recommended, status, onDr
   const errorId = `${poolRowId(player.id)}-draft-error`;
   return (
     <Button size="sm" className="draft-pill-action pointer-coarse:h-11" disabled={!canDraft || positionFull || status === 'pending'}
-      variant={status === 'failed' ? 'destructive' : recommended ? 'default' : 'outline'}
+      variant={status === 'failed' ? 'destructive' : primary ? 'default' : 'outline'}
       aria-busy={status === 'pending' || undefined}
       aria-describedby={status === 'failed' ? errorId : undefined}
       title={canDraft && positionFull ? `${player.position} limit reached` : undefined}
@@ -61,6 +62,7 @@ export const DraftPlayerPoolRow = React.memo(function DraftPlayerPoolRow({
   rowIndex,
   availability,
   tierRemaining,
+  phoneAvailabilityLabel,
   draftStatus,
   isActive,
   onDraft,
@@ -81,6 +83,8 @@ export const DraftPlayerPoolRow = React.memo(function DraftPlayerPoolRow({
   readonly availability: NextPickAvailability;
   /** Available players left in this player's position tier, including the player. */
   readonly tierRemaining: number | undefined;
+  /** Set on a phone: its rows are compact, and label their own numbers. */
+  readonly phoneAvailabilityLabel?: string | undefined;
   /** Set only when this row started a Draft that is saving or failed. */
   readonly draftStatus: DraftActionStatus | undefined;
   /** Highlighted by keyboard navigation. */
@@ -89,6 +93,8 @@ export const DraftPlayerPoolRow = React.memo(function DraftPlayerPoolRow({
   readonly onView?: (() => void) | undefined;
   readonly onToggleQueue: (playerId: string) => void;
 }): React.ReactElement {
+  const isPhone = phoneAvailabilityLabel !== undefined;
+  const shownName = isPhone ? shortPlayerName(player.name, player.position, player.team) : player.name;
   const adp = getPlayerAdp(player);
   // The risk and injury chips explain themselves with titles only (no tab stop per row): screen-reader users get
   // the same injury and risk detail as the player cell's description.
@@ -103,7 +109,7 @@ export const DraftPlayerPoolRow = React.memo(function DraftPlayerPoolRow({
       }}>
       {showDraftAction ? (
         <div role="gridcell" data-col="draft" className="draft-pool-action">
-          <DraftButton player={player} canDraft={canDraft} positionFull={positionFull} recommended={recommendationBadge !== undefined} status={draftStatus?.state} onDraft={onDraft} />
+          <DraftButton player={player} canDraft={canDraft} positionFull={positionFull} primary={isPhone || recommendationBadge !== undefined} status={draftStatus?.state} onDraft={onDraft} />
           {draftStatus?.state === 'failed' ? <span id={`${poolRowId(player.id)}-draft-error`} role="alert" className="sr-only">{draftStatus.message}</span> : null}
         </div>
       ) : null}
@@ -112,17 +118,17 @@ export const DraftPlayerPoolRow = React.memo(function DraftPlayerPoolRow({
       </div>
       <div role="gridcell" id={poolCellId(player.id)} aria-describedby={describedBy} className="draft-pool-player">
         {statusDetail ? <span id={statusId} hidden>{statusDetail}</span> : null}
-        <PlayerHeadshot playerId={player.id} name={player.name} position={player.position} team={player.team} className="size-7 shrink-0 rounded-full text-2xs" />
+        {isPhone ? null : <PlayerHeadshot playerId={player.id} name={player.name} position={player.position} team={player.team} className="size-7 shrink-0 rounded-full text-2xs" />}
         <div className="min-w-0 flex-1">
           <div className="draft-pool-name-line">
             {onView ? (
               <button type="button" className="draft-pool-view" aria-label={`View analysis for ${player.name}`} onClick={onView}>
-                <span className="draft-pool-name" title={player.name}>{player.name}</span>
-                <ChevronRight className="size-3 shrink-0 text-muted-foreground" aria-hidden="true" />
+                <span className="draft-pool-name" title={player.name}>{shownName}</span>
+                {isPhone ? null : <ChevronRight className="size-3 shrink-0 text-muted-foreground" aria-hidden="true" />}
               </button>
-            ) : <span className="draft-pool-name">{player.name}</span>}
-            <RiskChip player={player} minimum="elevated" />
-            {recommendationBadge ? (
+            ) : <span className="draft-pool-name" title={player.name}>{shownName}</span>}
+            {isPhone ? null : <RiskChip player={player} minimum="elevated" />}
+            {recommendationBadge && !isPhone ? (
               <span className="draft-pool-recommendation">
                 <Tooltip>
                   <TooltipTrigger asChild>
@@ -140,8 +146,12 @@ export const DraftPlayerPoolRow = React.memo(function DraftPlayerPoolRow({
             ) : null}
           </div>
           <div className="draft-pool-meta">
-            <PositionLabel position={player.position} /><span>{player.team}</span><span className="draft-pool-meta-bye">Bye {formatBye(player.byeWeek)}</span>
-            {tierRemaining !== undefined && player.tier > 0 ? (
+            <PositionLabel position={player.position} /><span>{player.team}</span>
+            {isPhone ? <>
+              <InjuryTag status={player.newsStatus} />
+              {recommendationBadge ? <span className="text-primary"><DraftIcon name="assistant" className="size-3.5" /><span className="sr-only">Recommended</span></span> : null}
+            </> : <span className="draft-pool-meta-bye">Bye {formatBye(player.byeWeek)}</span>}
+            {!isPhone && tierRemaining !== undefined && player.tier > 0 ? (
               <span className="draft-pool-scarcity" data-scarce={tierRemaining <= SCARCE_TIER_REMAINING || undefined}>
                 {formatTierScarcity(player.position, player.tier, tierRemaining)}
               </span>
@@ -150,15 +160,15 @@ export const DraftPlayerPoolRow = React.memo(function DraftPlayerPoolRow({
         </div>
       </div>
       <div role="gridcell" data-col="pos" className="draft-pool-extra draft-pool-number">{formatPositionRank(player)}</div>
-      <div role="gridcell" data-col="adp" className="draft-pool-extra draft-pool-number">{formatAdp(adp)}</div>
+      <div role="gridcell" data-col="adp" data-label="ADP" className="draft-pool-extra draft-pool-number">{formatAdp(adp)}</div>
       <div role="gridcell" data-col="bye" className="draft-pool-extra draft-pool-number">{formatBye(player.byeWeek)}</div>
       <div role="gridcell" data-col="inj" className="draft-pool-extra draft-pool-status"><InjuryTag status={player.newsStatus} placeholder="—" /></div>
       <div role="gridcell" data-col="vsadp" className={cn('draft-pool-extra draft-pool-number', player.valueScore >= 5 ? 'is-value' : player.valueScore <= -5 ? 'is-reach' : undefined)}>
         {adp === null ? '—' : formatSignedNumber(player.valueScore, 0)}
       </div>
-      <div role="gridcell" data-col="proj" className="draft-pool-number">{Number.isFinite(player.projectedPoints) ? String(Math.round(player.projectedPoints)) : '—'}</div>
+      <div role="gridcell" data-col="proj" data-label="Proj" className="draft-pool-number">{Number.isFinite(player.projectedPoints) ? String(Math.round(player.projectedPoints)) : '—'}</div>
       <div role="gridcell" data-col="value" className="draft-pool-number">{formatSignedNumber(player.valueOverReplacement, 0)}</div>
-      <div role="gridcell" className="draft-pool-number" title={describeMissingAvailability(availability) ?? undefined}>
+      <div role="gridcell" data-col="availability" data-label={phoneAvailabilityLabel} className="draft-pool-number" title={describeMissingAvailability(availability) ?? undefined}>
         {formatAvailabilityPercent(availability)}
         {availability.kind === 'estimate' ? null : <span className="sr-only">{describeMissingAvailability(availability)}</span>}
       </div>
@@ -196,9 +206,9 @@ export function DraftPlayerRowPlaceholder({ showDraftAction }: { readonly showDr
       {OPTIONAL_POOL_COLUMNS.map((column) => (
         <div key={column} data-col={column} className="draft-pool-extra draft-pool-number"><SkeletonText className="w-6" /></div>
       ))}
-      <div className="draft-pool-number"><SkeletonText className="w-6" /></div>
+      <div data-col="proj" className="draft-pool-number"><SkeletonText className="w-6" /></div>
       <div data-col="value" className="draft-pool-number"><SkeletonText className="w-6" /></div>
-      <div className="draft-pool-number"><SkeletonText className="w-8" /></div>
+      <div data-col="availability" className="draft-pool-number"><SkeletonText className="w-8" /></div>
       <div data-col="queue" className="draft-pool-action"><SkeletonBlock className="size-8 rounded-sm" /></div>
     </div>
   );

@@ -6,17 +6,6 @@ const STOPS: readonly PanelStop[] = ['list', 'split', 'board'];
 const FLICK_VELOCITY = 0.5;
 /** A finger held still this long (ms) before lifting has changed its mind: the flick no longer counts. */
 const FLICK_EXPIRES = 80;
-/** The board's gap between rounds, and how much of the next round shows, so the board reads as scrollable. */
-const ROUND_GAP = 4;
-const PEEK = 14;
-const BOARD_SHARE = 0.34;
-
-/** The split panel starts below whole rounds of the board, never through the middle of one. */
-export function splitPanelTop(roomHeight: number, headerHeight: number, roundHeight: number): number {
-  const rounds = Math.max(1, Math.floor((roomHeight * BOARD_SHARE - headerHeight) / (roundHeight + ROUND_GAP)));
-  // Enlarged text can leave a room too short for even that.
-  return Math.min(headerHeight + ROUND_GAP + rounds * (roundHeight + ROUND_GAP) + PEEK, roomHeight / 2);
-}
 
 export function nextPanelStop({ tops, startTop, top, velocity, heldMs }: {
   readonly tops: Readonly<Record<PanelStop, number>>;

@@ -146,7 +146,7 @@ function PhoneHeader({ route, onNavigate, live, children }: {
         {complete && route === 'draft' ? <Button className="h-11" onClick={() => { onNavigate('assistant'); }}>See review</Button> : null}
         {/* The draft room brings all its controls; elsewhere the running mock still needs its pause. */}
         {isMock && !complete && route === 'assistant' ? (
-          <Button variant="outline" size="icon" className="size-11" aria-label={paused ? 'Resume' : 'Pause'}
+          <Button variant="ghost" size="icon" className="size-11" aria-label={paused ? 'Resume' : 'Pause'}
             onClick={() => { sendWorkspaceCommand(workspace, 'setMockAutoAdvancePaused', !paused); }}>
             {paused ? <Play className="size-[18px]" aria-hidden="true" /> : <Pause className="size-[18px]" aria-hidden="true" />}
           </Button>

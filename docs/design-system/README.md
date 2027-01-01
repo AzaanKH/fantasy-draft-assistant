@@ -14,7 +14,7 @@ The typefaces are DM Sans and Barlow Condensed. They match the project's existin
 
 Pill shapes and accent stripes read as generated filler, and they were removed after repeated corrections. Show selection and state with a tint plus a text label.
 
-- **No pills.** Do not put `rounded-full`, `rounded-[999px]` or `var(--radius-pill)` on badges, chips, filters or buttons. Use `--radius-xs` to `--radius-lg`. Circles are fine when the sides are equal, as with avatars, status dots and radio marks (`size-*` or `aspect-square`).
+- **No pills.** Do not put `rounded-full`, `rounded-[999px]` or `var(--radius-pill)` on badges, chips, filters or buttons. Use `--radius-xs` to `--radius-lg`. Circles are fine when the sides are equal, as with avatars, status dots and radio marks (`size-*` or `aspect-square`). Phones are the exception the owner asked for (January 2027, after Sleeper's draft room): below 640px buttons and the search field take `--phone-round` and position filters are circles, both set only in `web-app/src/phone.css`.
 - **No accent stripes.** Do not use a coloured or 2px-plus side border (`border-l-4`, `border-l-primary`, `border-left: 3px solid …`). Also avoid a thin bar pinned to one side, and a one-sided inset shadow 2px or wider. Neutral 1px dividers and tab underlines are fine.
 
 `agent/no-pill-shape` and `agent/no-accent-stripe` enforce both rules in web-app and extension TSX class strings and CSS. Neither rule has a baseline exception, and a test keeps it that way.

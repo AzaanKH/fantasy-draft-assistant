@@ -14,7 +14,8 @@ const JS_GZIP_BUDGET = 440 * 1024;
 // The Assistant redesign (#161–#163) added the decision hero, position tiers and roster-needs styles; the tabbed
 // post-draft review (#190) added its grade strips, pick timeline, bye grid and league comparison. The phone layout (phone.css) added about 2 KB for its own header, tab bar,
 // list rows and bottom sheet.
-const CSS_GZIP_BUDGET = 35 * 1024;
+// The Sleeper-style phone draft room (January 2027) took the last of that room: 36 KiB.
+const CSS_GZIP_BUDGET = 36 * 1024;
 const STATIC_OUTPUT_BUDGET = 9 * 1024 * 1024;
 const PROHIBITED_STATIC_EXTENSIONS = new Set(['.duckdb', '.ndjson', '.parquet']);
 

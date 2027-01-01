@@ -22,7 +22,10 @@ import { usePrefersReducedMotion } from '@/components/motion';
 /** Tailwind's sm breakpoint: below it the board is always the full one, swiped sideways. */
 const WIDE_BOARD_QUERY = '(min-width: 40rem)';
 
-const PHONE_ROUND_COLUMN_WIDTH = 44;
+/** Five teams across a phone, fewer at enlarged text. */
+const PHONE_TEAM_COLUMN_MIN_WIDTH = '4.625rem';
+/** A phone's cell shows its name on one line, above its pick number. */
+const PHONE_NAME_MAX = 9;
 /**
  * Narrow enough that 10 and 12 teams fit without sideways scrolling from 1280px; below 120px a cell switches to
  * its narrow layout (draft-board.css). 14+ teams still scroll.
@@ -93,8 +96,8 @@ function EmptyPick({
 }
 
 /** The narrow-column name; a long one is set tighter and may wrap at its hyphen so it still shows whole. */
-function BoardShortName({ name, position, team }: { readonly name: string; readonly position: Player['position']; readonly team: string | undefined }): React.ReactElement {
-  const short = boardPlayerName(name, position, team);
+function BoardShortName({ name, position, team, isPhone }: { readonly isPhone: boolean; readonly name: string; readonly position: Player['position']; readonly team: string | undefined }): React.ReactElement {
+  const short = boardPlayerName(name, position, team, isPhone ? PHONE_NAME_MAX : undefined);
   return <span className="board-name-short" data-long={short.length > 12 || undefined} aria-hidden="true">{short}</span>;
 }
 
@@ -102,8 +105,10 @@ function FilledPick({
   pick,
   player,
   isLanding,
+  isPhone,
   slot,
 }: {
+  readonly isPhone: boolean;
   readonly pick: BoardPick;
   readonly player?: Player;
   /** The pick just landed in this session: its position colour wipes in once. */
@@ -123,7 +128,7 @@ function FilledPick({
         {/* Narrow columns show the short name; the full one stays for screen readers and the tooltip. */}
         <div className="board-player-name" title={pick.playerName}>
           <span className="board-name-full">{pick.playerName}</span>
-          <BoardShortName name={pick.playerName} position={pick.position} team={player?.team} />
+          <BoardShortName name={pick.playerName} position={pick.position} team={player?.team} isPhone={isPhone} />
         </div>
         <div className="board-player-meta">
           {pick.position}{player?.team ? ` ${player.team}` : ''}
@@ -157,8 +162,8 @@ interface DraftGridProps {
   readonly activeSlotRef: React.RefObject<HTMLDivElement | null>;
   readonly boardHeight: number;
   readonly boardRef: React.RefObject<HTMLDivElement | null>;
-  /** Phones give the round labels less room, and the teams more. */
-  readonly narrowRounds: boolean;
+  /** Phones give the round column's room to the teams: every cell already names its round. */
+  readonly isPhone: boolean;
   readonly currentPick: number;
   readonly draftType: DraftType;
   readonly latestPickNumber: number;
@@ -180,7 +185,7 @@ function DraftGrid({
   activeSlotRef,
   boardHeight,
   boardRef,
-  narrowRounds,
+  isPhone,
   currentPick,
   draftType,
   latestPickNumber,
@@ -198,12 +203,11 @@ function DraftGrid({
   const totalRounds = Math.ceil(totalPicks / totalTeams);
   const order = React.useMemo(() => createSlotSequence({ type: draftType, teams: totalTeams, rounds: totalRounds }),
     [draftType, totalTeams, totalRounds]);
-  const roundColumnWidth = narrowRounds
-    ? PHONE_ROUND_COLUMN_WIDTH
-    : STICKY_ROUND_COLUMN_WIDTH;
+  const roundColumnWidth = isPhone ? 0 : STICKY_ROUND_COLUMN_WIDTH;
+  const teamColumnWidth = isPhone ? PHONE_TEAM_COLUMN_MIN_WIDTH : `${String(TEAM_COLUMN_MIN_WIDTH)}px`;
   const gridStyle: React.CSSProperties = {
-    gridTemplateColumns: `${String(roundColumnWidth)}px repeat(${String(teamIndices.length)}, minmax(${String(TEAM_COLUMN_MIN_WIDTH)}px, 1fr))`,
-    minWidth: `${String(roundColumnWidth + teamIndices.length * TEAM_COLUMN_MIN_WIDTH)}px`,
+    gridTemplateColumns: `${isPhone ? '' : `${String(roundColumnWidth)}px `}repeat(${String(teamIndices.length)}, minmax(${teamColumnWidth}, 1fr))`,
+    minWidth: `calc(${String(roundColumnWidth)}px + ${String(teamIndices.length)} * ${teamColumnWidth})`,
   };
 
   return (
@@ -292,6 +296,7 @@ function DraftGrid({
                       <FilledPick
                         pick={pick}
                         slot={slot}
+                        isPhone={isPhone}
                         player={playersById.get(pick.playerId)}
                         isLanding={pickNumber === landingPickNumber}
                       />
@@ -495,7 +500,7 @@ export function DraftBoard({
     roundNumbers,
     teamIndices: allTeamIndices,
     teamNames,
-    narrowRounds: !isWideBoard,
+    isPhone: !isWideBoard,
     totalPicks,
     totalTeams: config.totalTeams,
     draftType: config.draftType,

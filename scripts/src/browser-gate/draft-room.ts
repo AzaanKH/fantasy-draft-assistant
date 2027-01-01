@@ -240,6 +240,12 @@ async function assertPhonePanelStops(page: Page, label: string): Promise<void> {
   const settled = async (stop: string): Promise<void> => { await page.locator(`.phone-room[data-panel="${stop}"]:not([data-moving])`).waitFor({ timeout: 5_000 }); };
   const queue = page.locator('.phone-panel-tabs button', { hasText: 'Queue' });
   await settled('split');
+  const wholeRows = await page.locator('.phone-room .draft-pool-scroll').evaluate((list) => {
+    const view = list.getBoundingClientRect();
+    return [...list.querySelectorAll('[data-player-row]')].map((row) => row.getBoundingClientRect())
+      .filter((row) => row.top >= view.top - 1 && row.bottom <= view.bottom + 1).length;
+  });
+  assert(wholeRows === 4, `${label}: the split panel shows ${String(wholeRows)} whole players instead of 4`);
   const grip = await queue.boundingBox();
   const box = await room.boundingBox();
   assert(grip !== null && box !== null, `${label}: the draft panel has no tabs to drag`);

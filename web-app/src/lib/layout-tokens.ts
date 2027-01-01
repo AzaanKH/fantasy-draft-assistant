@@ -9,8 +9,6 @@ export const LAYOUT_TOKENS = {
   poolRowHeight: '--pool-row-height',
   poolHeadingHeight: '--pool-heading-height',
   boardDefaultHeight: '--board-default-height',
-  boardHeaderHeight: '--board-header-height',
-  boardRoundHeight: '--board-round-height',
 } as const;
 
 export type LayoutToken = (typeof LAYOUT_TOKENS)[keyof typeof LAYOUT_TOKENS];

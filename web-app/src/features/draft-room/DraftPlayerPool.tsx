@@ -15,6 +15,7 @@ import { useVirtualizer } from '@tanstack/react-virtual';
 import { Search } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import type { AssistantNavigationTarget } from '@/features/assistant/assistant-navigation';
+import { getRosterSlots } from './roster-slots';
 import { createSlotSequence } from '@fantasy-draft/shared/draft';
 import { getPickWindow } from '@/features/assistant/assistant-context';
 import { countAvailableByTier, tierKey } from '@/features/assistant/assistant-tiers';
@@ -80,12 +81,14 @@ const UNESTIMATED_AVAILABILITY: NextPickAvailability = { kind: 'unestimated' };
 /** Columns every pool shows, whatever the mode or width: Rank, Player, Proj, Value, availability at the next pick, Queue. */
 const FIXED_POOL_COLUMN_COUNT = 6;
 
-export function DraftPlayerPool({ onOpenAssistant, onRevealRequest, heading, toolbarEnd }: {
+export function DraftPlayerPool({ onOpenAssistant, onRevealRequest, heading, filtersStart, toolbarEnd }: {
   readonly onOpenAssistant: (target: AssistantNavigationTarget) => void;
   /** Opens the collapsed dock so the search shortcut can focus search. */
   readonly onRevealRequest?: () => void;
   /** Title shown at the start of the toolbar row (the split dock has no separate heading row). */
   readonly heading?: React.ReactNode;
+  /** Shown before the first position filter, and scrolling with them. */
+  readonly filtersStart?: React.ReactNode;
   /** Shown at the end of the toolbar row, such as the dock's collapse toggle. */
   readonly toolbarEnd?: React.ReactNode;
 }): React.ReactElement {
@@ -112,8 +115,20 @@ export function DraftPlayerPool({ onOpenAssistant, onRevealRequest, heading, too
   const { synchronizationState } = useLiveDraftSync();
   const queuedSet = React.useMemo(() => new Set(queuedPlayerIds), [queuedPlayerIds]);
   const isPhone = useIsPhone();
+  const myRoster = useDraftView((view) => view.myRoster);
+  /** A phone's filters also say how much of the roster is filled: "RB 1/2". */
+  const filterCounts = React.useMemo(() => {
+    if (!isPhone) return null;
+    const slots = getRosterSlots(myRoster, config.rosterRequirements);
+    return new Map(POSITION_FILTERS.map((position) => {
+      const wanted = position === 'ALL' ? slots : slots.filter((slot) => slot.label === position);
+      return [position, `${String(wanted.filter((slot) => slot.playerId !== null).length)}/${String(wanted.length)}`];
+    }));
+  }, [config.rosterRequirements, isPhone, myRoster]);
   /** Every pick is made: a phone's rows then have no analysis left to open. */
   const draftOver = currentPick > config.totalTeams * config.totalRounds;
+  // A phone's preview keeps the Draft column, dimmed, so starting a mock never moves the list; a finished draft drops it.
+  const showDraftAction = isPhone ? sessionMode !== 'live' && !draftOver : sessionMode === 'mock';
   const [recordPlayerId, setRecordPlayerId] = React.useState<string | null>(null);
 
   const rows = React.useMemo(
@@ -212,13 +227,14 @@ export function DraftPlayerPool({ onOpenAssistant, onRevealRequest, heading, too
     ? keyboard.activeDescendantId
     : undefined;
   // Rank, Player, Proj, Value, availability and Queue, the optional columns, and Draft in a mock.
-  const columnCount = (sessionMode === 'mock' ? 1 : 0) + FIXED_POOL_COLUMN_COUNT + OPTIONAL_POOL_COLUMNS.length;
+  const columnCount = (showDraftAction ? 1 : 0) + FIXED_POOL_COLUMN_COUNT + OPTIONAL_POOL_COLUMNS.length;
 
   return (
     <div className="draft-pool">
       <div className="player-pool-toolbar" data-has-heading={heading ? '' : undefined}>
         {heading}
         <div className="draft-position-filters" role="group" aria-label="Filter by position">
+          {filtersStart}
           {POSITION_FILTERS.map((position) => {
             return (
               <button
@@ -232,6 +248,7 @@ export function DraftPlayerPool({ onOpenAssistant, onRevealRequest, heading, too
                 }}
               >
                 <span>{getFilterLabel(position)}</span>
+                {filterCounts ? <small>{filterCounts.get(position)}</small> : null}
               </button>
             );
           })}
@@ -267,29 +284,29 @@ export function DraftPlayerPool({ onOpenAssistant, onRevealRequest, heading, too
       <div className="draft-pool-scroll" ref={setListRef} tabIndex={0} role="grid" aria-readonly="true"
         aria-label={`Available players ordered by ${orderLabel}, scroll for more`} aria-rowcount={rows.length + 1} aria-colcount={columnCount}
         aria-describedby="draft-pool-shortcuts" aria-activedescendant={activeDescendant} onKeyDown={keyboard.onListKeyDown}>
-        <div className={cn('draft-pool-table', sessionMode === 'mock' && 'has-draft-action')} data-my-turn={canDraftNow || undefined}
+        <div className={cn('draft-pool-table', showDraftAction && 'has-draft-action')} data-my-turn={canDraftNow || undefined}
           data-over={draftOver || undefined}>
           <div role="rowgroup" className="draft-pool-heading">
             <div role="row" aria-rowindex={1} className="draft-pool-columns">
-              {sessionMode === 'mock' ? <div role="columnheader" data-col="draft"><span className="sr-only">Draft</span></div> : null}
-              {/* A phone's rank column is as wide as its numbers, which speak for themselves. */}
-              <div role="columnheader">{isPhone ? <span className="sr-only">Rank</span> : <MetricHelp metric="recommendationRank" label="Rank" context={<p>Ordered by {orderLabel}.</p>} />}</div>
+              {showDraftAction ? <div role="columnheader" data-col="draft"><span className="sr-only">Draft</span></div> : null}
+              {/* A phone labels each number in its row; its heading is for screen readers only. */}
+              <div role="columnheader">{isPhone ? 'Rank' : <MetricHelp metric="recommendationRank" label="Rank" context={<p>Ordered by {orderLabel}.</p>} />}</div>
               <div role="columnheader">Player</div>
               <div role="columnheader" data-col="pos" className="draft-pool-extra draft-pool-number"><abbr title="Position rank" className="no-underline">Pos</abbr></div>
               <div role="columnheader" data-col="adp" className="draft-pool-extra draft-pool-number"><abbr title="Average draft position" className="no-underline">ADP</abbr></div>
               <div role="columnheader" data-col="bye" className="draft-pool-extra draft-pool-number">Bye</div>
               <div role="columnheader" data-col="inj" className="draft-pool-extra draft-pool-status"><abbr title="Injury designation" className="no-underline">Inj</abbr></div>
               <div role="columnheader" data-col="vsadp" className="draft-pool-extra draft-pool-number"><abbr title="Value versus ADP: ADP minus expert rank. Positive means the market drafts the player later than experts rank them." className="no-underline">vs ADP</abbr></div>
-              <div role="columnheader" data-col="proj" className="draft-pool-number"><MetricHelp metric="projectedPoints" label="Proj" /></div>
-              <div role="columnheader" data-col="value"><MetricHelp metric="vor" label="Value" /></div>
-              <div role="columnheader"><MetricHelp metric="returnProbability" label={availabilityLabel} /></div>
+              <div role="columnheader" data-col="proj" className="draft-pool-number">{isPhone ? 'Proj' : <MetricHelp metric="projectedPoints" label="Proj" />}</div>
+              <div role="columnheader" data-col="value">{isPhone ? 'Value' : <MetricHelp metric="vor" label="Value" />}</div>
+              <div role="columnheader" data-col="availability">{isPhone ? availabilityLabel : <MetricHelp metric="returnProbability" label={availabilityLabel} />}</div>
               <div role="columnheader" data-col="queue">Queue</div>
             </div>
           </div>
           {isLoading ? (
             <div role="rowgroup">
               {Array.from({ length: PLACEHOLDER_ROW_COUNT }, (_, index) => (
-                <DraftPlayerRowPlaceholder key={index} showDraftAction={sessionMode === 'mock'} />
+                <DraftPlayerRowPlaceholder key={index} showDraftAction={showDraftAction} />
               ))}
             </div>
           ) : rows.length > 0 ? (
@@ -307,7 +324,8 @@ export function DraftPlayerPool({ onOpenAssistant, onRevealRequest, heading, too
                     player={leavingRow.player}
                     canDraft={false}
                     positionFull={false}
-                    showDraftAction={sessionMode === 'mock'}
+                    showDraftAction={showDraftAction}
+                    phoneAvailabilityLabel={isPhone ? availabilityLabel : undefined}
                     isQueued={false}
                     rowIndex={-1}
                     rank={undefined}
@@ -338,7 +356,8 @@ export function DraftPlayerPool({ onOpenAssistant, onRevealRequest, heading, too
                       onView={recommendationsBlocked || (isPhone && draftOver) ? undefined : () => { onOpenAssistant({ lens: 'why', selectedPlayerId: player.id }); }}
                       canDraft={canDraft}
                       positionFull={canDraftNow && !canDraftPlayer(player)}
-                      showDraftAction={sessionMode === 'mock'}
+                      showDraftAction={showDraftAction}
+                      phoneAvailabilityLabel={isPhone ? availabilityLabel : undefined}
                       isQueued={queuedSet.has(player.id)}
                       rowIndex={virtualRow.index + 2}
                       rank={recommendation ? overall.rankByPlayerId.get(player.id) : player.ecrRank}

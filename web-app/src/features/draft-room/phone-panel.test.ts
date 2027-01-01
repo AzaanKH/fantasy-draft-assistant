@@ -1,14 +1,7 @@
 import { expect, it } from 'vitest';
-import { nextPanelStop, splitPanelTop } from './phone-panel';
+import { nextPanelStop } from './phone-panel';
 
 const tops = { list: 0, split: 178, board: 500 };
-
-it('starts the split panel below whole rounds, and never past the middle of a short room', () => {
-  expect((splitPanelTop(552, 40, 56) - 44 - 14) % 60).toBe(0);
-  expect(splitPanelTop(300, 40, 56)).toBe(44 + 60 + 14);
-  expect(splitPanelTop(180, 40, 56)).toBe(90);
-  expect(splitPanelTop(800, 40, 56)).toBeGreaterThan(splitPanelTop(552, 40, 56));
-});
 
 it.each([
   { gesture: 'a slow pull settles at the nearest stop', startTop: 178, top: 70, velocity: -0.1, heldMs: 10, stop: 'list' },
