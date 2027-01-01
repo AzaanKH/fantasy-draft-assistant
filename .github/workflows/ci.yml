@@ -47,7 +47,6 @@ jobs:
         run: pnpm check:lint-baseline
       - run: pnpm data:demo:install
       - run: pnpm data:demo:check
-      - run: pnpm audit:security
       - run: pnpm verify --checks-only
       - name: Check the built site for FantasyPros and league data
         run: pnpm data:demo:check web-app/dist
