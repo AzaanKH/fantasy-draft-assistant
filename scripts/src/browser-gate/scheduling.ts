@@ -9,7 +9,7 @@ const CHECK_TIME_MS: Readonly<Record<string, number>> = {
   "analysis answer, tabs and focus in short windows at 100% and 200% text": 13700,
   "selecting a list player below an analysis in flow brings its whole name on screen @ 1100x400; pinned stays put @ 1100x700": 11160,
   "final-pick labels in the side panel and cards": 9400,
-  "Compare labels stay inside their cells with 200% text @ 320 and 768px; default text keeps main geometry @ 320px": 8840,
+  "Compare labels stay inside their cells with 200% text @ 320 and 768px; default text keeps its line height @ 320px": 8840,
   "analysis tabs clickable with 200% text @ 768-1440px": 8010,
   "axe /assistant Suggestions and Tiers @ 1920x1080 dark": 6870,
   "position tiers layout @ 1280x800": 6640,

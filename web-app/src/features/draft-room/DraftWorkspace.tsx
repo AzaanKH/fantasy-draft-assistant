@@ -1,11 +1,15 @@
 import * as React from 'react';
+import { createPortal } from 'react-dom';
+import { PHONE_ACTIONS_ID } from '@/components/phone-actions';
+import { usePhoneDraftTab } from '@/components/PhoneTabBar';
+import { useIsPhone } from '@/hooks/useIsPhone';
 import type { AssistantNavigationTarget } from '@/features/assistant/assistant-navigation';
 import { LoadingStatus } from '@/components/skeletons';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { usePlayerDataQuery } from '@/hooks/usePlayerData';
 import { LAYOUT_TOKENS, useLayoutPx } from '@/lib/layout-tokens';
 import { DraftBoard } from './DraftBoard';
-import { DraftDock } from './DraftDock';
+import { DraftDock, PhoneDraftPanel } from './DraftDock';
 import {
   clampBoardHeight,
   clearStoredBoardHeight,
@@ -77,20 +81,47 @@ function measureResizeBounds(
   return { current, max: Math.max(MIN_BOARD_HEIGHT, current + dockHeight - MIN_DOCK_HEIGHT) };
 }
 
-export function DraftWorkspace({
-  notices,
-  onOpenAssistant,
-  roundWindowSize,
-  setupChecklist,
-  toolbarActions,
-}: {
+interface DraftWorkspaceProps {
   readonly notices?: React.ReactNode;
   /** Readiness blockers. They open the player workspace, so arriving with the data never moves the board. */
   readonly setupChecklist?: React.ReactNode;
   readonly onOpenAssistant: (target: AssistantNavigationTarget) => void;
   readonly roundWindowSize?: number;
   readonly toolbarActions?: React.ReactNode;
-}): React.ReactElement {
+}
+
+export function DraftWorkspace(props: DraftWorkspaceProps): React.ReactElement {
+  return useIsPhone() ? <PhoneDraftWorkspace {...props} /> : <WideDraftWorkspace {...props} />;
+}
+
+/** One screen per tab, each the height of the window, so a phone never nests a list's scroll inside the page's. */
+function PhoneDraftWorkspace({ notices, onOpenAssistant, roundWindowSize, setupChecklist, toolbarActions }: DraftWorkspaceProps): React.ReactElement {
+  const { isLoading } = usePlayerDataQuery();
+  const [tab] = usePhoneDraftTab();
+  // The header renders before this page, but only its committed slot can hold the portal.
+  const [slot, setSlot] = React.useState<HTMLElement | null>(null);
+  React.useLayoutEffect(() => { setSlot(document.getElementById(PHONE_ACTIONS_ID)); }, []);
+  return (
+    <main className="draft-workspace" data-layout="fill" data-phone="" aria-busy={isLoading || undefined}>
+      <h1 className="sr-only">Draft room</h1>
+      {isLoading ? <LoadingStatus label="Loading player data" /> : null}
+      {slot && toolbarActions ? createPortal(toolbarActions, slot) : null}
+      {notices}
+      {setupChecklist ? <div className="phone-checklist">{setupChecklist}</div> : null}
+      <div className="draft-workspace-stack">
+        {tab === 'board' ? <DraftBoard fillsSpace roundWindowSize={roundWindowSize} /> : <PhoneDraftPanel tab={tab} onOpenAssistant={onOpenAssistant} />}
+      </div>
+    </main>
+  );
+}
+
+function WideDraftWorkspace({
+  notices,
+  onOpenAssistant,
+  roundWindowSize,
+  setupChecklist,
+  toolbarActions,
+}: DraftWorkspaceProps): React.ReactElement {
   const fillsViewport = useMediaQuery(FILL_LAYOUT_QUERY);
   const { isLoading } = usePlayerDataQuery();
   // Until the user drags the board, its height is the window's default and follows resizes (laptop heights

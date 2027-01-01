@@ -102,7 +102,7 @@ export const DraftPlayerPoolRow = React.memo(function DraftPlayerPoolRow({
         if (event.target instanceof Element && !event.target.closest('button, a, input, select, textarea')) onView?.();
       }}>
       {showDraftAction ? (
-        <div role="gridcell" className="draft-pool-action">
+        <div role="gridcell" data-col="draft" className="draft-pool-action">
           <DraftButton player={player} canDraft={canDraft} positionFull={positionFull} recommended={recommendationBadge !== undefined} status={draftStatus?.state} onDraft={onDraft} />
           {draftStatus?.state === 'failed' ? <span id={`${poolRowId(player.id)}-draft-error`} role="alert" className="sr-only">{draftStatus.message}</span> : null}
         </div>
@@ -157,12 +157,12 @@ export const DraftPlayerPoolRow = React.memo(function DraftPlayerPoolRow({
         {adp === null ? '—' : formatSignedNumber(player.valueScore, 0)}
       </div>
       <div role="gridcell" data-col="proj" className="draft-pool-number">{Number.isFinite(player.projectedPoints) ? String(Math.round(player.projectedPoints)) : '—'}</div>
-      <div role="gridcell" className="draft-pool-number">{formatSignedNumber(player.valueOverReplacement, 0)}</div>
+      <div role="gridcell" data-col="value" className="draft-pool-number">{formatSignedNumber(player.valueOverReplacement, 0)}</div>
       <div role="gridcell" className="draft-pool-number" title={describeMissingAvailability(availability) ?? undefined}>
         {formatAvailabilityPercent(availability)}
         {availability.kind === 'estimate' ? null : <span className="sr-only">{describeMissingAvailability(availability)}</span>}
       </div>
-      <div role="gridcell" className="draft-pool-action">
+      <div role="gridcell" data-col="queue" className="draft-pool-action">
         <Button variant={isQueued ? 'secondary' : 'ghost'} size="icon-sm" className="rounded-sm"
           aria-label={isQueued ? `Remove ${player.name} from queue` : `Add ${player.name} to queue`}
           aria-pressed={isQueued} onClick={() => { onToggleQueue(player.id); }}>
@@ -187,7 +187,7 @@ export function PlayerLinesPlaceholder(): React.ReactElement {
 export function DraftPlayerRowPlaceholder({ showDraftAction }: { readonly showDraftAction: boolean }): React.ReactElement {
   return (
     <div role="row" aria-hidden="true" className="draft-pool-row draft-pool-columns">
-      {showDraftAction ? <div className="draft-pool-action"><SkeletonBlock className="h-8 w-16 rounded-sm" /></div> : null}
+      {showDraftAction ? <div data-col="draft" className="draft-pool-action"><SkeletonBlock className="h-8 w-16 rounded-sm" /></div> : null}
       <div className="draft-pool-rank"><SkeletonText className="w-5" /></div>
       <div className="draft-pool-player">
         <SkeletonBlock className="size-7 shrink-0 rounded-full" />
@@ -197,9 +197,9 @@ export function DraftPlayerRowPlaceholder({ showDraftAction }: { readonly showDr
         <div key={column} data-col={column} className="draft-pool-extra draft-pool-number"><SkeletonText className="w-6" /></div>
       ))}
       <div className="draft-pool-number"><SkeletonText className="w-6" /></div>
-      <div className="draft-pool-number"><SkeletonText className="w-6" /></div>
+      <div data-col="value" className="draft-pool-number"><SkeletonText className="w-6" /></div>
       <div className="draft-pool-number"><SkeletonText className="w-8" /></div>
-      <div className="draft-pool-action"><SkeletonBlock className="size-8 rounded-sm" /></div>
+      <div data-col="queue" className="draft-pool-action"><SkeletonBlock className="size-8 rounded-sm" /></div>
     </div>
   );
 }

@@ -249,7 +249,8 @@ export const AssistantAnalysisPanel = React.forwardRef<HTMLElement, AssistantAna
   }
 
   return (
-    <section ref={setSectionRef} className="rec-analysis" aria-label="Viewed player analysis" tabIndex={-1} data-subject={subjectKey}>
+    <section ref={setSectionRef} className="rec-analysis" aria-label="Viewed player analysis" tabIndex={-1} data-subject={subjectKey}
+      data-gone={(viewed.kind === 'unavailable' && viewed.reason === 'drafted') || undefined}>
       {/* One short sentence when the viewed player changes, instead of re-reading the whole analysis. */}
       <p className="sr-only" aria-live="polite">{name ? `Showing analysis for ${name}` : ''}</p>
       {name && position ? (

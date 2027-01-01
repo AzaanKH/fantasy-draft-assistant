@@ -60,7 +60,7 @@ export function getFocusReturnTarget({ opener, fallback }: { readonly opener: HT
  * The element that had focus when a dialog opened, and the nearest region to fall back to. Read when Radix is about to
  * move focus inside (onOpenAutoFocus), so a dialog opened from state (no DialogTrigger) still knows its opener.
  */
-function useFocusReturn(): { readonly onOpen: () => void; readonly onClose: (event: Event) => void } {
+export function useFocusReturn(): { readonly onOpen: () => void; readonly onClose: (event: Event) => void } {
   const origin = React.useRef<{ opener: HTMLElement | null; fallback: HTMLElement | null }>({ opener: null, fallback: null })
   const onOpen = React.useCallback(() => {
     const active = document.activeElement

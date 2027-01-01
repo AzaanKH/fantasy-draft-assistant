@@ -26,6 +26,8 @@ export function applyTheme(theme: ThemeMode): void {
   root.classList.toggle('light', resolvedTheme === 'light');
   root.dataset.theme = theme;
   root.style.colorScheme = resolvedTheme;
+  // The browser's own bars take the page's color, also when the theme is not the system's.
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', getComputedStyle(root).getPropertyValue('--color-background').trim());
   reportThemeToHost(resolvedTheme);
 }
 

@@ -13,6 +13,13 @@ export const DEFAULT_ASSISTANT_NAVIGATION_TARGET: AssistantNavigationTarget = {
   selectedPlayerId: null,
 };
 
+/** History state of an entry pushed to show one player: closing a phone's sheet goes back to where it was opened. */
+export const RETURN_ON_CLOSE = { returnOnClose: true } as const;
+
+export function returnsOnClose(state: unknown): boolean {
+  return typeof state === 'object' && state !== null && 'returnOnClose' in state;
+}
+
 export function getAssistantNavigationTarget(value: unknown): AssistantNavigationTarget {
   if (!value || typeof value !== 'object') return DEFAULT_ASSISTANT_NAVIGATION_TARGET;
 

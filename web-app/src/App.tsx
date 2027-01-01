@@ -7,9 +7,12 @@ import { useLeagueSetupStore } from '@/stores/leagueSetupStore';
 import * as React from 'react';
 import { Button } from '@/components/ui/button';
 import { DraftHeader } from '@/components/DraftHeader';
+import { PhoneTabBar } from '@/components/PhoneTabBar';
+import { useIsPhone } from '@/hooks/useIsPhone';
 import { RouteErrorBoundary } from '@/components/RouteErrorBoundary';
 import {
   DEFAULT_ASSISTANT_NAVIGATION_TARGET,
+  RETURN_ON_CLOSE,
   getAssistantNavigationTarget,
   type AssistantNavigationTarget,
 } from '@/features/assistant/assistant-navigation';
@@ -82,6 +85,7 @@ export function App(): React.ReactElement {
         ? getAssistantNavigationTarget(window.history.state)
         : DEFAULT_ASSISTANT_NAVIGATION_TARGET
     );
+  const isPhone = useIsPhone();
   const { players, isLoading, dataInfo } = usePlayerDataQuery();
   const keeperStatus = useKeeperPreload(players, isLoading);
   const localProfile = useLeagueSetupStore((state) => state.profile);
@@ -163,7 +167,8 @@ export function App(): React.ReactElement {
         params.set('analysis', nextAssistantTarget.lens === 'compare' ? 'compare' : 'why');
         if (nextAssistantTarget.lens === 'roster') params.set('dock', 'roster');
       }
-      window.history.pushState(null, '', getAppHref(nextRoute, params.toString(), window.location.hash));
+      // A phone opens a player's analysis as a sheet over the Assistant; closing it returns to the list it came from.
+      window.history.pushState(nextAssistantTarget.selectedPlayerId ? RETURN_ON_CLOSE : null, '', getAppHref(nextRoute, params.toString(), window.location.hash));
     }
     React.startTransition(() => {
       setRoute(nextRoute);
@@ -248,6 +253,7 @@ export function App(): React.ReactElement {
                 </React.Suspense>
               </RouteErrorBoundary>
               </SuggestionActionsProvider>
+              {isPhone ? <PhoneTabBar route={route} onNavigate={navigate} /> : null}
             </RouteErrorBoundary>
           </DraftSetupActionsContext.Provider>
         </DraftDecisionProvider>

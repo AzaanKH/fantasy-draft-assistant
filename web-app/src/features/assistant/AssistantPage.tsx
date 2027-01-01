@@ -6,7 +6,9 @@ import { useDraftView } from '@/workspace/useDraftView';
 import { POSITIONS, type Player, type Position } from '@fantasy-draft/shared/league';
 import { createSlotSequence, type DecisionLens, type PoolSort } from '@fantasy-draft/shared/draft';
 import { Button } from '@/components/ui/button';
-import { type AssistantLens } from '@/features/assistant/assistant-navigation';
+import { BottomSheet } from '@/components/ui/sheet';
+import { RETURN_ON_CLOSE, returnsOnClose, type AssistantLens } from '@/features/assistant/assistant-navigation';
+import { useIsPhone } from '@/hooks/useIsPhone';
 import { DraftReadinessBlockedNotice } from '@/features/draft-room/DraftReadinessBlockedNotice';
 import { useLiveDraftSync } from '@/features/draft-room/LiveDraftSyncProvider';
 import { ProviderIdentityBlockedNotice } from '@/features/draft-room/ProviderIdentityBlockedNotice';
@@ -20,7 +22,7 @@ import { ArrowLeft, X } from 'lucide-react';
 import * as React from 'react';
 import { flushSync } from 'react-dom';
 import { AssistantContextBar } from './AssistantContextBar';
-import { AssistantDockFrame, AssistantSkeleton, AssistantViewTabs, LeadHeading, SuggestionsLayout } from './AssistantLayout';
+import { AssistantDockFrame, AssistantSkeleton, AssistantViewTabs, LeadHeading, SuggestionsLayout, useAssistantView, type AssistantView } from './AssistantLayout';
 import { AssistantQueue, AssistantRoster, BeforeYourPickRail, PickStrip, UpcomingPicks, type BeforeYourPickData } from './AssistantRail';
 import { AssistantAnalysisPanel } from './AssistantAnalysisPanel';
 import { AssistantPool, AssistantSearch, type PositionFilter } from './AssistantPool';
@@ -74,7 +76,8 @@ export function AssistantPage({
   readonly initialSelectedPlayerId?: string | null;
   readonly onReturnToDraft: () => void;
 }): React.ReactElement {
-  const [view, setViewState] = useViewParam<'suggestions' | 'tiers'>('view', 'suggestions', ['suggestions', 'tiers']);
+  const isPhone = useIsPhone();
+  const [view, setViewState] = useAssistantView();
   const [positionFilter, setPositionFilter] = useViewParam<PositionFilter>('filter', 'ALL', ['ALL', ...POSITIONS]);
   const [searchQuery, setSearchQuery] = useViewParam<string>('search', '');
   const deferredSearch = React.useDeferredValue(searchQuery.trim().toLowerCase());
@@ -85,7 +88,7 @@ export function AssistantPage({
   const tierDrawer = useTierDrawer(tiersRef);
   const resetTierDrawer = tierDrawer.reset;
   // Switching views drops the tier analysis, so a stale analysis for an old player never reopens.
-  const setView = React.useCallback((next: 'suggestions' | 'tiers') => {
+  const setView = React.useCallback((next: AssistantView) => {
     setViewState(next);
     resetTierDrawer();
   }, [resetTierDrawer, setViewState]);
@@ -241,7 +244,17 @@ export function AssistantPage({
     availabilityById,
     finalPick,
   });
-  const { select: handleSelectPlayer, explain } = subject;
+  // On a phone a selection opens the sheet, so it gets its own history entry: Back closes the sheet, not the page.
+  // Another player chosen inside the open sheet replaces it.
+  const sheetPlayerId = isPhone ? subject.selectedPlayerId : null;
+  const closingSheet = React.useRef(false);
+  React.useEffect(() => { closingSheet.current = false; }, [sheetPlayerId]);
+  const enterSheet = React.useCallback((): void => {
+    if (isPhone && sheetPlayerId === null) window.history.pushState(RETURN_ON_CLOSE, '', window.location.href);
+  }, [isPhone, sheetPlayerId]);
+  const { select: selectSubject, explain: explainSubject } = subject;
+  const handleSelectPlayer = React.useCallback<typeof selectSubject>((...args) => { enterSheet(); selectSubject(...args); }, [enterSheet, selectSubject]);
+  const explain = React.useCallback<typeof explainSubject>((...args) => { enterSheet(); explainSubject(...args); }, [enterSheet, explainSubject]);
   const selectSuggestion = React.useCallback((playerId: string) => { handleSelectPlayer(playerId, 'card'); }, [handleSelectPlayer]);
   const openTierDrawer = tierDrawer.open;
   const openTierAnalysis = React.useCallback((playerId: string, origin: HTMLElement) => {
@@ -270,8 +283,8 @@ export function AssistantPage({
       setComparing(true);
     });
     compareHeading.current?.focus({ preventScroll: true });
-    compareHeading.current?.scrollIntoView({ block: 'nearest' });
-  }, [closeCompare, comparing, setView, setComparing]);
+    compareHeading.current?.scrollIntoView({ block: isPhone ? 'start' : 'nearest' });
+  }, [closeCompare, comparing, isPhone, setView, setComparing]);
   /** The summary's "Queue & roster": switch the dock to the queue, then bring it on screen with focus on its heading. */
   const revealQueue = React.useCallback(() => {
     flushSync(() => { setDock('queue'); });
@@ -285,6 +298,34 @@ export function AssistantPage({
   const focusFirstResult = React.useCallback(() => {
     document.querySelector<HTMLButtonElement>('.rec-pool-list [data-pool-select]')?.focus();
   }, []);
+
+  const closeSheet = React.useCallback(() => {
+    // Going back takes a moment; a second tap must not go back twice.
+    if (closingSheet.current) return;
+    closingSheet.current = true;
+    resetTierDrawer();
+    if (returnsOnClose(window.history.state)) window.history.back();
+    else resetSubject();
+  }, [resetSubject, resetTierDrawer]);
+  // Drafting the player answers the question the sheet was open for.
+  const sheetPlayerIsMine = sheetPlayerId !== null && rosteredPlayers.some((player) => player.id === sheetPlayerId);
+  React.useEffect(() => {
+    if (!sheetPlayerIsMine) return;
+    // Going back restores the old scroll position, but the next call is at the top.
+    if (returnsOnClose(window.history.state)) {
+      window.addEventListener('popstate', () => { requestAnimationFrame(() => { window.scrollTo({ top: 0 }); }); }, { once: true });
+    }
+    closeSheet();
+  }, [closeSheet, sheetPlayerIsMine]);
+  // A new view, or a pick of mine, puts a new answer at the top of the page, so a phone starts there.
+  const myPickCount = rosteredPlayers.length;
+  const topKey = `${view}:${String(myPickCount)}`;
+  const lastTopKey = React.useRef(topKey);
+  React.useEffect(() => {
+    if (lastTopKey.current === topKey) return;
+    lastTopKey.current = topKey;
+    if (isPhone) window.scrollTo({ top: 0 });
+  }, [isPhone, topKey]);
 
   if (decision.recommendationsBlockedByProviderIdentity) {
     return (
@@ -307,7 +348,7 @@ export function AssistantPage({
 
   if (review) {
     return (
-      <main className="assistant-workspace rec-workspace" data-suggestion-keys="">
+      <main className="assistant-workspace rec-workspace" data-suggestion-keys="" data-phone={isPhone ? '' : undefined}>
         <DraftReview review={review} />
       </main>
     );
@@ -333,18 +374,25 @@ export function AssistantPage({
       onComparisonPlayerChange={subject.setComparisonPlayerId}
       onQueue={togglePlayerQueued}
       // The call holds the page's one filled action whenever there is a pick to call.
-      draft={{ mode, provider: liveSync.connection?.provider ?? null, nextPickLabel, quietAction: topSuggestion !== undefined }}
+      draft={{ mode, provider: liveSync.connection?.provider ?? null, nextPickLabel, quietAction: topSuggestion !== undefined && !isPhone }}
       decision={overall}
       playerById={playerById}
       needs={needs}
     />
   );
 
+  const contextBar = <AssistantContextBar tabs={<AssistantViewTabs view={view} onChange={setView} />} sync={sync} />;
+  const rosterNeeds = rosterSubject
+    ? <RosterNeeds subject={rosterSubject} decision={overall} playerById={playerById} onViewPlayer={handleSelectPlayer}
+        note={viewed.kind === 'unavailable' && viewed.reason === 'drafted' ? `${viewed.playerName} has been drafted. Showing ${rosterSubject.playerName}.` : undefined} />
+    : <p role="status" className="rec-answer-footnote">No available player to preview.</p>;
+
   return (
     <AssistantDataProvider value={assistantData}>
-    <main className="assistant-workspace rec-workspace" data-suggestion-keys="">
-      {view === 'suggestions' && rail ? <PickStrip rail={rail} /> : null}
-      <DecisionHero
+    <main className="assistant-workspace rec-workspace" data-suggestion-keys="" data-phone={isPhone ? '' : undefined}>
+      {view === 'suggestions' && rail && !isPhone ? <PickStrip rail={rail} /> : null}
+      {isPhone ? contextBar : null}
+      {isPhone && view !== 'suggestions' ? null : <DecisionHero
         view={overall}
         output={decision.output}
         lens={decisionLens}
@@ -362,19 +410,24 @@ export function AssistantPage({
         previewName={rosterSubject?.playerName}
         comparing={comparing}
         onCompare={toggleCompare}
-      />
-      <AssistantContextBar
-        tabs={<AssistantViewTabs view={view} onChange={setView} />}
-        sync={sync}
-      />
+        onAnalyse={explain}
+        queue={{ playerIds: queuedSet, onToggle: togglePlayerQueued }}
+      />}
+      {isPhone ? null : contextBar}
 
-      {view === 'tiers' ? (
-        <div ref={tiersRef} id="rec-view-panel-tiers" role="tabpanel" aria-labelledby="rec-view-tiers" className="rec-tiers-layout" data-analysis={tierDrawer.isOpen || undefined}>
+      {view === 'needs' ? (
+        <div id="rec-view-panel-needs" role="tabpanel" aria-labelledby="rec-view-needs" className="rec-phone-needs">
+          <h1 className="sr-only">Roster needs</h1>
+          <section className="rec-phone-card">{rosterNeeds}</section>
+          {rail ? <div className="rec-phone-card"><UpcomingPicks rail={rail} viewedPosition={subject.viewedPosition} /></div> : null}
+        </div>
+      ) : view === 'tiers' ? (
+        <div ref={tiersRef} id="rec-view-panel-tiers" role="tabpanel" aria-labelledby="rec-view-tiers" className="rec-tiers-layout" data-analysis={(tierDrawer.isOpen && !isPhone) || undefined}>
           <PositionTiersView
             selectedPlayerId={tierDrawer.isOpen ? subject.viewedPlayerId : undefined}
             onSelect={openTierAnalysis}
           />
-          {tierDrawer.isOpen ? (
+          {tierDrawer.isOpen && !isPhone ? (
             // A sheet beside the cheat sheet, not an overlay: nothing sits underneath the analysis (and nothing hidden
             // can take focus). Escape closes it and returns focus to the row that opened it.
             <aside className="rec-tiers-analysis" aria-label="Tier player analysis"
@@ -408,7 +461,8 @@ export function AssistantPage({
             />
           )}
 
-          <AssistantPool
+          {/* A phone browses the full list on the Players screen. */}
+          {isPhone ? null : <AssistantPool
             search={{ query: searchQuery, deferredQuery: deferredSearch, ref: searchRef }}
             positionFilter={positionFilter}
             onPositionFilterChange={setPositionFilter}
@@ -419,18 +473,13 @@ export function AssistantPage({
             collapsedCount={collapsedPlayerCount}
             playersAbove={comparing ? COMPARE_CARD_COUNT : undefined}
             onSelect={handleSelectPlayer}
-          />
+          />}
         </>)}
         analysis={analysisSection}
         summary={rail ? <BeforeYourPickRail rail={rail} queueCount={queuedPlayerIds.length} onRevealQueue={revealQueue} /> : null}
         dock={(
           <AssistantDockFrame dock={dock} onDockChange={setDock}>
-            {dock === 'roster' ? (
-              rosterSubject
-                ? <RosterNeeds subject={rosterSubject} decision={overall} playerById={playerById} onViewPlayer={handleSelectPlayer}
-                    note={viewed.kind === 'unavailable' && viewed.reason === 'drafted' ? `${viewed.playerName} has been drafted. Showing ${rosterSubject.playerName}.` : undefined} />
-                : <p role="status" className="rec-answer-footnote">No available player to preview.</p>
-            ) : (
+            {dock === 'roster' ? rosterNeeds : (
               <div className="rec-dock-queue">
                 <AssistantQueue
                   queuedPlayerIds={queuedPlayerIds}
@@ -458,6 +507,9 @@ export function AssistantPage({
       />
       )}
     </main>
+    {isPhone ? (
+      <BottomSheet open={sheetPlayerId !== null} title="Player analysis" closeLabel="Close analysis" onClose={closeSheet}>{analysisSection}</BottomSheet>
+    ) : null}
     </AssistantDataProvider>
   );
 }

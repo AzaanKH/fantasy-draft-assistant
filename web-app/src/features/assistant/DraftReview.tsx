@@ -1,6 +1,7 @@
 import { useViewParam } from '@/lib/use-view-param';
 import type { Player } from '@fantasy-draft/shared/league';
 import { formatAdp } from '@/lib/player-status';
+import { useIsPhone } from '@/hooks/useIsPhone';
 import * as React from 'react';
 import { byeWindow, ordinal } from './roster-needs';
 import { ADP_GAP_THRESHOLD, type AdpGap, type DraftReview as Review, type Grade, type GroupReview, type LeagueRow, type PickReview, standingPoints, usesAdp } from './draft-review';
@@ -176,9 +177,12 @@ function Strip({ group, review, open, onToggle }: Props & { readonly group: Grou
 }
 
 function Byes({ review }: Props): React.ReactElement {
+  const isPhone = useIsPhone();
   const range = byeWindow(review.starters);
   if (!range) return <p className="review-note">No known starter byes.</p>;
-  const weeks = Array.from({ length: range.last - range.first + 1 }, (_, index) => range.first + index);
+  const weeks = Array.from({ length: range.last - range.first + 1 }, (_, index) => range.first + index)
+    // Empty weeks would push the last byes off a phone's screen.
+    .filter((week) => !isPhone || review.starters.some((player) => player.byeWeek === week));
   const counts = weeks.map((week) => review.starters.filter((player) => player.byeWeek === week).length);
   const clashes = weeks.filter((_, index) => (counts[index] ?? 0) > 1);
   const clear = review.starters.every((player) => player.byeWeek > 0) ? 'No week has two starters on bye.' : 'No two known starter byes share a week.';
@@ -382,7 +386,7 @@ function League({ review }: Props): React.ReactElement {
       <div className="review-league">
         <section className="review-standings" aria-labelledby="review-standings">
           <h3 id="review-standings">Projected standings</h3>
-          <p className="review-note">Bars show each team against the league median of {points(review.points - review.vsMedian)} starter points. Select a team to compare.</p>
+          <p className="review-note">Each team against the league median of {points(review.points - review.vsMedian)} starter points. Select a team to compare.</p>
           <ul className="review-rows">
             {review.league.map((team) => {
               const width = 50 * Math.abs(team.vsMedian) / span;

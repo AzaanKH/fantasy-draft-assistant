@@ -283,13 +283,14 @@ export async function openPausedMockAssistant(page: Page): Promise<void> {
 
 /** Drafts the first available player at each of the user's turns until the live pick reaches `round`. */
 export async function advanceMockToRound(page: Page, round: number): Promise<void> {
-  const pick = page.locator('.board-current-pick').first();
+  // The turn banner names the pick at every width; a phone shows no board beside its player list.
+  const pick = page.locator('.draft-turn-banner-text').first();
   for (let turn = 0; turn < round + 1; turn += 1) {
     await page.locator('.draft-turn-banner[data-state="on-clock"]').first().waitFor({ timeout: MOCK_TIMEOUT_MS });
     const label = await pick.innerText();
     if (Number(/(\d+)\.\d+/.exec(label)?.[1] ?? 0) >= round) return;
     await page.locator('.draft-pool [data-player-row] button[aria-label^="Draft "]:enabled').first().click();
-    await page.waitForFunction((previous) => document.querySelector('.board-current-pick')?.textContent !== previous, label, { timeout: MOCK_TIMEOUT_MS });
+    await page.waitForFunction((previous) => document.querySelector<HTMLElement>('.draft-turn-banner-text')?.innerText !== previous, label, { timeout: MOCK_TIMEOUT_MS });
   }
   throw new GateFailure(`The mock did not reach round ${String(round)}`);
 }

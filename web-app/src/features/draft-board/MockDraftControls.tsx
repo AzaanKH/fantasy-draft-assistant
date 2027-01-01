@@ -322,7 +322,7 @@ export function MockDraftControls({
             disabled={currentPick > totalPicks}
           >
             {isPaused ? <Play className="size-3.5" /> : <Pause className="size-3.5" />}
-            {isPaused ? 'Resume' : 'Pause'}
+            <span className="mock-control-label">{isPaused ? 'Resume' : 'Pause'}</span>
           </Button>
           {isPaused ? (
             <Button
@@ -336,7 +336,7 @@ export function MockDraftControls({
               disabled={(isMyTurn && !keeperAtCurrentPick) || currentPick > totalPicks}
             >
               <SkipForward className="size-3.5" />
-              CPU pick
+              <span className="mock-control-label">CPU pick</span>
             </Button>
           ) : null}
         </>
@@ -350,7 +350,7 @@ export function MockDraftControls({
         className={`text-xs ${TOUCH}`}
       >
         {sessionMode === 'mock' ? <Settings2 className="size-3.5" /> : <Play className="size-3.5" />}
-        {sessionMode === 'mock' ? 'Settings' : 'Start mock'}
+        {sessionMode === 'mock' ? <span className="mock-control-label">Settings</span> : 'Start mock'}
       </Button>
 
       <Dialog open={isOpen} onOpenChange={setIsOpen}>

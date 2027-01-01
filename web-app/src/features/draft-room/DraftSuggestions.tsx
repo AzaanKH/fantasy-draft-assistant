@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { useIsPhone } from '@/hooks/useIsPhone';
 import { Plus } from 'lucide-react';
 import type { Player } from '@fantasy-draft/shared/league';
 import { POSITIONS } from '@fantasy-draft/shared/league';
@@ -133,6 +134,7 @@ function SuggestionList({
   const [added, setAdded] = React.useState('');
   const suggestionIds = React.useMemo(() => suggestions.map((recommendation) => recommendation.playerId), [suggestions]);
   const listRef = React.useRef<HTMLOListElement>(null);
+  const isPhone = useIsPhone();
   const [mounted, setMounted] = React.useState(false);
   // A card reports its own failure only while its actions (Draft, which becomes Retry) are wholly on screen and not
   // under the sticky header. A player who leaves the top four, or a card scrolled even partly out of view, falls back
@@ -189,9 +191,10 @@ function SuggestionList({
   const next = overall.recommendations[suggestions.length];
   const canShowAnother = variant === 'assistant' && next !== undefined && suggestions.length < MAX_SUGGESTION_COUNT;
   const onShowAnother = (): void => {
-    if (!next || !showAnother()) return;
-    const key = suggestions.length + 1;
-    setAdded(`Added ${next.playerName}, key ${String(key)}.`);
+    // A phone has no number keys to keep short, and a tap per player is slow: it shows the rest at once.
+    if (!next || !showAnother(isPhone ? MAX_SUGGESTION_COUNT : 1)) return;
+    const key = isPhone ? MAX_SUGGESTION_COUNT : suggestions.length + 1;
+    setAdded(isPhone ? 'Added more options.' : `Added ${next.playerName}, key ${String(key)}.`);
     // The button leaves with the last row it can add, so focus goes to the list rather than the page.
     if (key >= MAX_SUGGESTION_COUNT || !overall.recommendations[key]) listRef.current?.focus();
   };

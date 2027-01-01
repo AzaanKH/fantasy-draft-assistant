@@ -13,8 +13,8 @@ export const MAX_SUGGESTION_COUNT = 9;
 
 export type SuggestionActions = ReturnType<typeof useSuggestionActions> & {
   readonly suggestions: readonly Recommendation[];
-  /** The Assistant only: one more suggestion from the same lens, up to key 9. False when there is none to add. */
-  readonly showAnother: () => boolean;
+  /** The Assistant only: more suggestions from the same lens (one by default), up to key 9. False when there is none to add. */
+  readonly showAnother: (more?: number) => boolean;
   /** Back to the first four, as when leaving the Assistant. */
   readonly resetShown: () => void;
 };
@@ -39,11 +39,11 @@ export function SuggestionActionsProvider({ children }: { readonly children: Rea
   const suggestions = React.useMemo(() => recommendations.slice(0, count), [count, recommendations]);
   const actions = useSuggestionActions(suggestions, 'external');
   const canAdd = count < MAX_SUGGESTION_COUNT && recommendations.length > count;
-  const showAnother = React.useCallback((): boolean => {
+  const showAnother = React.useCallback((more = 1): boolean => {
     if (!canAdd) return false;
-    setExtra({ key, count: count + 1 });
+    setExtra({ key, count: Math.min(count + more, MAX_SUGGESTION_COUNT, recommendations.length) });
     return true;
-  }, [canAdd, count, key]);
+  }, [canAdd, count, key, recommendations.length]);
   const resetShown = React.useCallback(() => { setExtra(null); }, []);
   const value = React.useMemo((): SuggestionActions => ({ ...actions, suggestions, showAnother, resetShown }), [actions, resetShown, showAnother, suggestions]);
   const { recordPlayerId, setRecordPlayerId } = actions;
